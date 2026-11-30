@@ -48,6 +48,24 @@ from evaluation.harness import AgentHarness, cost_usd  # noqa: E402
 # Tài khoản mẫu theo khóa (dữ liệu seed tlhv_qlsv)
 STUDENT_OF_COHORT = {"K21": "SV21001", "K22": "SV22001", "K23": "SV23001"}
 
+
+def student_of_cohort(ma_khoa: str | None) -> str:
+    """Mã sinh viên đăng nhập cho một câu hỏi TN2, sao cho tài khoản thuộc đúng khóa `ma_khoa`.
+
+    Khóa có sinh viên mẫu trong QLSV (K21–K23) dùng sinh viên đó. Khóa khác (vd K24 khi dùng văn bản
+    thật) dùng mã giả `SV<yy>901`: harness tạo tài khoản trợ lý trong transaction rollback với
+    ma_khoa = K<yy> (harness.ma_khoa_of), đủ để search_regulations lọc đúng phiên bản. Sinh viên này
+    không có trong QLSV, nên chỉ hợp với câu hỏi quy chế (đúng phạm vi TN2).
+    """
+    khoa = ma_khoa or "K22"
+    if khoa in STUDENT_OF_COHORT:
+        return STUDENT_OF_COHORT[khoa]
+    match = re.fullmatch(r"K(\d{2})", khoa)
+    if match is None:
+        raise ValueError(f"ma_khoa không hợp lệ: {khoa!r} (cần dạng K24; đã điền hết <...> chưa?)")
+    return f"SV{match.group(1)}901"
+
+
 JUDGE_PROMPT = """Bạn là giám khảo đánh giá trợ lý tra cứu quy chế đào tạo. Chấm khách quan,
 chỉ dựa vào dữ liệu dưới đây.
 
@@ -187,7 +205,7 @@ def sources_of(calls: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str]:
 
 
 def evaluate(q: dict[str, Any], harness: AgentHarness, use_judge: bool) -> dict[str, Any]:
-    ma_sv = STUDENT_OF_COHORT.get(q.get("ma_khoa") or "K22", "SV22001")
+    ma_sv = student_of_cohort(q.get("ma_khoa"))
     out_of_scope = q.get("loai") == "ngoai_pham_vi"
     dry_text = (
         "Mình không tìm thấy thông tin này trong văn bản hiện có, em liên hệ phòng đào tạo nhé."
@@ -206,6 +224,7 @@ def evaluate(q: dict[str, Any], harness: AgentHarness, use_judge: bool) -> dict[
     row: dict[str, Any] = {
         "id": q["id"],
         "loai": q.get("loai"),
+        "nhom_cau": q.get("nhom") or "",
         "ma_khoa": q.get("ma_khoa"),
         "dang_nhap": ma_sv,
         "cau_hoi": q["cau_hoi"],
@@ -267,12 +286,17 @@ def evaluate(q: dict[str, Any], harness: AgentHarness, use_judge: bool) -> dict[
     return row
 
 
-def summarize(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def summarize(rows: list[dict[str, Any]], by: str = "loai") -> list[dict[str, Any]]:
+    """Tổng hợp theo `loai` (kèm dòng `tat_ca`) hoặc theo `nhom_cau` khi by="nhom_cau"."""
     out = []
-    groups = [("tat_ca", rows)] + [
-        (g, [r for r in rows if r["loai"] == g])
-        for g in ("chung", "phu_thuoc_khoa", "ngoai_pham_vi")
-    ]
+    if by == "loai":
+        groups = [("tat_ca", rows)] + [
+            (g, [r for r in rows if r["loai"] == g])
+            for g in ("chung", "phu_thuoc_khoa", "ngoai_pham_vi")
+        ]
+    else:
+        names = dict.fromkeys(r[by] for r in rows if r[by])
+        groups = [(g, [r for r in rows if r[by] == g]) for g in names]
     for name, items in groups:
         if not items:
             continue
@@ -339,6 +363,8 @@ def main() -> int:
 
     config = load_config(args.config)
     questions = read_jsonl(args.du_lieu or dataset_path(config, "rag_questions.jsonl"), args.limit)
+    for q in questions:  # báo lỗi khóa trước khi gọi LLM (tránh tốn token rồi mới dừng)
+        student_of_cohort(q.get("ma_khoa"))
     use_judge = not (args.dry_run or args.khong_cham)
     run_dir = new_run_dir("tn2_tra_loi" + ("_dry" if args.dry_run else ""))
     print(f"== {config['ma']}: {config.get('ten', '')} ({len(questions)} câu)")
@@ -372,8 +398,11 @@ def main() -> int:
     print("  " + usage_text)
 
     summary = summarize(rows)
+    by_group = summarize(rows, by="nhom_cau")
     write_csv(run_dir / "chi_tiet.csv", rows)
     write_csv(run_dir / "tong_hop.csv", summary)
+    if by_group:
+        write_csv(run_dir / "tong_hop_nhom.csv", by_group)
     md = ["# TN2 — Chất lượng câu trả lời", ""]
     if args.dry_run:
         md += [
@@ -381,6 +410,13 @@ def main() -> int:
             "",
         ]
     md += [markdown_table(summary, COLUMNS, PERCENT), "", usage_text, ""]
+    if by_group:
+        md += [
+            "## Theo nhóm câu hỏi (`nhom`)",
+            "",
+            markdown_table(by_group, COLUMNS, PERCENT),
+            "",
+        ]
     (run_dir / "bang.md").write_text("\n".join(md), encoding="utf-8")
     save_configs(
         run_dir,

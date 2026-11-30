@@ -109,6 +109,7 @@ def run_config(
                     "cau_hinh": config["ma"],
                     "id": q["id"],
                     "loai": q.get("loai"),
+                    "nhom_cau": q.get("nhom") or "",
                     "ma_khoa": q.get("ma_khoa"),
                     "cau_hoi": q["cau_hoi"],
                     "hang_dung": rank,
@@ -121,14 +122,25 @@ def run_config(
     return rows, info
 
 
+def question_groups(rows: list[dict[str, Any]]) -> list[str]:
+    """Các giá trị `nhom` (tùy chọn) theo thứ tự xuất hiện, bỏ câu ngoài phạm vi."""
+    return list(dict.fromkeys(r["nhom_cau"] for r in rows if r["nhom_cau"] and r["loai"] in LOAI))
+
+
 def summarize(
-    config: dict[str, Any], rows: list[dict[str, Any]], info: dict[str, Any]
+    config: dict[str, Any],
+    rows: list[dict[str, Any]],
+    info: dict[str, Any],
+    by: str = "loai",
 ) -> list[dict]:
+    """Tổng hợp theo `loai` (kèm dòng `tat_ca`) hoặc theo `nhom_cau` khi by="nhom_cau"."""
     out = []
-    groups: list[tuple[str, list[dict[str, Any]]]] = [
-        ("tat_ca", [r for r in rows if r["loai"] in LOAI])
-    ]
-    groups += [(loai, [r for r in rows if r["loai"] == loai]) for loai in LOAI]
+    scored = [r for r in rows if r["loai"] in LOAI]
+    if by == "loai":
+        groups: list[tuple[str, list[dict[str, Any]]]] = [("tat_ca", scored)]
+        groups += [(loai, [r for r in rows if r["loai"] == loai]) for loai in LOAI]
+    else:
+        groups = [(g, [r for r in scored if r[by] == g]) for g in question_groups(rows)]
     for name, items in groups:
         scores = metrics.retrieval_scores([r["hang_dung"] for r in items])
         out.append(
@@ -190,6 +202,7 @@ def main() -> int:
     run_dir = new_run_dir("tn1_truy_xuat")
     all_rows: list[dict[str, Any]] = []
     summary: list[dict[str, Any]] = []
+    by_group: list[dict[str, Any]] = []
     cache: dict[str, Any] = {}
     started = time.perf_counter()
     for c in selected:
@@ -198,9 +211,12 @@ def main() -> int:
         rows, info = run_config(c, questions, args.embedder, cache)
         all_rows += rows
         summary += summarize(c, rows, info)
+        by_group += summarize(c, rows, info, by="nhom_cau")
 
     write_csv(run_dir / "chi_tiet.csv", all_rows)
     write_csv(run_dir / "tong_hop.csv", summary)
+    if by_group:
+        write_csv(run_dir / "tong_hop_nhom.csv", by_group)
     columns = [
         ("cau_hinh", "Cấu hình"),
         ("mo_ta", "Mô tả"),
@@ -226,6 +242,13 @@ def main() -> int:
             f"## Nhóm `{loai}`",
             "",
             markdown_table([s for s in summary if s["nhom"] == loai], columns, pct),
+            "",
+        ]
+    if by_group:
+        md += [
+            "## Theo nhóm câu hỏi (`nhom`)",
+            "",
+            markdown_table(by_group, [columns[0], ("nhom", "Nhóm câu"), *columns[2:]], pct),
             "",
         ]
     if skipped:

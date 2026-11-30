@@ -3,7 +3,7 @@
 Bốn nhóm thực nghiệm. Mỗi lần chạy lưu cấu hình + kết quả vào `evaluation/results/<YYYYMMDD-HHMM>/` để tái lập được.
 
 ## TN1. Truy xuất (Retrieval)
-**Dữ liệu:** `evaluation/datasets/rag_questions.jsonl`, 100–150 câu, tự viết từ văn bản thật.
+**Dữ liệu:** `evaluation/datasets/rag_questions.jsonl`, 100–150 câu, tự viết từ văn bản thật. Khung 120 câu chờ điền: `rag_questions_khung.jsonl`, hướng dẫn ở `huong_dan_bo_cau_hoi_tn1_tn2.md` (bổ sung 30/11/2026). Trường tùy chọn `nhom` (`truc_tiep`, `dien_dat_khac`, `nhieu_dieu`, `tinh_huong`, `phu_thuoc_khoa`, `gan_chu_de`, `xa_chu_de`) → TN1/TN2 ghi thêm `tong_hop_nhom.csv` và mục "Theo nhóm câu hỏi" trong `bang.md`.
 ```json
 {"id": "Q001", "cau_hoi": "Bị điểm F học phần bắt buộc thì phải làm gì?", "ma_khoa": "K22",
  "loai": "chung", "nguon_dung": [{"van_ban": "Quy chế đào tạo trình độ đại học", "phien_ban": "2023", "dieu": "Điều 10"}],
