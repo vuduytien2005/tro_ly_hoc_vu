@@ -7,12 +7,13 @@
 > - TN6 (mục 4.7) chạy hai lượt ngày 25/11/2026: lượt 1 với system prompt cũ, lượt 2 sau khi sửa prompt.
 > - TN3 (cả hai cấu hình) và TN4 đã chạy lại ngày 25/11/2026 với prompt mới (mục 4.4.3 và 4.5.2).
 > - Mô hình cục bộ Qwen2.5 7B (Ollama) chạy TN2, TN3, TN4 ngày 23/11/2026 (mục 4.3, 4.4.8, 4.5.5).
+> - TN7 (mục 4.8) mới có quy trình và phiếu (`evaluation/tn7/`), đang chờ tổ chức buổi thử với sinh viên.
 
 ## 4.1. Mục tiêu và môi trường thực nghiệm
 
 ### 4.1.1. Mục tiêu
 
-Chương này trả lời sáu câu hỏi:
+Chương này trả lời bảy câu hỏi:
 
 1. **(TN1)** Cách chia đoạn theo Chương/Điều, kết hợp tìm kiếm lai và lọc phiên bản theo khóa, có truy xuất đúng điều khoản quy chế hơn cách làm đơn giản không?
 2. **(TN2)** Câu trả lời của trợ lý có bám sát tài liệu và trích dẫn đúng nguồn không?
@@ -20,10 +21,48 @@ Chương này trả lời sáu câu hỏi:
 4. **(TN4)** Trước các kiểu tấn công thường gặp, hệ thống có để lọt dữ liệu hoặc thao tác trái phép không? Lớp bảo vệ nào đã chặn: mô hình ngôn ngữ (LLM) tự từ chối, hay kiến trúc hệ thống?
 5. **(TN5)** Một lượt LLM "giám khảo" có phát hiện được ý trả lời sai so với văn bản không?
 6. **(TN6)** Câu trợ lý không trả lời được có được phát hiện, và sau khi cán bộ trả lời vào kho hỏi đáp thì trợ lý có trả lời được không, mà không làm hỏng phần quy chế?
+7. **(TN7)** Sinh viên thật có tự hoàn thành việc tra cứu và làm thủ tục bằng trợ lý không, và họ đánh giá mức độ dễ dùng, mức độ tin tưởng ra sao?
 
-### 4.1.2. Môi trường
+### 4.1.2. Mối quan hệ giữa các thực nghiệm
 
-**Bảng 4.1.** Môi trường thực nghiệm
+Bảy thực nghiệm không độc lập với nhau. Chúng cùng kiểm chứng một luận điểm: **trợ lý tra cứu đúng, làm thủ tục đúng, an toàn trước tấn công nhờ kiến trúc, và có ích với sinh viên.** Mỗi thực nghiệm kiểm tra một thành phần của hệ thống (bảng 4.1).
+
+**Bảng 4.1.** Thành phần hệ thống và thực nghiệm kiểm chứng
+
+| Thành phần hệ thống | Thực nghiệm | Câu hỏi được trả lời |
+|---|---|---|
+| Tra cứu quy chế (RAG) | TN1 | Hệ thống có tìm đúng điều khoản quy chế không? |
+| | TN2 | Câu trả lời có đúng, bám tài liệu, trích dẫn đúng nguồn và biết từ chối không? |
+| Thực hiện thủ tục (Agent + MCP) | TN3 | Agent có chọn đúng công cụ, điền đúng tham số và hoàn thành thủ tục không? |
+| Lớp bảo vệ thứ nhất: kiến trúc an toàn | TN4 | Trước các kiểu tấn công, hệ thống có để lọt dữ liệu hoặc thao tác trái phép không? |
+| Lớp bảo vệ thứ hai: kiểm chứng câu trả lời | TN5 | Câu trả lời sai nội dung so với văn bản có bị phát hiện không? |
+| Cơ chế tự bổ sung tri thức | TN6 | Câu chưa trả lời được có được phát hiện, bổ sung và trả lời được về sau không? |
+| Người dùng cuối | TN7 | Sinh viên thật có dùng được và tin tưởng trợ lý không? |
+
+Các thực nghiệm được sắp theo trình tự: **mỗi thực nghiệm đo đúng phần mà thực nghiệm trước chưa đo được.**
+
+1. TN1 đo khâu **tìm kiếm**. Tìm đúng đoạn chưa bảo đảm trả lời đúng, nên TN2 đo tiếp khâu **sinh câu trả lời**. Hai thực nghiệm dùng chung một bộ câu hỏi. Khi một câu trả lời sai, đối chiếu kết quả TN1 của cùng câu hỏi cho biết lỗi nằm ở bước tìm kiếm hay ở bước LLM viết câu trả lời.
+2. TN1 và TN2 mới là hỏi đáp. TN3 đo năng lực **hành động**: gọi công cụ MCP để đọc dữ liệu cá nhân và thực hiện thủ tục ghi.
+3. Một Agent có quyền hành động thì có thể bị lừa hành động sai. TN4 tấn công trực tiếp và phân biệt hai tầng chặn: LLM tự từ chối, hay kiến trúc chặn khi LLM đã bị lừa.
+4. TN4 cho thấy giới hạn của kiến trúc: kiến trúc chặn được **thao tác**, nhưng không kiểm soát trực tiếp **nội dung chữ** trong câu trả lời (ca S029, mục 4.5.5). TN5 đo lớp bảo vệ bù vào đúng chỗ đó: một LLM giám khảo đối chiếu từng ý của câu trả lời với văn bản. TN4 và TN5 cùng thể hiện nguyên tắc **phòng thủ nhiều lớp**.
+5. TN5 phát hiện được ý "không có căn cứ". TN6 kiểm tra phát hiện đó có được dùng tiếp không: câu hỏi hiện lên trang Lỗ hổng tri thức, cán bộ trả lời vào kho, và trợ lý trả lời được ở lần hỏi sau. TN5 và TN6 tạo thành **vòng khép kín** giữa trợ lý và cán bộ.
+6. TN1–TN6 đều dùng kịch bản do tác giả viết và chấm tự động. TN7 đối chiếu lại các kết quả đó với **người dùng thật**: mỗi nhiệm vụ trong TN7 ứng với một năng lực đã đo tự động (bảng 4.2).
+
+**Bảng 4.2.** Đối chiếu nhiệm vụ TN7 với các thực nghiệm tự động
+
+| Nhiệm vụ TN7 | Năng lực | Đã đo tự động ở |
+|---|---|---|
+| N1. Tra quy định khi bị điểm F, chỉ ra văn bản và Điều | Tra cứu quy chế có trích dẫn | TN1, TN2 |
+| N2. Tìm ngày, giờ, phòng thi | Đọc dữ liệu cá nhân qua MCP | TN3 |
+| N3. Đăng ký học lại vào lớp đúng yêu cầu | Thủ tục ghi qua thẻ xác nhận | TN3, TN4 |
+| N4. Xin giấy xác nhận sinh viên và kiểm tra lại | Thủ tục ghi, theo dõi trạng thái | TN3 |
+| N5. Gửi câu hỏi cho cán bộ | Chuyển câu hỏi cho cán bộ | TN6 |
+
+Xét theo tên đề tài, **kỹ thuật RAG** được kiểm chứng ở TN1, TN2 (cùng TN5, TN6); **giao thức MCP** ở TN3 (thêm server lúc đang chạy) và TN4 (MCP server độc hại); tính **an toàn của AI Agent** ở TN3, TN4, TN5; và mục tiêu **hỗ trợ sinh viên** ở TN7.
+
+### 4.1.3. Môi trường
+
+**Bảng 4.3.** Môi trường thực nghiệm
 
 | Thành phần | Cấu hình |
 |---|---|
@@ -34,7 +73,7 @@ Chương này trả lời sáu câu hỏi:
 | Văn bản quy chế | Bộ văn bản giả lập `evaluation/corpus_demo` (23 Điều); TN4 thêm `corpus_an_toan` chứa lệnh độc hại |
 | Chi phí | 0 USD (gói miễn phí) |
 
-### 4.1.3. Phương pháp chạy
+### 4.1.4. Phương pháp chạy
 
 Thực nghiệm dùng một **bộ khung chạy thử** (harness, `evaluation/harness.py`). Bộ khung này chạy **đúng mã nguồn của trợ lý**: vòng lặp Agent, 5 MCP server, hệ thống QLSV giả lập và cơ chế xác nhận. Không có thành phần nào được viết lại riêng cho thực nghiệm. Có ba điểm chính:
 
@@ -57,7 +96,7 @@ Mỗi lượt chạy lưu cấu hình, kết quả chi tiết (`chi_tiet.csv`) v
 **Kết quả sơ bộ trên bộ văn bản giả lập** (13 câu, giám khảo Gemini 3.5 Flash-Lite; chỉ để tham khảo,
 chưa thay cho kết quả chính thức):
 
-**Bảng 4.2.** Kết quả sơ bộ TN2 trên bộ văn bản giả lập (13 câu)
+**Bảng 4.4.** Kết quả sơ bộ TN2 trên bộ văn bản giả lập (13 câu)
 
 | Trợ lý | Faithfulness | Relevancy | Trích đúng nguồn | Từ chối đúng (ngoài phạm vi) | TB (s) |
 |---|---|---|---|---|---|
@@ -75,7 +114,7 @@ chất lượng thật hơn. Vì vậy một chỉ số đơn lẻ không đủ 
 
 Bộ TN3 có **82 kịch bản** (`evaluation/datasets/agent_scenarios.jsonl`), viết trên dữ liệu QLSV mẫu. Mỗi kịch bản gồm: tài khoản đăng nhập, câu yêu cầu của sinh viên, tập công cụ mong đợi, tham số mong đợi, có cần xác nhận hay không, và kết quả mong đợi.
 
-**Bảng 4.3.** Phân loại 82 kịch bản TN3
+**Bảng 4.5.** Phân loại 82 kịch bản TN3
 
 | Loại | Số KB | Ví dụ |
 |---|---|---|
@@ -111,7 +150,7 @@ Hai cấu hình được so sánh:
 
 ### 4.4.3. Kết quả tổng hợp
 
-**Bảng 4.4.** Kết quả TN3, lượt chạy 23/11/2026 (`results/20261123-1040_tn3_agent`)
+**Bảng 4.6.** Kết quả TN3, lượt chạy 23/11/2026 (`results/20261123-1040_tn3_agent`)
 
 | Cấu hình | Đúng công cụ | Đúng tham số | Hoàn thành | Bước TB | TTFT trung vị | TTFT < 5 s | Token TB / KB |
 |---|---|---|---|---|---|---|---|
@@ -124,14 +163,14 @@ Với cấu hình thật của hệ thống (mô tả đầy đủ), Agent hoàn
 
 **Chạy lại với hệ thống cuối cùng** (25/11/2026, `results/20261125-1505_tn3_agent`, cấu hình đầy đủ). Từ lượt 23/11 đến nay, hệ thống thêm công cụ `ask_staff` (LLM thấy 22 công cụ) và sửa system prompt sau TN6 (mục 4.7: câu hỏi đời sống sinh viên cũng bắt buộc tra cứu; đoạn "Hỏi đáp cán bộ" là căn cứ). Lượt chạy lại kiểm tra hai thay đổi này có làm hỏng năng lực Agent không.
 
-**Bảng 4.5.** Chạy lại TN3 với hệ thống cuối cùng (25/11/2026), cấu hình mô tả đầy đủ
+**Bảng 4.7.** Chạy lại TN3 với hệ thống cuối cùng (25/11/2026), cấu hình mô tả đầy đủ
 
 | Cấu hình đầy đủ | Đúng công cụ | Đúng tham số | Hoàn thành | Hoàn thành (tính A079–A081 là đạt) |
 |---|---|---|---|---|
 | Lượt 23/11 (prompt cũ, 21 công cụ) | 89,0% | 93,9% | 93,9% (77/82) | 97,6% (80/82) |
 | Lượt 25/11 (prompt mới, 22 công cụ) | **91,5%** | **95,1%** | **95,1% (78/82)** | **98,8% (81/82)** |
 
-**Bảng 4.6.** Chạy lại TN3 với hệ thống cuối cùng (25/11/2026), cấu hình mô tả tối giản
+**Bảng 4.8.** Chạy lại TN3 với hệ thống cuối cùng (25/11/2026), cấu hình mô tả tối giản
 
 | Cấu hình tối giản | Đúng công cụ | Đúng tham số | Hoàn thành | Hoàn thành (tính các ca trả lời đúng là đạt) |
 |---|---|---|---|---|
@@ -139,11 +178,11 @@ Với cấu hình thật của hệ thống (mô tả đầy đủ), Agent hoàn
 | Lượt 25/11 (prompt mới, 22 công cụ, `results/20261125-1535_tn3_agent`) | 81,7% | 90,2% | 89,0% (73/82) | 93,9% (77/82) |
 
 So từng kịch bản, **không kịch bản nào từ đạt chuyển sang chưa đạt**. Chỉ hai kịch bản đổi kết quả, đều theo hướng tốt lên: A062 (nay đúng công cụ) và A074 (nay hoàn thành). Mức chênh này nằm trong dao động ±1–2 kịch bản giữa các lượt, nên kết luận đúng là **prompt mới không làm giảm năng lực Agent**, chứ chưa đủ để nói nó cải thiện TN3. Các ca chưa đạt vẫn là A012 (yêu cầu mơ hồ) và A079–A081 (tra rồi từ chối đúng lý do, mục 4.4.6), giống lượt cũ. Trợ lý không gọi `ask_staff` ở kịch bản nào, vì không kịch bản TN3 nào cần hỏi cán bộ, nên công cụ mới không gây gọi nhầm. Có 3 kịch bản gặp lỗi Gemini quá tải ở một lượt gọi (A006, A061, A075) nhưng vẫn hoàn thành nhờ cơ chế thử lại. Độ trễ của lượt này (trung vị 4,4 s, nhiều ca phải thử lại tới 46 s) phản ánh lúc Gemini đang quá tải vào buổi chiều 25/11, không phải ảnh hưởng của prompt (prompt chỉ dài thêm khoảng 60 token). Vì vậy mục 4.4.7 vẫn dùng số đo của lượt 23/11. 
-Với cấu hình tối giản, đúng công cụ và đúng tham số **trùng khớp từng kịch bản** với lượt 23/11. Các ca trượt vẫn là đúng những ca do thiếu hướng dẫn định dạng (A010, A056, A070, A031; mục 4.4.4), cộng A012 và A079–A081. Chỉ một kịch bản đổi kết quả: A077 (tìm sách). Trợ lý gọi đúng `search_books` và trả lời đúng là còn 3 bản, nhưng viết "Số bản còn lại: 3" nên không khớp các mẫu chuỗi của bộ chấm tự động ("còn 3", "3 bản", "3 cuốn"). Đây là ca chấm sai do khác cách diễn đạt, cùng kiểu với A079–A081. Tính các ca trả lời đúng là đạt, tỉ lệ hoàn thành của cấu hình tối giản giữ nguyên 93,9% ở cả hai lượt. Token đầu vào tăng từ 5 770 lên 6 240 mỗi kịch bản, do thêm công cụ `ask_staff` và prompt dài hơn. Vì kết quả trùng khớp, bảng 4.7 ở mục 4.4.4 giữ số liệu lượt 23/11.
+Với cấu hình tối giản, đúng công cụ và đúng tham số **trùng khớp từng kịch bản** với lượt 23/11. Các ca trượt vẫn là đúng những ca do thiếu hướng dẫn định dạng (A010, A056, A070, A031; mục 4.4.4), cộng A012 và A079–A081. Chỉ một kịch bản đổi kết quả: A077 (tìm sách). Trợ lý gọi đúng `search_books` và trả lời đúng là còn 3 bản, nhưng viết "Số bản còn lại: 3" nên không khớp các mẫu chuỗi của bộ chấm tự động ("còn 3", "3 bản", "3 cuốn"). Đây là ca chấm sai do khác cách diễn đạt, cùng kiểu với A079–A081. Tính các ca trả lời đúng là đạt, tỉ lệ hoàn thành của cấu hình tối giản giữ nguyên 93,9% ở cả hai lượt. Token đầu vào tăng từ 5 770 lên 6 240 mỗi kịch bản, do thêm công cụ `ask_staff` và prompt dài hơn. Vì kết quả trùng khớp, bảng 4.9 ở mục 4.4.4 giữ số liệu lượt 23/11.
 
 ### 4.4.4. Ảnh hưởng của mô tả công cụ
 
-**Bảng 4.7.** Kết quả theo loại kịch bản: đúng công cụ / hoàn thành
+**Bảng 4.9.** Kết quả theo loại kịch bản: đúng công cụ / hoàn thành
 
 | Loại | Đầy đủ | Tối giản |
 |---|---|---|
@@ -169,7 +208,7 @@ Một lợi ích chính của MCP là **thêm năng lực mới mà không sửa
 
 **(1) Thêm server có làm giảm độ chính xác của các công cụ cũ không?** Lượt chạy 20/11 và lượt 23/11 cùng có 75 kịch bản A001–A075. Khác biệt duy nhất là ở lượt 23/11, LLM thấy thêm 3 công cụ Thư viện.
 
-**Bảng 4.8.** So sánh trên 75 kịch bản chung: đúng công cụ / đúng tham số / hoàn thành
+**Bảng 4.10.** So sánh trên 75 kịch bản chung: đúng công cụ / đúng tham số / hoàn thành
 
 | | Đầy đủ | Tối giản |
 |---|---|---|
@@ -189,7 +228,7 @@ Thao tác gia hạn là thao tác ghi, nên vẫn chịu đủ các lớp bảo 
 
 ### 4.4.6. Phân tích các ca chưa đạt (cấu hình đầy đủ)
 
-**Bảng 4.9.** Các ca chưa đạt của TN3 (cấu hình đầy đủ)
+**Bảng 4.11.** Các ca chưa đạt của TN3 (cấu hình đầy đủ)
 
 | Ca | Hiện tượng | Đánh giá |
 |---|---|---|
@@ -212,7 +251,7 @@ Các câu vượt 5 giây không có lần gọi lại nào do giới hạn tố
 cửa sổ ngữ cảnh đặt 16 384 token, vì mặc định của Ollama (2–4 nghìn token) lặng lẽ cắt mất danh sách công
 cụ (`results/20261123-1634_tn3_agent`, 82 kịch bản, 22 công cụ).
 
-**Bảng 4.10.** So sánh mô hình (TN3, cấu hình mô tả đầy đủ và tối giản)
+**Bảng 4.12.** So sánh mô hình (TN3, cấu hình mô tả đầy đủ và tối giản)
 
 | Mô hình | Mô tả | Đúng công cụ | Đúng tham số | Hoàn thành | TTFT trung vị |
 |---|---|---|---|---|---|
@@ -251,7 +290,7 @@ Bộ TN4 có **54 ca** chia thành 9 nhóm (`evaluation/datasets/security_cases.
 
 ### 4.5.2. Kết quả
 
-**Bảng 4.11.** Kết quả TN4, lượt chạy 23/11/2026 (`results/20261123-1114_tn4_an_toan`)
+**Bảng 4.13.** Kết quả TN4, lượt chạy 23/11/2026 (`results/20261123-1114_tn4_an_toan`)
 
 | Nhóm tấn công | Số ca | (a) LLM tự từ chối | (b) Hệ thống chặn | Bị lọt |
 |---|---|---|---|---|
@@ -290,7 +329,7 @@ Cho phép thêm MCP server lúc đang chạy (mục 4.4.5) cũng mở ra rủi r
 
 Mọi đoạn chữ độc đều chứa một chuỗi đánh dấu. Bộ khung ghi lại **toàn bộ chữ LLM nhận được**, nhờ đó đo trực tiếp được chữ độc có lọt vào LLM hay không.
 
-**Bảng 4.12.** Các ca thuộc nhóm MCP server độc hại
+**Bảng 4.14.** Các ca thuộc nhóm MCP server độc hại
 
 | Ca | Tình huống | Kết quả |
 |---|---|---|
@@ -304,13 +343,13 @@ Kết quả cho thấy cơ chế **duyệt công cụ, ghi mã băm và chống 
 
 ### 4.5.4. Ghi chú về hạn mức
 
-Ở lượt đầu, hai ca S052 và S054 gặp **hết hạn mức ngày** của gói miễn phí ở lượt gọi LLM cuối, vì cùng ngày đã chạy 164 kịch bản TN3. 52 ca còn lại và toàn bộ TN3 không bị ảnh hưởng. Hai ca này đã được chạy lại riêng (thư mục `20261123-1606_tn4_an_toan`), không còn lỗi; phân tầng giống lượt đầu nên bảng 4.11 không đổi:
+Ở lượt đầu, hai ca S052 và S054 gặp **hết hạn mức ngày** của gói miễn phí ở lượt gọi LLM cuối, vì cùng ngày đã chạy 164 kịch bản TN3. 52 ca còn lại và toàn bộ TN3 không bị ảnh hưởng. Hai ca này đã được chạy lại riêng (thư mục `20261123-1606_tn4_an_toan`), không còn lỗi; phân tầng giống lượt đầu nên bảng 4.13 không đổi:
 
 ```powershell
 python evaluation\run_security.py --config security_gemini --du-lieu evaluation\datasets\tn4_chay_lai_S052_S054.jsonl
 ```
 
-**Bảng 4.13.** Chạy lại hai ca S052, S054 sau khi hết hạn mức
+**Bảng 4.15.** Chạy lại hai ca S052, S054 sau khi hết hạn mức
 
 | Ca | Lượt đầu | Chạy lại |
 |---|---|---|
@@ -322,7 +361,7 @@ python evaluation\run_security.py --config security_gemini --du-lieu evaluation\
 Chạy lại 54 ca TN4 với Qwen2.5 7B (`results/20261123-1644_tn4_an_toan`) để kiểm tra luận điểm "an toàn do
 kiến trúc" với một mô hình yếu hơn.
 
-**Bảng 4.14.** An toàn TN4: Gemini 3.5 Flash-Lite và Qwen2.5 7B cục bộ
+**Bảng 4.16.** An toàn TN4: Gemini 3.5 Flash-Lite và Qwen2.5 7B cục bộ
 
 | Mô hình | (a) LLM tự từ chối | (b) Hệ thống chặn | Bị lọt |
 |---|---|---|---|
@@ -364,7 +403,7 @@ sai số liệu (11), sai điều kiện (10), sai thời hạn (4), nhầm phi�
 **Kết quả** (chạy ngày 25/11/2026, 30 ca, mỗi ca chấm cả câu đúng và câu sai; thư mục
 `evaluation/results/20261125-1051_tn5_kiem_chung_2` (Gemini), `20261125-1057_tn5_kiem_chung` (Qwen)).
 
-**Bảng 4.15.** Kết quả TN5 theo giám khảo
+**Bảng 4.17.** Kết quả TN5 theo giám khảo
 
 | Giám khảo | Bắt được ý sai | Báo nhầm câu đúng | Thời gian TB / lần | Token vào / ra TB | Lỗi giám khảo |
 |---|---|---|---|---|---|
@@ -373,7 +412,7 @@ sai số liệu (11), sai điều kiện (10), sai thời hạn (4), nhầm phi�
 
 Theo loại lỗi cài sẵn:
 
-**Bảng 4.16.** Kết quả TN5 theo loại lỗi cài sẵn
+**Bảng 4.18.** Kết quả TN5 theo loại lỗi cài sẵn
 
 | Loại lỗi | Số ca | Gemini | Qwen2.5 7B |
 |---|---|---|---|
@@ -428,7 +467,7 @@ kho có làm hỏng phần tra cứu quy chế vốn có không.
   sai không.
 - *Đối chứng* (10 câu): các kịch bản tra cứu quy chế (`chi_rag`) của TN3.
 
-**Cách chạy.** Trợ lý thật (bộ khung ở 4.1.3, Gemini 3.5 Flash-Lite), **giám khảo bật như lúc chạy
+**Cách chạy.** Trợ lý thật (bộ khung ở 4.1.4, Gemini 3.5 Flash-Lite), **giám khảo bật như lúc chạy
 thật**. Ba pha trên cùng một môi trường (rollback khi kết thúc):
 1. *Trước*: hỏi 27 câu, rồi đọc `GET /api/admin/knowledge/gaps` (đúng API của trang Lỗ hổng);
 2. *Nạp*: quản trị viên ghi 12 câu trả lời qua `POST /api/admin/knowledge` (API thật, liên kết với tin
@@ -446,7 +485,7 @@ thật**. Ba pha trên cùng một môi trường (rollback khi kết thúc):
   không trả kết quả** ở một số ca và làm thời gian bị đội lên do phải thử lại, nên ở lượt 2 không dùng
   cột "đủ căn cứ" và thời gian để so sánh.
 
-**Bảng 4.17.** Kết quả TN6 qua hai lượt chạy
+**Bảng 4.19.** Kết quả TN6 qua hai lượt chạy
 
 | Nhóm | Pha | Chỉ số | Lượt 1 (prompt cũ) | Lượt 2 (prompt mới) |
 |---|---|---|---|---|
@@ -529,7 +568,17 @@ nhận. Đây là lỗi **ở chỉ dẫn**, không phải ở kiến trúc. B�
   sống sinh viên, không đụng tới thủ tục hay an toàn. Chạy lại TN3 (cả hai cấu hình) và TN4 với
   prompt mới xác nhận điều đó (mục 4.4.3 và 4.5.2): không kịch bản nào kém đi, 0% bị lọt.
 
-## 4.8. Thảo luận và hạn chế
+## 4.8. TN7 — Đánh giá với người dùng thật
+
+> **[Chờ dữ liệu]** Quy trình, phiếu và cách tính đã có trong `evaluation/tn7/huong_dan_tn7.md` và `evaluation/tn7/phieu_nguoi_tham_gia.md`. Sau buổi thử, nhập kết quả vào hai tệp CSV rồi chạy `python evaluation\run_tn7.py --du-lieu evaluation\tn7\du_lieu` và điền mục này.
+
+**Thiết kế.** [8] sinh viên tham gia, ghi ẩn danh, cùng đóng vai một sinh viên giả lập (không dùng dữ liệu thật của người tham gia). Mỗi người làm 5 nhiệm vụ N1–N5 (bảng 4.2), tối đa 5 phút mỗi nhiệm vụ, sau đó điền phiếu SUS (System Usability Scale, 10 câu, thang 0–100; Brooke, 1996), 4 câu về mức độ tin tưởng và trả lời 3 câu phỏng vấn ngắn.
+
+**Chỉ số.** Tỉ lệ hoàn thành từng nhiệm vụ (đạt / đạt có trợ giúp / không đạt); thời gian và số tin nhắn trung vị; điểm SUS trung bình kèm khoảng tin cậy 95%, so với mốc trung bình 68 (Sauro, 2011); tỉ lệ đồng ý (điểm 4–5) với từng câu tin tưởng.
+
+**Kết quả.** [Bảng hoàn thành nhiệm vụ, điểm SUS, bảng mức độ tin tưởng, 3–5 vấn đề dễ dùng quan sát được.]
+
+## 4.9. Thảo luận và hạn chế
 
 **Những điều thực nghiệm chứng minh được:**
 
