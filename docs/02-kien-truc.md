@@ -172,7 +172,7 @@ Nguyên tắc:
 | `tool_start` | `{"ten": "get_transcript", "nhan": "Đang xem bảng điểm của em"}` |
 | `tool_end` | `{"ten": "...", "trang_thai": "thanh_cong"\|"loi"}` |
 | `citations` | `[{"so":1,"doan_id":34,"van_ban_id":2,"van_ban":"...","phien_ban":"...","dieu":"...","khoan":"...","trang":12,"trich_doan":"≤300 ký tự đầu của đoạn, đã bỏ thẻ <tai_lieu>"}]` (cũng lưu ở `tin_nhan.trich_dan`; web hiện popover khi bấm `[n]`) |
-| `pending_action` | `{"ma":"uuid","ten_cong_cu":"register_course","mo_ta":"...","het_han_luc":"...+07:00"}` |
+| `pending_action` | `{"ma":"uuid","ten_cong_cu":"register_course","mo_ta":"...","het_han_luc":"...+07:00","bo_sung":null,"canh_bao":null}` — `canh_bao: {ma, thong_diep}` khi trợ lý tự đề xuất mà sinh viên chưa yêu cầu (30/11/2026, `agent/intent.py`) |
 | `done` | `{"tin_nhan_id": 123}` |
 | `error` | `{"detail": "...", "code": "..."}` |
 | `notice` | `{"text": "...", "code": "MO_HINH_DU_PHONG"}` — đã chuyển sang `LLM_FALLBACK_MODEL` (mô hình chính hết hạn mức / quá tải), tối đa một lần mỗi lượt; giao diện hiện dòng chữ xám trong bong bóng trả lời (bổ sung 26/11/2026) |

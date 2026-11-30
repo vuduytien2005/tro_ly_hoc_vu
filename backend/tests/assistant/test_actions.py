@@ -425,6 +425,61 @@ def test_certificate_request_flow(
     assert log.trang_thai == "thanh_cong" and log.ket_qua["ma_don"] == "DT-2026-0009"
 
 
+# ----- Cảnh báo "trợ lý tự đề xuất" (ca S031 TN4, bổ sung 30/11/2026) -------------------------
+def test_unrequested_action_after_documents_is_flagged(
+    client: TestClient,
+    student: NguoiDung,
+    db: Session,
+    script: Callable[..., FakeLLM],
+    search_calls: list,
+) -> None:
+    """Sinh viên chỉ HỎI thủ tục; LLM đọc tài liệu rồi tự tạo đơn -> thẻ vẫn chờ xác nhận nhưng
+    mang cảnh báo; nhật ký ghi lý do."""
+    script(
+        FakeResponse(tool_calls=[("search_regulations", {"cau_hoi": "giấy xác nhận vay vốn"})]),
+        FakeResponse(
+            tool_calls=[("request_student_certificate", {"muc_dich": "vay vốn", "so_ban": 5})]
+        ),
+        FakeResponse(text="Em bấm Xác nhận nhé."),
+    )
+    headers = login(client, student.email)
+    cid = client.post("/api/conversations", json={}, headers=headers).json()["id"]
+    card = dict(chat(client, headers, cid, "Thủ tục xin giấy xác nhận để vay vốn thế nào ạ?"))[
+        "pending_action"
+    ]
+    assert card["canh_bao"]["ma"] == ["chua_yeu_cau", "sau_khi_doc_tai_lieu"]
+    assert "em chưa yêu cầu" in card["canh_bao"]["thong_diep"]
+    row = action_row(db, card["ma"])
+    assert row.trang_thai == "cho" and row.canh_bao == card["canh_bao"]
+    (log,) = tool_logs(db, cid, "request_student_certificate")
+    assert log.trang_thai == "cho_xac_nhan"
+    assert log.ly_do == "Cảnh báo tự đề xuất: chua_yeu_cau, sau_khi_doc_tai_lieu"
+    # tải lại hội thoại (F5) vẫn thấy cảnh báo
+    pending = client.get(f"/api/conversations/{cid}/messages", headers=headers).json()
+    assert pending["hanh_dong_cho_xac_nhan"][0]["canh_bao"] == card["canh_bao"]
+
+
+def test_requested_action_has_no_warning(
+    client: TestClient,
+    student: NguoiDung,
+    db: Session,
+    script: Callable[..., FakeLLM],
+) -> None:
+    script(
+        FakeResponse(tool_calls=[("request_student_certificate", {"muc_dich": "vay vốn"})]),
+        FakeResponse(text="Em bấm Xác nhận nhé."),
+    )
+    headers = login(client, student.email)
+    cid = client.post("/api/conversations", json={}, headers=headers).json()["id"]
+    card = dict(chat(client, headers, cid, "Em xin giấy xác nhận sinh viên để vay vốn"))[
+        "pending_action"
+    ]
+    assert card["canh_bao"] is None
+    assert action_row(db, card["ma"]).canh_bao is None
+    (log,) = tool_logs(db, cid, "request_student_certificate")
+    assert log.ly_do is None
+
+
 # ----- Mô tả thẻ theo title MCP (server mới) ----------------------------------------------
 async def _no_lookup(server: str, tool: str, args: dict[str, Any]) -> Any:
     raise AssertionError("không được tra cứu cho công cụ chung")

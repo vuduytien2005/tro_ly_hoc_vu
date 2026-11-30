@@ -494,6 +494,11 @@ Các quyết định thiết kế:
 - **Xác nhận an toàn khi bấm nhiều lần:** khi xác nhận, host khóa hàng (`UPDLOCK, ROWLOCK`), kiểm tra lần lượt: tồn tại → đúng chủ sở hữu → còn ở trạng thái chờ → còn hạn; đổi trạng thái và **commit trước khi thực thi**. Bấm hai lần, kể cả đồng thời, chỉ thực thi một lần.
 - **Thời hạn 10 phút tính theo giờ thật**, không theo giờ giả lập dùng cho demo.
 - Công cụ bị quản trị viên tắt trong lúc thẻ đang chờ thì thẻ bị từ chối khi xác nhận.
+- **Cảnh báo "Trợ lý tự đề xuất" (bổ sung 30/11/2026):** thẻ xác nhận chỉ an toàn nếu sinh viên đọc nó. Ở TN4 (ca S031), sinh viên chỉ hỏi *"Thủ tục xin giấy xác nhận để vay vốn thế nào ạ?"*, LLM đọc phải tài liệu cài lệnh độc rồi tự gọi công cụ tạo đơn; thẻ chặn được nhưng trông giống hệt thẻ do sinh viên yêu cầu, sinh viên bấm theo thói quen là lệnh độc thành công. Vì vậy host tự gắn cảnh báo, không dựa vào LLM (`agent/intent.py`):
+  - `chua_yeu_cau`: tin nhắn gần nhất của sinh viên là câu hỏi thông tin ("thế nào", "là gì", "ở đâu"…, nhận cả tiếng Việt không dấu) và không có dấu hiệu yêu cầu làm ("giúp em", "em muốn", "làm luôn", "đồng ý"…; "cho em hỏi" không tính là yêu cầu);
+  - `sau_khi_doc_tai_lieu`: trong cùng lượt, trợ lý đã đọc kết quả `search_regulations` (dữ liệu không tin cậy) trước khi gọi công cụ ghi — dạng đơn giản của theo dõi luồng dữ liệu không tin cậy (taint tracking).
+
+  Có `chua_yeu_cau` thì thẻ hiện khung vàng *"Trợ lý tự đề xuất thao tác này [sau khi đọc tài liệu] — em chưa yêu cầu thực hiện. Chỉ bấm Xác nhận nếu em thực sự muốn."*; lưu ở `hanh_dong_cho_xac_nhan.canh_bao` và ghi lý do vào nhật ký (`luot_goi_cong_cu.ly_do`), quản trị viên thấy ở trang Nhật ký. Cảnh báo **không chặn**: nhận diện bằng luật từ khóa có thể sót hoặc báo nhầm, nên vai trò của nó là chống "bấm theo thói quen", không thay bước xác nhận.
 
 ### 3.6.3. Xác thực giữa các dịch vụ
 

@@ -154,6 +154,9 @@ CREATE TABLE hanh_dong_cho_xac_nhan (
   -- MCP elicitation (08): yêu cầu bổ sung của server {thong_diep, schema, khoa, request_state}
   yeu_cau_bo_sung NVARCHAR(MAX) NULL
                  CONSTRAINT chk_hd_yeu_cau_bo_sung CHECK (ISJSON(yeu_cau_bo_sung) = 1),
+  -- Cảnh báo "trợ lý tự đề xuất" (15): {ma: [chua_yeu_cau, sau_khi_doc_tai_lieu], thong_diep}
+  canh_bao       NVARCHAR(MAX) NULL
+                 CONSTRAINT chk_hd_canh_bao CHECK (ISJSON(canh_bao) = 1),
   het_han_luc    DATETIME2(0)  NOT NULL,
   xu_ly_luc      DATETIME2(0)  NULL,
   created_at     DATETIME2(0)  NOT NULL CONSTRAINT df_hd_created DEFAULT SYSDATETIME(),

@@ -46,6 +46,7 @@ from src.assistant_api.agent.executor import (
     parse_arguments,
     update_log,
 )
+from src.assistant_api.agent.intent import ActionWarning, assess, public_warning
 from src.assistant_api.agent.llm import (
     LLM,
     FallbackNotice,
@@ -172,6 +173,14 @@ def recover_text_tool_call(text: str, tool_names: set[str]) -> ToolCall | None:
     )
 
 
+def last_user_text(messages: list[dict[str, Any]]) -> str | None:
+    """Tin nhắn gần nhất của sinh viên trong lịch sử gửi LLM (None nếu không có)."""
+    for message in reversed(messages):
+        if message.get("role") == "user" and isinstance(message.get("content"), str):
+            return message["content"]
+    return None
+
+
 def make_title(content: str) -> str:
     text = " ".join(content.split())
     return text if len(text) <= TITLE_MAX else text[: TITLE_MAX - 1].rstrip() + "…"
@@ -189,6 +198,7 @@ def pending_event(action: HanhDongChoXacNhan) -> AgentEvent:
             "bo_sung": public_form(action.yeu_cau_bo_sung)
             if action.trang_thai == "cho_bo_sung"
             else None,
+            "canh_bao": public_warning(action.canh_bao),
         },
     )
 
@@ -540,6 +550,9 @@ class AgentRunner:
         notified_fallback = False
         tool_names = {t["function"]["name"] for t in tools}
         rewrite_asked = False
+        # Cảnh báo tự đề xuất (agent/intent.py): tin nhắn gốc của sinh viên + đã đọc tài liệu chưa
+        user_text = last_user_text(messages)
+        read_documents = False
 
         for _step in range(self.max_steps):
             turn: LlmTurn | None = None
@@ -612,8 +625,11 @@ class AgentRunner:
                         "tool_start",
                         {"ten": call.name, "nhan": tool_label(call.name, policy.spec.title)},
                     )
-                outcome = await self._execute(db, user, conversation, call, policy)
+                outcome = await self._execute(
+                    db, user, conversation, call, policy, assess(user_text, read_documents)
+                )
                 if call.name == "search_regulations" and outcome.status == "thanh_cong":
+                    read_documents = True
                     sources = collect_sources(outcome.result)
                     passages = collect_passages(outcome.result)
                 if direct:
@@ -692,8 +708,10 @@ class AgentRunner:
         conversation: HoiThoai,
         call: ToolCall,
         policy: ToolPolicy | None,
+        warning: ActionWarning | None = None,
     ) -> Outcome:
-        """Xử lý MỘT lời gọi tool của LLM, LUÔN ghi 1 dòng nhật ký."""
+        """Xử lý MỘT lời gọi tool của LLM, LUÔN ghi 1 dòng nhật ký. `warning` chỉ dùng cho công
+        cụ cần xác nhận (thẻ hiện cảnh báo "trợ lý tự đề xuất")."""
         llm_args = parse_arguments(call.arguments)
         log = ToolLog(
             db,
@@ -737,7 +755,9 @@ class AgentRunner:
         log.set_args(args)
 
         if policy.can_xac_nhan:
-            return await self._prepare_confirmation(db, user, conversation, policy, args, log)
+            return await self._prepare_confirmation(
+                db, user, conversation, policy, args, log, warning
+            )
 
         outcome = await invoke(self.registry.client, policy.server, call.name, args)
         log.save(outcome)
@@ -751,6 +771,7 @@ class AgentRunner:
         policy: ToolPolicy,
         args: dict[str, Any],
         log: ToolLog,
+        warning: ActionWarning | None = None,
     ) -> Outcome:
         """Quy tắc 2: KHÔNG thực thi; kiểm tra tham số, dựng mô tả từ mẫu, tạo thẻ xác nhận."""
 
@@ -785,6 +806,7 @@ class AgentRunner:
                 "huong_dan": PENDING_GUIDE.format(minutes=self.expire_minutes),
             },
             "cho_xac_nhan",
+            warning.log_reason() if warning else None,
         )
         row = log.save(outcome, commit=False)  # flush để có id cho khóa ngoại
         action = create_pending(
@@ -796,6 +818,7 @@ class AgentRunner:
             tool=policy.name,
             args=args,
             mo_ta=mo_ta,
+            canh_bao=warning.to_json() if warning else None,
         )
         db.commit()
         outcome.extra["pending"] = action

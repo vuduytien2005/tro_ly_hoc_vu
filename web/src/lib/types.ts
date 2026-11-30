@@ -75,6 +75,8 @@ export interface PendingAction {
   het_han_luc: string
   /** MCP elicitation: server cần sinh viên điền thêm biểu mẫu sau khi bấm Xác nhận. */
   bo_sung?: { thong_diep: string; schema: FormSchema } | null
+  /** Hệ thống gắn khi sinh viên chỉ hỏi thông tin mà trợ lý tự đề xuất thao tác (agent/intent.py). */
+  canh_bao?: { ma: string[]; thong_diep: string } | null
 }
 
 export interface MessagesResponse {

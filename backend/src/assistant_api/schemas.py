@@ -93,6 +93,8 @@ class PendingActionOut(BaseModel):
     het_han_luc: datetime
     # MCP elicitation: biểu mẫu server cần sinh viên điền {thong_diep, schema}; None = thẻ thường
     bo_sung: dict[str, Any] | None = None
+    # Cảnh báo "trợ lý tự đề xuất, em chưa yêu cầu" {ma, thong_diep} (agent/intent.py)
+    canh_bao: dict[str, Any] | None = None
 
     _tz = field_validator("het_han_luc", mode="after")(_aware)
 

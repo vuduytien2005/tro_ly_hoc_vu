@@ -16,7 +16,7 @@ Tiền tố `tlhv_` (trợ lý học vụ) tránh trùng với CSDL có sẵn tr
 ## Cài đặt
 1. Cài SQL Server (bản **Express** miễn phí là đủ) + **SQL Server Management Studio (SSMS)** + **ODBC Driver 18 for SQL Server**.
    Máy phát triển hiện có instance `localhost\SQLEXPRESS01` (SQL Server 2025 Express).
-2. Chạy lần lượt 4 file trong `database/` (thứ tự 01 → 02 → 03 → 04). Máy đã cài từ trước: chạy thêm các script nâng cấp `05` → `10` và `13` theo thứ tự (mỗi script chạy lại nhiều lần vẫn an toàn). Sau đó chạy `11_bo_sung_du_lieu_demo.sql` (dữ liệu demo bổ sung) và `12_du_lieu_mo_phong_hunre.sql` (dữ liệu mô phỏng theo HUNRE) — hai mục cuối tài liệu. Script 01, 02 tự tạo CSDL nếu chưa có, rồi xóa và tạo lại bảng. **Tùy chọn** (bổ sung 30/11/2026): `14_lop_bo_sung_hk2.sql` mở sẵn `IT001.01`, `IS101.01` ở HK2 2026-2027 cho demo sinh viên mới (`reset_demo.ps1 -LopBoSung`); KHÔNG chạy khi chạy lại TN3/TN4, vì 11 cố ý không thêm lớp cho học phần cũ ở HK2. Bộ test backend vẫn qua dù đã chạy hay chưa chạy script này.
+2. Chạy lần lượt 4 file trong `database/` (thứ tự 01 → 02 → 03 → 04). Máy đã cài từ trước: chạy thêm các script nâng cấp `05` → `10`, `13` và `15` theo thứ tự (mỗi script chạy lại nhiều lần vẫn an toàn). Sau đó chạy `11_bo_sung_du_lieu_demo.sql` (dữ liệu demo bổ sung) và `12_du_lieu_mo_phong_hunre.sql` (dữ liệu mô phỏng theo HUNRE) — hai mục cuối tài liệu. Script 01, 02 tự tạo CSDL nếu chưa có, rồi xóa và tạo lại bảng. **Tùy chọn** (bổ sung 30/11/2026): `14_lop_bo_sung_hk2.sql` mở sẵn `IT001.01`, `IS101.01` ở HK2 2026-2027 cho demo sinh viên mới (`reset_demo.ps1 -LopBoSung`); KHÔNG chạy khi chạy lại TN3/TN4, vì 11 cố ý không thêm lớp cho học phần cũ ở HK2. Bộ test backend vẫn qua dù đã chạy hay chưa chạy script này.
    - **SSMS:** File → Open → chọn file → Execute (F5), lần lượt từng file.
    - **Dòng lệnh** (PowerShell, tại thư mục gốc dự án):
      ```powershell
@@ -190,6 +190,13 @@ cài mới chạy 01, 02, 04 là có). Thiết kế: `docs/superpowers/specs/202
 - `tlhv_assistant.tin_nhan.kiem_chung NVARCHAR(MAX) NULL CHECK ISJSON` — kết quả LLM giám khảo
   `{tong, co_can_cu, y: [{cau, ket_luan, doan, ly_do}], mo_hinh, thoi_gian_ms}`; NULL = không kiểm
   chứng (lượt không tra cứu quy chế, `ANSWER_VERIFY=false`, hoặc giám khảo lỗi).
+
+## Nâng cấp 15 — Cảnh báo "Trợ lý tự đề xuất" trên thẻ xác nhận (30/11/2026)
+Script `database/15_nang_cap_canh_bao_xac_nhan.sql` (chạy lại an toàn; `02` đã có sẵn cho máy cài mới; `setup.ps1` tự chạy):
+- `tlhv_assistant.hanh_dong_cho_xac_nhan.canh_bao NVARCHAR(MAX) NULL CHECK ISJSON` —
+  `{ma: ["chua_yeu_cau"] | ["chua_yeu_cau", "sau_khi_doc_tai_lieu"], thong_diep}` do host gắn khi sinh
+  viên chỉ hỏi thông tin mà LLM gọi công cụ cần xác nhận (`agent/intent.py`). NULL = không cảnh báo.
+  Nhật ký: `luot_goi_cong_cu.ly_do = "Cảnh báo tự đề xuất: <mã>"` ở bản ghi `cho_xac_nhan`.
 
 ## Nâng cấp 13 — Mô hình viết câu trả lời (26/11/2026)
 Script `database/13_nang_cap_mo_hinh_tra_loi.sql` (chạy lại an toàn; `02` đã có sẵn cho máy cài mới):

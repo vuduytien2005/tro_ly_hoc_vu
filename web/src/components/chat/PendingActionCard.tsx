@@ -1,4 +1,12 @@
-import { CircleCheck, ClipboardList, Clock, LoaderCircle, ShieldAlert, XCircle } from 'lucide-react'
+import {
+  CircleCheck,
+  ClipboardList,
+  Clock,
+  LoaderCircle,
+  ShieldAlert,
+  TriangleAlert,
+  XCircle,
+} from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import {
   formErrors,
@@ -56,7 +64,19 @@ export function PendingActionCard({
           </span>
         )}
       </div>
-      <p className="mb-3 whitespace-pre-line text-sm leading-relaxed text-slate-700">{action.mo_ta}</p>
+      <p className="mb-3 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+        {action.mo_ta}
+      </p>
+
+      {open && action.canh_bao && (
+        <p
+          role="alert"
+          className="mb-3 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn-bg px-3 py-2 text-sm text-warn"
+        >
+          <TriangleAlert size={16} className="mt-0.5 shrink-0" />
+          <span>{action.canh_bao.thong_diep}</span>
+        </p>
+      )}
 
       {error && <p className="mb-3 rounded-lg bg-err-bg px-3 py-2 text-sm text-err">{error}</p>}
 
@@ -126,7 +146,11 @@ function ElicitationForm({
     if (Object.keys(errors).length === 0) onSubmit(formPayload(fields, values))
   }
   return (
-    <form onSubmit={submit} noValidate className="space-y-3 rounded-xl border border-line bg-white p-3">
+    <form
+      onSubmit={submit}
+      noValidate
+      className="space-y-3 rounded-xl border border-line bg-white p-3"
+    >
       <p className="flex items-start gap-2 text-sm text-slate-700">
         <ClipboardList size={16} className="mt-0.5 shrink-0 text-primary" />
         <span>{form.thong_diep}</span>

@@ -184,6 +184,7 @@ def create_pending(
     tool: str,
     args: dict[str, Any],
     mo_ta: str,
+    canh_bao: dict[str, Any] | None = None,
 ) -> HanhDongChoXacNhan:
     expires = wall_clock() + timedelta(minutes=get_settings().action_expire_minutes)
     action = HanhDongChoXacNhan(
@@ -195,6 +196,7 @@ def create_pending(
         ten_cong_cu=tool,
         tham_so=args,
         mo_ta=mo_ta,
+        canh_bao=canh_bao,
         trang_thai="cho",
         het_han_luc=to_db(expires),
     )

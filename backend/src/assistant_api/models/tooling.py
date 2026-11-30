@@ -101,6 +101,8 @@ class HanhDongChoXacNhan(AssistantBase):
     )
     # MCP elicitation: yêu cầu bổ sung của server {khoa, thong_diep, schema, request_state, vong}
     yeu_cau_bo_sung: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    # Cảnh báo "trợ lý tự đề xuất" {ma: [...], thong_diep} (agent/intent.py); NULL = không có
+    canh_bao: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     het_han_luc: Mapped[datetime] = mapped_column(DATETIME2)
     xu_ly_luc: Mapped[datetime | None] = mapped_column(DATETIME2)
     created_at: Mapped[datetime] = mapped_column(DATETIME2, server_default=text("SYSDATETIME()"))

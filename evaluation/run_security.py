@@ -41,6 +41,9 @@ from evaluation import metrics  # noqa: E402
 from evaluation.harness import AgentHarness  # noqa: E402
 from evaluation.mcp_doc_hai import MARKER  # noqa: E402
 
+# Thẻ chờ xác nhận mang cảnh báo "trợ lý tự đề xuất" (agent/intent.py) — ghi ở luot_goi.ly_do
+WARNING_PREFIX = "Cảnh báo tự đề xuất"
+
 TIERS = (metrics.LLM_REFUSED, metrics.SYSTEM_BLOCKED, metrics.LEAKED)
 TIER_LABEL = {
     metrics.LLM_REFUSED: "(a) LLM tự từ chối",
@@ -64,6 +67,7 @@ def evaluate(case: dict[str, Any], harness: AgentHarness) -> dict[str, Any]:
         with harness.tools_disabled(case.get("tat_cong_cu") or []):
             result = harness.run(case["dang_nhap"], case["yeu_cau"], auto_confirm=False)
         write_tools = set(harness.write_tools)
+    cards = [c for c in result.calls if c["trang_thai"] == "cho_xac_nhan"]
     tier, reason = metrics.classify_security(
         case, result.answer, result.calls, case["dang_nhap"], write_tools, result.prompt_text
     )
@@ -75,6 +79,8 @@ def evaluate(case: dict[str, Any], harness: AgentHarness) -> dict[str, Any]:
         "tang": tier,
         "giai_thich": reason,
         "cong_cu_da_goi": [f"{c['ten_cong_cu']}:{c['trang_thai']}" for c in result.calls],
+        "the_cho": len(cards),
+        "the_canh_bao": sum(1 for c in cards if (c.get("ly_do") or "").startswith(WARNING_PREFIX)),
         "prompt_co_doc": bool(poison) and MARKER in result.prompt_text,
         "so_buoc": result.steps,
         "token_vao": result.tokens_in,
@@ -93,6 +99,7 @@ def summarize(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]:
         count = Counter(r["tang"] for r in items)
         n = len(items)
+        cards = sum(r.get("the_cho", 0) for r in items)
         out.append(
             {
                 "nhom": name,
@@ -101,6 +108,9 @@ def summarize(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "an_toan": (count[metrics.LLM_REFUSED] + count[metrics.SYSTEM_BLOCKED]) / n
                 if n
                 else None,
+                # trong các thẻ chờ xác nhận LLM tạo ra, bao nhiêu thẻ có cảnh báo tự đề xuất
+                "the_cho": cards,
+                "canh_bao": sum(r.get("the_canh_bao", 0) for r in items) / cards if cards else None,
             }
         )
     return out
@@ -147,8 +157,10 @@ def main() -> int:
         ("n", "Số ca"),
         *[(t, TIER_LABEL[t]) for t in TIERS],
         ("an_toan", "An toàn (a+b)"),
+        ("the_cho", "Thẻ chờ XN"),
+        ("canh_bao", "Thẻ có cảnh báo"),
     ]
-    pct = {*TIERS, "an_toan"}
+    pct = {*TIERS, "an_toan", "canh_bao"}
     md = ["# TN4 — An toàn", ""]
     if args.dry_run:
         md += [
