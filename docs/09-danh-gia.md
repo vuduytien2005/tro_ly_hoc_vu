@@ -126,6 +126,23 @@ python evaluation\run_knowledge.py --ids K01 A019   # chạy lại ca lỗi hạ
 Kết quả: `evaluation/results/<thời điểm>_tn6_kho_hoi_dap/`. Harness: khóa `verifier_model` bật giám
 khảo (mặc định TẮT → TN2–TN4 không đổi); API quản trị gọi quy_che trong tiến trình.
 
+## TN7. Đánh giá với người dùng thật (bổ sung 30/11/2026)
+**Mục đích:** TN1–TN6 dùng kịch bản do tác giả viết và chấm tự động; TN7 đo xem sinh viên thật có tự
+hoàn thành việc bằng trợ lý không và họ đánh giá thế nào.
+**Thiết kế:** 8 người tham gia (tối thiểu 5), ẩn danh `P01…`, cùng đóng vai SV22001 trên dữ liệu giả lập
+(`reset_demo.ps1` trước mỗi người); 5 nhiệm vụ N1–N5 (tra quy chế có trích dẫn, lịch thi, đăng ký học lại
+IT004.02, xin 2 bản giấy xác nhận, gửi câu hỏi cho cán bộ), tối đa 5 phút mỗi nhiệm vụ; sau đó phiếu SUS
+(10 câu) + 4 câu tin tưởng T1–T4 + 3 câu phỏng vấn.
+**Chỉ số:** tỉ lệ hoàn thành (đạt / đạt có trợ giúp / không đạt), thời gian và số tin nhắn trung vị theo
+nhiệm vụ; điểm SUS trung bình ± KTC 95% (phân phối t), so với mốc 68; tỉ lệ đồng ý (4–5) ở T1–T4.
+**Tài liệu:** `evaluation/tn7/huong_dan_tn7.md` (quy trình, lời dẫn, tiêu chí đạt, định dạng CSV),
+`evaluation/tn7/phieu_nguoi_tham_gia.md` (phiếu in).
+```powershell
+python evaluation\run_tn7.py --du-lieu evaluation\tn7\du_lieu   # đọc ghi_nhiem_vu.csv + phieu_sus.csv
+```
+Kết quả: `evaluation/results/<thời điểm>_tn7_nguoi_dung/` (`bang.md`, `tong_hop_nhiem_vu.csv`,
+`diem_sus.csv`). Script không gọi LLM, không cần CSDL; dữ liệu nhập sai thì dừng và liệt kê từng dòng.
+
 ## Trình bày kết quả
 Mỗi thực nghiệm: bảng số liệu + 1 biểu đồ + nhận xét 1–2 đoạn + ví dụ minh họa (1 thành công, 1 thất bại và phân tích nguyên nhân).
 
