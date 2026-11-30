@@ -22,7 +22,7 @@ import { TracePanel } from '../components/chat/TracePanel'
 import { FontButtons } from '../components/FontButtons'
 import { ApiError, api } from '../lib/api'
 import { DEMO_PROMPTS } from '../lib/demoPrompts'
-import { OVERVIEW_QUERY } from '../lib/overview'
+import { ACTION_AFFECTED_KEYS, OVERVIEW_QUERY } from '../lib/overview'
 import { suggestionsFor } from '../lib/suggestions'
 import { answerCopyText, dayBreaks, dayLabel, formatTime } from '../lib/conversations'
 import { CANCEL_PREFIX, CONFIRM_PREFIX, isNearBottom, unansweredQuestion } from '../lib/format'
@@ -40,7 +40,6 @@ import type {
   Verification,
 } from '../lib/types'
 import { ASK_STAFF_PROMPT } from '../lib/verification'
-
 
 /** Lượt đang chạy (đang stream) — hiển thị tạm cho tới khi tải lại tin nhắn từ server. */
 interface LiveTurn {
@@ -158,74 +157,97 @@ export default function ChatPage() {
 
   const busy = live != null && !live.finished
   /** Nút "Hỏi cán bộ" dưới câu trả lời chưa đủ căn cứ: điền sẵn ô chat, sinh viên tự gửi. */
-  const askStaff = useCallback(() => setDraft((d) => ({ text: ASK_STAFF_PROMPT, n: (d?.n ?? 0) + 1 })), [])
+  const askStaff = useCallback(
+    () => setDraft((d) => ({ text: ASK_STAFF_PROMPT, n: (d?.n ?? 0) + 1 })),
+    [],
+  )
 
-  const onEvent = useCallback((event: AgentEvent) => {
-    switch (event.event) {
-      case 'token':
-        setLive((t) =>
-          t && {
-            ...t,
-            text: t.text + (t.breakNext && t.text ? '\n\n' : '') + event.data.text,
-            breakNext: false,
-          },
-        )
-        break
-      case 'tool_start':
-        setLive((t) =>
-          t && {
-            ...t,
-            breakNext: true,
-            chips: [
-              ...t.chips,
-              { ten: event.data.ten, nhan: toolLabel(event.data.ten, event.data.nhan), trang_thai: 'dang_chay' },
-            ],
-          },
-        )
-        break
-      case 'tool_end':
-        setLive((t) => {
-          if (!t) return t
-          const chips = [...t.chips]
-          const i = chips.findLastIndex((c) => c.ten === event.data.ten && c.trang_thai === 'dang_chay')
-          if (i >= 0) chips[i] = { ...chips[i], trang_thai: event.data.trang_thai === 'thanh_cong' ? 'thanh_cong' : 'loi' }
-          return { ...t, chips }
-        })
-        refreshTrace()
-        break
-      case 'citations':
-        setLive((t) => t && { ...t, citations: event.data })
-        break
-      case 'verifying':
-        setLive((t) => t && { ...t, verifying: true })
-        break
-      case 'verification':
-        setLive((t) => t && { ...t, verifying: false, verification: event.data })
-        break
-      case 'pending_action':
-        setLiveCards((cards) => [...cards.filter((c) => c.ma !== event.data.ma), event.data])
-        // Thẻ vừa xác nhận quay lại kèm biểu mẫu bổ sung (MCP elicitation) -> hiện lại thẻ
-        setOverrides((o) => {
-          const { [event.data.ma]: _hidden, ...rest } = o
-          return rest
-        })
-        refreshTrace()
-        break
-      case 'notice':
-        setLive((t) => t && { ...t, notice: event.data.text })
-        break
-      case 'error':
-        // Lỗi trong luồng (vd mô hình ngôn ngữ quá tải / sai khóa API) -> cho thử lại nếu hợp lý
-        setError({
-          text: event.data.detail,
-          retryText: isRetryable(event.data.code) ? (lastTextRef.current ?? undefined) : undefined,
-        })
-        break
-      case 'done':
-        refreshTrace()
-        break
-    }
-  }, [refreshTrace])
+  const onEvent = useCallback(
+    (event: AgentEvent) => {
+      switch (event.event) {
+        case 'token':
+          setLive(
+            (t) =>
+              t && {
+                ...t,
+                text: t.text + (t.breakNext && t.text ? '\n\n' : '') + event.data.text,
+                breakNext: false,
+              },
+          )
+          break
+        case 'reset_text':
+          setLive((t) => t && { ...t, text: '', breakNext: false })
+          break
+        case 'tool_start':
+          setLive(
+            (t) =>
+              t && {
+                ...t,
+                breakNext: true,
+                chips: [
+                  ...t.chips,
+                  {
+                    ten: event.data.ten,
+                    nhan: toolLabel(event.data.ten, event.data.nhan),
+                    trang_thai: 'dang_chay',
+                  },
+                ],
+              },
+          )
+          break
+        case 'tool_end':
+          setLive((t) => {
+            if (!t) return t
+            const chips = [...t.chips]
+            const i = chips.findLastIndex(
+              (c) => c.ten === event.data.ten && c.trang_thai === 'dang_chay',
+            )
+            if (i >= 0)
+              chips[i] = {
+                ...chips[i],
+                trang_thai: event.data.trang_thai === 'thanh_cong' ? 'thanh_cong' : 'loi',
+              }
+            return { ...t, chips }
+          })
+          refreshTrace()
+          break
+        case 'citations':
+          setLive((t) => t && { ...t, citations: event.data })
+          break
+        case 'verifying':
+          setLive((t) => t && { ...t, verifying: true })
+          break
+        case 'verification':
+          setLive((t) => t && { ...t, verifying: false, verification: event.data })
+          break
+        case 'pending_action':
+          setLiveCards((cards) => [...cards.filter((c) => c.ma !== event.data.ma), event.data])
+          // Thẻ vừa xác nhận quay lại kèm biểu mẫu bổ sung (MCP elicitation) -> hiện lại thẻ
+          setOverrides((o) => {
+            const { [event.data.ma]: _hidden, ...rest } = o
+            return rest
+          })
+          refreshTrace()
+          break
+        case 'notice':
+          setLive((t) => t && { ...t, notice: event.data.text })
+          break
+        case 'error':
+          // Lỗi trong luồng (vd mô hình ngôn ngữ quá tải / sai khóa API) -> cho thử lại nếu hợp lý
+          setError({
+            text: event.data.detail,
+            retryText: isRetryable(event.data.code)
+              ? (lastTextRef.current ?? undefined)
+              : undefined,
+          })
+          break
+        case 'done':
+          refreshTrace()
+          break
+      }
+    },
+    [refreshTrace],
+  )
 
   /** Chạy một luồng SSE rồi tải lại tin nhắn đã lưu ở server. */
   const runStream = useCallback(
@@ -309,6 +331,10 @@ export default function ChatPage() {
       }))
       queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
       refreshTrace()
+    } finally {
+      // Hành động đã chạy (đăng ký / hủy lớp, gửi đơn, gia hạn sách...): trang Học tập, Thủ tục
+      // và nhắc việc đọc lại ngay, không đợi hết staleTime 5 phút (sửa 30/11/2026)
+      for (const queryKey of ACTION_AFFECTED_KEYS) queryClient.invalidateQueries({ queryKey })
     }
   }
 
@@ -378,7 +404,9 @@ export default function ChatPage() {
     const notFound = messages.error instanceof ApiError && messages.error.status === 404
     return (
       <div className="flex h-full items-center justify-center p-6 text-center text-slate-500">
-        {notFound ? 'Không tìm thấy cuộc trò chuyện.' : 'Không tải được tin nhắn, vui lòng thử lại.'}
+        {notFound
+          ? 'Không tìm thấy cuộc trò chuyện.'
+          : 'Không tải được tin nhắn, vui lòng thử lại.'}
       </div>
     )
   }
@@ -412,111 +440,118 @@ export default function ChatPage() {
         />
       )}
       <div className="flex min-h-0 flex-1 max-lg:flex-col">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div
-        className="min-h-0 flex-1 overflow-y-auto"
-        onScroll={(e) => {
-          const near = isNearBottom(e.currentTarget)
-          stickRef.current = near
-          setJumpFor(near ? undefined : conversationId)
-        }}
-      >
-        <div className="mx-auto max-w-3xl px-3 py-6 sm:px-6">
-          {empty && !live && <Welcome onPick={send} disabled={busy} />}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div
+            className="min-h-0 flex-1 overflow-y-auto"
+            onScroll={(e) => {
+              const near = isNearBottom(e.currentTarget)
+              stickRef.current = near
+              setJumpFor(near ? undefined : conversationId)
+            }}
+          >
+            <div className="mx-auto max-w-3xl px-3 py-6 sm:px-6">
+              {empty && !live && <Welcome onPick={send} disabled={busy} />}
 
-          {history.map((m) => (
-            <Fragment key={m.id}>
-              {newDays.has(m.id) && <DayDivider label={dayLabel(m.created_at)} />}
-              <MessageView message={m} onAskStaff={askStaff} />
-            </Fragment>
-          ))}
+              {history.map((m) => (
+                <Fragment key={m.id}>
+                  {newDays.has(m.id) && <DayDivider label={dayLabel(m.created_at)} />}
+                  <MessageView message={m} onAskStaff={askStaff} />
+                </Fragment>
+              ))}
 
-          {live && (
-            <>
-              <UserBubble text={live.userText} />
-              <AssistantBubble>
-                {live.notice && (
-                  <p className="mb-2 flex items-center gap-1.5 text-xs text-slate-500">
-                    <Info size={14} className="shrink-0" /> {live.notice}
-                  </p>
-                )}
-                <ToolChips chips={live.chips} />
-                {live.text ? (
-                  <AnswerText text={live.text} citations={live.citations} verification={live.verification} />
-                ) : (
-                  !live.finished && <TypingDots />
-                )}
-                <SourceList citations={live.citations} />
-                <VerificationBadge
-                  verification={live.verification}
-                  verifying={live.verifying && !live.finished}
-                  onAskStaff={busy ? undefined : askStaff}
+              {live && (
+                <>
+                  <UserBubble text={live.userText} />
+                  <AssistantBubble>
+                    {live.notice && (
+                      <p className="mb-2 flex items-center gap-1.5 text-xs text-slate-500">
+                        <Info size={14} className="shrink-0" /> {live.notice}
+                      </p>
+                    )}
+                    <ToolChips chips={live.chips} />
+                    {live.text ? (
+                      <AnswerText
+                        text={live.text}
+                        citations={live.citations}
+                        verification={live.verification}
+                      />
+                    ) : (
+                      !live.finished && <TypingDots />
+                    )}
+                    <SourceList citations={live.citations} />
+                    <VerificationBadge
+                      verification={live.verification}
+                      verifying={live.verifying && !live.finished}
+                      onAskStaff={busy ? undefined : askStaff}
+                    />
+                  </AssistantBubble>
+                </>
+              )}
+
+              {cards.map((action) => (
+                <PendingActionCard
+                  key={action.ma}
+                  action={action}
+                  state={(overrides[action.ma]?.state as CardState | undefined) ?? 'cho'}
+                  error={overrides[action.ma]?.error}
+                  onConfirm={() => confirm(action)}
+                  onCancel={() => cancel(action)}
+                  onSubmitInput={(data) => submitInput(action, data)}
                 />
-              </AssistantBubble>
-            </>
-          )}
+              ))}
 
-          {cards.map((action) => (
-            <PendingActionCard
-              key={action.ma}
-              action={action}
-              state={(overrides[action.ma]?.state as CardState | undefined) ?? 'cho'}
-              error={overrides[action.ma]?.error}
-              onConfirm={() => confirm(action)}
-              onCancel={() => cancel(action)}
-              onSubmitInput={(data) => submitInput(action, data)}
-            />
-          ))}
-
-          {unanswered && (
-            <div className="my-3 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              <CircleAlert size={18} className="mt-0.5 shrink-0" />
-              <span className="flex-1">
-                Câu hỏi này chưa được trả lời (lượt trước bị gián đoạn). Em gửi lại nhé.
-              </span>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => send(unanswered)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-medium hover:bg-amber-100 disabled:opacity-50"
-              >
-                <RotateCcw size={14} /> Gửi lại câu hỏi
-              </button>
-            </div>
-          )}
-          {error && (
-            <div role="alert" className="my-3 flex items-start gap-2 rounded-xl bg-err-bg px-4 py-3 text-sm text-err">
-              <CircleAlert size={18} className="mt-0.5 shrink-0" />
-              <span className="flex-1">{error.text}</span>
-              {error.retryText && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => error.retryText && send(error.retryText)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-err/30 bg-white px-2.5 py-1 font-medium hover:bg-err-bg disabled:opacity-50"
+              {unanswered && (
+                <div className="my-3 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                  <CircleAlert size={18} className="mt-0.5 shrink-0" />
+                  <span className="flex-1">
+                    Câu hỏi này chưa được trả lời (lượt trước bị gián đoạn). Em gửi lại nhé.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => send(unanswered)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-medium hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    <RotateCcw size={14} /> Gửi lại câu hỏi
+                  </button>
+                </div>
+              )}
+              {error && (
+                <div
+                  role="alert"
+                  className="my-3 flex items-start gap-2 rounded-xl bg-err-bg px-4 py-3 text-sm text-err"
                 >
-                  <RotateCcw size={14} /> Thử lại
-                </button>
+                  <CircleAlert size={18} className="mt-0.5 shrink-0" />
+                  <span className="flex-1">{error.text}</span>
+                  {error.retryText && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => error.retryText && send(error.retryText)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-err/30 bg-white px-2.5 py-1 font-medium hover:bg-err-bg disabled:opacity-50"
+                    >
+                      <RotateCcw size={14} /> Thử lại
+                    </button>
+                  )}
+                </div>
+              )}
+              <div ref={bottomRef} />
+              {showJump && (
+                <div className="pointer-events-none sticky bottom-3 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={jumpToBottom}
+                    className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-sm text-slate-700 shadow-md hover:bg-page"
+                  >
+                    <ArrowDown size={16} /> Cuộn xuống cuối
+                  </button>
+                </div>
               )}
             </div>
-          )}
-          <div ref={bottomRef} />
-          {showJump && (
-            <div className="pointer-events-none sticky bottom-3 flex justify-center">
-              <button
-                type="button"
-                onClick={jumpToBottom}
-                className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-sm text-slate-700 shadow-md hover:bg-page"
-              >
-                <ArrowDown size={16} /> Cuộn xuống cuối
-              </button>
-            </div>
-          )}
+          </div>
+          <Composer disabled={busy} onSend={send} draft={draft} toolbar={presenterToolbar} />
         </div>
-      </div>
-      <Composer disabled={busy} onSend={send} draft={draft} toolbar={presenterToolbar} />
-      </div>
-      {presenting && <TracePanel conversationId={conversationId} />}
+        {presenting && <TracePanel conversationId={conversationId} />}
       </div>
     </div>
   )
@@ -571,7 +606,11 @@ function MessageView({ message, onAskStaff }: { message: Message; onAskStaff: ()
   return (
     <AssistantBubble>
       <p className="mb-1 text-[11px] text-slate-400">{time}</p>
-      <AnswerText text={message.noi_dung} citations={message.trich_dan} verification={message.kiem_chung} />
+      <AnswerText
+        text={message.noi_dung}
+        citations={message.trich_dan}
+        verification={message.kiem_chung}
+      />
       <SourceList citations={message.trich_dan} />
       <VerificationBadge verification={message.kiem_chung} onAskStaff={onAskStaff} />
       <Feedback
@@ -595,7 +634,11 @@ function UserBubble({ text, time }: { text: string; time?: string }) {
             confirmed ? 'border-ok/20 bg-ok-bg text-ok' : 'border-line bg-white text-slate-500'
           }`}
         >
-          {confirmed ? <CircleCheck size={18} className="mt-0.5 shrink-0" /> : <XCircle size={18} className="mt-0.5 shrink-0" />}
+          {confirmed ? (
+            <CircleCheck size={18} className="mt-0.5 shrink-0" />
+          ) : (
+            <XCircle size={18} className="mt-0.5 shrink-0" />
+          )}
           <span>
             <span className="font-medium">{confirmed ? 'Đã xác nhận: ' : 'Đã hủy: '}</span>
             {detail}

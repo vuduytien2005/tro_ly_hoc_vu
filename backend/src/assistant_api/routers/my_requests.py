@@ -4,6 +4,7 @@ Vẫn áp dụng đủ quy tắc bảo mật: tool phải đang bật (quy tắc
 (quy tắc 1), mỗi lần gọi ghi nhật ký (quy tắc 3, hoi_thoai_id = NULL).
 """
 
+import re
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request
@@ -172,6 +173,16 @@ OVERVIEW_SECTIONS = {
     "hoc_phi": "get_tuition_status",
 }
 SEMESTER_TOOLS = ("get_current_schedule", "get_exam_schedule", "get_tuition_status")
+_SEMESTER = re.compile(r"^(\d{4})-(\d{4})-HK([12])$")
+
+
+def next_semester(code: str) -> str | None:
+    """'2026-2027-HK1' -> '2026-2027-HK2'; '2026-2027-HK2' -> '2027-2028-HK1'; mã khác -> None."""
+    m = _SEMESTER.match(code)
+    if m is None:
+        return None
+    start, end, k = int(m[1]), int(m[2]), m[3]
+    return f"{start}-{end}-HK2" if k == "1" else f"{start + 1}-{end + 1}-HK1"
 
 
 @router.get(
@@ -200,6 +211,22 @@ async def get_overview(
         {tool: semester_args for tool in SEMESTER_TOOLS},
     )
     body: dict[str, Any] = {key: results[tool] for key, tool in OVERVIEW_SECTIONS.items()}
+    # Học kỳ tới (bổ sung 30/11/2026): lớp vừa đăng ký thường thuộc kỳ đang mở đăng ký (kỳ sau),
+    # trang mặc định hiện kỳ hiện tại -> sinh viên tưởng đăng ký không ăn. Lấy thêm TKB kỳ sau để
+    # giao diện báo "em đã đăng ký n lớp học kỳ tới". Chỉ khi không chọn kỳ cụ thể.
+    body["thoi_khoa_bieu_ky_toi"] = None
+    current = (results.get("get_current_schedule") or {}).get("hoc_ky")
+    upcoming = next_semester(str(current)) if current and not ma_hoc_ky else None
+    if upcoming:
+        nxt, *_ = await call_read_tools(
+            request,
+            db,
+            user,
+            ("get_current_schedule",),
+            OVERVIEW_REASON,
+            {"get_current_schedule": {"ma_hoc_ky": upcoming}},
+        )
+        body["thoi_khoa_bieu_ky_toi"] = nxt["get_current_schedule"]
     body["nguon_loi"] = failed
     body["tam_dung"] = paused
     body["khong_co_du_lieu"] = missing

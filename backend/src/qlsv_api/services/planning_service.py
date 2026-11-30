@@ -132,7 +132,12 @@ def plan_next_semester(db: Session, ma_sv: str, now: datetime) -> SemesterPlanOu
         options = by_course.get(course.hoc_phan_id, [])
         if not options:
             excluded.append(
-                _excluded(hp, "KHONG_CO_LOP_MO", f"Học kỳ {target.ten} không mở lớp học phần này.")
+                _excluded(
+                    hp,
+                    "KHONG_CO_LOP_MO",
+                    f"{target.ten} chưa mở lớp học phần này. Em có thể gửi câu hỏi cho phòng "
+                    "đào tạo để đề nghị mở lớp.",
+                )
             )
             continue
 

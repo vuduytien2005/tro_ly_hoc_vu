@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarClock,
   CalendarDays,
+  CalendarPlus,
   CheckCircle2,
   CircleAlert,
   GraduationCap,
@@ -18,7 +19,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../lib/api'
-import { GPA_CLASSES, classify, gpaGoal } from '../lib/gpaGoal'
+import { GPA_CLASSES, classify, defaultNextCredits, gpaGoal } from '../lib/gpaGoal'
+import { downloadExamCalendar, examForm } from '../lib/examCalendar'
 import { formatDate, formatDateTime } from '../lib/format'
 import {
   CERTIFICATE_LABELS,
@@ -179,9 +181,11 @@ export default function StudyPage() {
   return (
     <div className="h-full overflow-y-auto print:h-auto print:overflow-visible">
       <div className="mx-auto max-w-5xl space-y-4 px-3 py-6 sm:px-6 print:max-w-none print:p-0">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <GraduationCap className="text-primary" />
-          <h1 className="flex-1 text-xl font-semibold text-navy">Học tập của em</h1>
+          <h1 className="flex-1 whitespace-nowrap text-xl font-semibold text-navy">
+            Học tập của em
+          </h1>
           {base.data && (
             <label className="flex items-center gap-2 text-sm text-slate-600 print:hidden">
               <span className="hidden sm:inline">Học kỳ</span>
@@ -233,13 +237,20 @@ export default function StudyPage() {
               : 'Không tải được dữ liệu, vui lòng thử lại.'}
           </p>
         )}
-        {query.data && <OverviewBody data={query.data} />}
+        {query.data && <OverviewBody data={query.data} onPickSemester={setSemester} />}
       </div>
     </div>
   )
 }
 
-function OverviewBody({ data }: { data: Overview }) {
+function OverviewBody({
+  data,
+  onPickSemester,
+}: {
+  data: Overview
+  onPickSemester: (code: string) => void
+}) {
+  const upcoming = data.thoi_khoa_bieu_ky_toi
   const paused = (tool: string) => data.tam_dung.includes(tool)
   const missing = (tool: string) => (data.khong_co_du_lieu ?? []).includes(tool)
   const alerts = buildAlerts(data)
@@ -315,6 +326,23 @@ function OverviewBody({ data }: { data: Overview }) {
           icon={<CalendarDays size={18} />}
           title={`Thời khóa biểu${data.thoi_khoa_bieu ? ` · ${semesterLabel(data.thoi_khoa_bieu.hoc_ky)}` : ''}`}
         >
+          {upcoming && upcoming.lop.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-primary/5 px-3 py-2 text-sm text-slate-700 print:hidden">
+              <CalendarDays size={16} className="shrink-0 text-primary" />
+              <span className="flex-1">
+                Em đã đăng ký <strong>{upcoming.lop.length} lớp</strong> ({upcoming.tong_tin_chi}{' '}
+                tín chỉ) cho <strong>{semesterLabel(upcoming.hoc_ky)}</strong>:{' '}
+                {upcoming.lop.map((c) => c.ma_lop).join(', ')}.
+              </span>
+              <button
+                type="button"
+                onClick={() => onPickSemester(upcoming.hoc_ky)}
+                className="rounded-[10px] border border-primary/30 bg-white px-3 py-1 text-sm font-medium text-primary hover:bg-primary/5"
+              >
+                Xem thời khóa biểu học kỳ này
+              </button>
+            </div>
+          )}
           {!data.thoi_khoa_bieu ? (
             <Unavailable
               paused={paused('get_current_schedule')}
@@ -339,7 +367,22 @@ function OverviewBody({ data }: { data: Overview }) {
           )}
         </Card>
 
-        <Card icon={<CalendarClock size={18} />} title="Lịch thi">
+        <Card
+          icon={<CalendarClock size={18} />}
+          title="Lịch thi"
+          action={
+            data.lich_thi && data.lich_thi.lich_thi.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => downloadExamCalendar(data.lich_thi!.lich_thi, data.lich_thi!.hoc_ky)}
+                title="Tải tệp .ics để thêm vào Google Calendar, Outlook hoặc lịch điện thoại (nhắc trước 1 ngày)"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] border border-line px-2.5 text-xs text-slate-700 hover:bg-page print:hidden"
+              >
+                <CalendarPlus size={14} /> Thêm vào lịch
+              </button>
+            ) : undefined
+          }
+        >
           {!data.lich_thi ? (
             <Unavailable
               paused={paused('get_exam_schedule')}
@@ -360,7 +403,7 @@ function OverviewBody({ data }: { data: Overview }) {
                   <div className="min-w-0">
                     <p className="font-medium text-navy">{e.ten_hp}</p>
                     <p className="text-xs text-slate-500">
-                      Phòng {e.phong} · {e.hinh_thuc}
+                      Phòng {e.phong} · {examForm(e.hinh_thuc)}
                     </p>
                   </div>
                 </li>
@@ -374,7 +417,7 @@ function OverviewBody({ data }: { data: Overview }) {
         <GpaGoalCard
           gpa={t.gpa_tich_luy}
           credits={t.tin_chi_tich_luy}
-          nextCredits={data.thoi_khoa_bieu?.tong_tin_chi || 15}
+          registered={data.thoi_khoa_bieu?.tong_tin_chi}
         />
       )}
 
@@ -595,12 +638,14 @@ function WeekTimetable({ classes }: { classes: Schedule['lop'] }) {
 function GpaGoalCard({
   gpa,
   credits,
-  nextCredits,
+  registered,
 }: {
   gpa: number
   credits: number
-  nextCredits: number
+  /** Tín chỉ đã đăng ký kỳ này (thời khóa biểu) */
+  registered?: number
 }) {
+  const nextCredits = defaultNextCredits(registered)
   const current = classify(gpa)
   // Mặc định: mức cao hơn liền kề mức hiện tại (đang Xuất sắc thì giữ Xuất sắc)
   const higher = [...GPA_CLASSES].reverse().find((c) => c.min > gpa) ?? GPA_CLASSES[0]
@@ -654,6 +699,12 @@ function GpaGoalCard({
           tín chỉ
         </label>
       </div>
+      {registered != null && registered !== nextCredits && (
+        <p className="-mt-1 mb-3 text-right text-xs text-slate-400 print:hidden">
+          Kỳ này em đăng ký {registered} tín chỉ — ít hơn mức học thông thường nên mặc định tính{' '}
+          {nextCredits}; sửa lại nếu cần.
+        </p>
+      )}
       <div aria-live="polite" className="rounded-xl bg-page px-4 py-3 text-sm">
         {!goal ? (
           <span className="text-slate-500">Nhập số tín chỉ kỳ tới (lớn hơn 0).</span>

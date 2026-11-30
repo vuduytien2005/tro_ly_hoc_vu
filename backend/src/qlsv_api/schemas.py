@@ -334,6 +334,7 @@ class RequestSummaryOut(Schema):
     tao_boi: str
     created_at: datetime
     updated_at: datetime
+    lop_da_mo: str | None = None  # hoi_dap: lớp đã mở theo đề nghị (trả lời tự động)
 
 
 class StaffRequestOut(RequestOut):
@@ -424,3 +425,115 @@ class BundleOut(Schema):
     trang_thai: str  # da_dang_ky | hop_le (chỉ kiểm tra)
     lop: list[RegistrationOut]
     tong_tin_chi: int
+
+
+# ----- Quản lý lớp học phần (phòng đào tạo, AD-12, bổ sung 30/11/2026) --------
+MaLop = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^\S{3,30}$", max_length=30),
+]
+GiangVien = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+Phong = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_upper=True, min_length=1, max_length=20)
+]
+Thu = Annotated[int, Field(ge=2, le=8, description="2..7 = Thứ 2..Thứ 7, 8 = Chủ nhật")]
+Tiet = Annotated[int, Field(ge=1, le=15)]
+SiSo = Annotated[int, Field(ge=1, le=500)]
+
+
+class SectionCreateIn(Schema):
+    ma_lop: MaLop
+    ma_hp: NonEmptyStr
+    ma_hoc_ky: NonEmptyStr
+    giang_vien: GiangVien
+    si_so_toi_da: SiSo
+    thu: Thu
+    tiet_bat_dau: Tiet
+    tiet_ket_thuc: Tiet
+    phong: Phong
+
+
+class SectionUpdateIn(Schema):
+    """Chỉ gửi trường cần đổi. Không đổi được mã lớp, học phần, học kỳ (xóa và mở lại nếu sai)."""
+
+    giang_vien: GiangVien | None = None
+    si_so_toi_da: SiSo | None = None
+    thu: Thu | None = None
+    tiet_bat_dau: Tiet | None = None
+    tiet_ket_thuc: Tiet | None = None
+    phong: Phong | None = None
+
+
+class SectionAdminListOut(Schema):
+    hoc_ky: SemesterOut | None
+    tong: int
+    lop: list[SectionOut]
+
+
+class CourseOut(Schema):
+    ma_hp: str
+    ten_hp: str
+    tin_chi: int
+
+
+class MissingSectionCourse(Schema):
+    """Học phần sinh viên đang cần học tới học kỳ này nhưng học kỳ chưa có lớp nào."""
+
+    ma_hp: str
+    ten_hp: str
+    tin_chi: int
+    hoc_ky_goi_y: int  # nhỏ nhất trong các chương trình có học phần này
+    bat_buoc: bool  # bắt buộc ở ít nhất một chương trình
+    so_sv_can: int
+    sinh_vien_mau: list[str]  # tối đa 5 mã SV, để quản trị viên đối chiếu
+    la_tien_quyet_cua: list[str] = []  # mã HP đang bị chặn vì chưa đạt môn này
+    so_de_nghi: int = 0  # đề nghị mở lớp còn mở (hoi_dap gửi Phòng Đào tạo)
+    de_nghi: list[str] = []  # mã đơn, tối đa 5
+    goi_y_ma_lop: str
+
+
+class MissingSectionsOut(Schema):
+    hoc_ky: SemesterOut | None
+    tong: int
+    hoc_phan: list[MissingSectionCourse]
+
+
+class SectionStudentOut(Schema):
+    ma_sv: str
+    ho_ten: str
+    lop: str
+    khoa: str
+    thoi_gian_dang_ky: datetime
+
+
+class SectionRosterOut(Schema):
+    """Sinh viên đang đăng ký một lớp (bổ sung 30/11/2026)."""
+
+    lop: SectionOut
+    sinh_vien: list[SectionStudentOut]
+
+
+class SlotSuggestion(Schema):
+    thu: int
+    tiet_bat_dau: int
+    tiet_ket_thuc: int
+    phong: str
+    lich: str
+    so_sv_trung_lich: int  # SV cần môn này đã đăng ký lớp khác đúng giờ này
+    so_sv_co_the_trung: int  # SV cần môn này mà môn khác họ cần chỉ có MỘT lớp đúng giờ này
+
+
+class SlotSuggestionsOut(Schema):
+    """Giờ / phòng trống để mở lớp (bổ sung 30/11/2026)."""
+
+    ma_hp: str
+    ma_hoc_ky: str
+    so_tiet: int
+    so_sv_can: int
+    goi_y: list[SlotSuggestion]
+
+
+class SectionCreatedOut(SectionOut):
+    """Lớp vừa mở + các đề nghị mở lớp của sinh viên được trả lời tự động (bổ sung 30/11/2026)."""
+
+    de_nghi_da_tra_loi: list[str] = []

@@ -1,6 +1,8 @@
 ﻿# Đưa hệ thống về trạng thái SẠCH để demo lại từ đầu (chạy giữa các lần demo).
 #   .\scripts\reset_demo.ps1            # đầy đủ
 #   .\scripts\reset_demo.ps1 -ChiQlsv   # chỉ dữ liệu QLSV (đăng ký, đơn từ...)
+#   .\scripts\reset_demo.ps1 -LopBoSung # thêm 14_lop_bo_sung_hk2.sql: mở sẵn IT001.01, IS101.01 ở
+#                                        HK2 (cho SV mới demo). KHÔNG dùng khi chạy lại TN3/TN4.
 #
 # Đầy đủ gồm:
 #   1. tlhv_qlsv      : chạy lại database/01_qlsv_schema.sql + 03_qlsv_seed.sql + 11_bo_sung_du_lieu_demo.sql
@@ -14,6 +16,7 @@
 # Cấu hình máy chủ lấy từ .env (DB_SERVER, DB_USER, DB_PASSWORD); DB_USER trống = Windows Authentication.
 param(
     [switch]$ChiQlsv,
+    [switch]$LopBoSung,
     [switch]$Quiet
 )
 
@@ -69,6 +72,10 @@ Invoke-SqlFile "01_qlsv_schema.sql" | Out-Null
 Invoke-SqlFile "03_qlsv_seed.sql" | Out-Null
 Invoke-SqlFile "11_bo_sung_du_lieu_demo.sql" | Out-Null
 Invoke-SqlFile "12_du_lieu_mo_phong_hunre.sql" | Out-Null
+if ($LopBoSung) {
+    Write-Step "    + lớp bổ sung HK2 (14_lop_bo_sung_hk2.sql)"
+    Invoke-SqlFile "14_lop_bo_sung_hk2.sql" | Out-Null
+}
 
 if (-not $ChiQlsv) {
     Write-Step "2/3 Hội thoại, nhật ký, cấu hình công cụ (tlhv_assistant)..."

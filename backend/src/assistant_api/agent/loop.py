@@ -24,7 +24,7 @@ import logging
 import re
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -46,7 +46,14 @@ from src.assistant_api.agent.executor import (
     parse_arguments,
     update_log,
 )
-from src.assistant_api.agent.llm import LLM, FallbackNotice, LlmError, LlmTurn, ToolCall
+from src.assistant_api.agent.llm import (
+    LLM,
+    FallbackNotice,
+    LlmError,
+    LlmTurn,
+    ToolCall,
+    build_assistant_message,
+)
 from src.assistant_api.agent.prompts import system_prompt, tool_label
 from src.assistant_api.agent.registry import (
     HIDDEN_PARAMS,
@@ -101,12 +108,68 @@ SYSTEM_LOOKUP_REASON = "Hệ thống tự tra cứu để dựng thẻ xác nh�
 CITATION_RE = re.compile(r"\[(\d{1,3})\]")
 DEFAULT_TITLE = "Cuộc trò chuyện mới"
 TITLE_MAX = 80
+# Mô hình nhỏ (vd Ollama dự phòng) đôi khi trả JSON thay cho câu trả lời -> nhắc viết lại MỘT lần.
+# Gửi kèm lượt này cho LLM, KHÔNG lưu vào lịch sử hội thoại.
+REWRITE_NUDGE = (
+    "Câu trả lời vừa rồi là JSON. Hãy trả lời câu hỏi trên cho sinh viên bằng tiếng Việt tự "
+    "nhiên, ngắn gọn, không dùng JSON hay khối mã."
+)
+CODE_FENCE_RE = re.compile(r"^```[a-zA-Z]*\s*\n?(.*?)\n?```$", re.DOTALL)
+# Khóa được phép trong lời gọi viết thành chữ: {"name": ..., "arguments"/"parameters": {...}}
+TEXT_CALL_KEYS = {"name", "arguments", "parameters"}
 
 
 @dataclass(frozen=True)
 class AgentEvent:
-    event: str  # token | tool_start | tool_end | citations | pending_action | done | error
+    # token | reset_text | tool_start | tool_end | citations | pending_action | notice | done
+    # | error
+    event: str
     data: Any
+
+
+def _parse_json_text(text: str) -> Any:
+    """JSON (object/array) chiếm TOÀN BỘ câu trả lời, có thể bọc trong ```json```; khác -> None."""
+    body = text.strip()
+    fenced = CODE_FENCE_RE.match(body)
+    if fenced:
+        body = fenced.group(1).strip()
+    if not body.startswith(("{", "[")):
+        return None
+    try:
+        value = json.loads(body)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict | list) else None
+
+
+def is_raw_json(text: str) -> bool:
+    return _parse_json_text(text) is not None
+
+
+def recover_text_tool_call(text: str, tool_names: set[str]) -> ToolCall | None:
+    """Lời gọi công cụ mà mô hình viết thành chữ thay vì dùng tool_calls.
+
+    Chỉ nhận đúng dạng {"name": <công cụ đang đưa cho LLM>, "arguments"|"parameters": {...}};
+    tên lạ / công cụ tắt -> None (không bao giờ mở rộng quyền so với lời gọi thật). Lời gọi khôi
+    phục đi qua _execute như mọi lời gọi khác: tiêm ma_sv, xác nhận hành động, ghi nhật ký.
+    """
+    value = _parse_json_text(text)
+    if not isinstance(value, dict) or not set(value) <= TEXT_CALL_KEYS:
+        return None
+    name = value.get("name")
+    if not isinstance(name, str) or name not in tool_names:
+        return None
+    args = value.get("arguments", value.get("parameters", {}))
+    if isinstance(args, str):  # một số mô hình mã hóa arguments thành chuỗi JSON
+        try:
+            args = json.loads(args) if args.strip() else {}
+        except ValueError:
+            return None
+    if not isinstance(args, dict):
+        return None
+    return ToolCall(
+        id=f"text_call_{name}", name=name, arguments=json.dumps(args, ensure_ascii=False)
+    )
 
 
 def make_title(content: str) -> str:
@@ -475,6 +538,8 @@ class AgentRunner:
         passages: dict[int, str] = {}
         tokens_in = tokens_out = 0
         notified_fallback = False
+        tool_names = {t["function"]["name"] for t in tools}
+        rewrite_asked = False
 
         for _step in range(self.max_steps):
             turn: LlmTurn | None = None
@@ -490,6 +555,24 @@ class AgentRunner:
             assert turn is not None
             tokens_in += turn.input_tokens or 0
             tokens_out += turn.output_tokens or 0
+
+            if not turn.tool_calls and (recovered := recover_text_tool_call(turn.text, tool_names)):
+                # Đã truyền đoạn JSON cho giao diện -> xóa, rồi chạy như lời gọi thật
+                yield AgentEvent("reset_text", {})
+                turn = replace(
+                    turn,
+                    text="",
+                    tool_calls=[recovered],
+                    assistant_message=build_assistant_message("", [recovered]),
+                )
+            elif not turn.tool_calls and is_raw_json(turn.text):
+                yield AgentEvent("reset_text", {})
+                if not rewrite_asked:
+                    rewrite_asked = True
+                    messages.append({"role": "assistant", "content": turn.text})
+                    messages.append({"role": "user", "content": REWRITE_NUDGE})
+                    continue
+                turn = replace(turn, text="")  # lần hai vẫn JSON -> câu xin lỗi chung (EMPTY)
 
             if not turn.tool_calls:
                 text = turn.text.strip()

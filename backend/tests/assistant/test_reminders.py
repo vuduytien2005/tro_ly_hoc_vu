@@ -272,3 +272,17 @@ def test_declined_question_is_urgent() -> None:
     question = {**req("tu_choi", "2026-11-22", "DT-8"), "ma_loai_don": "hoi_dap"}
     [r] = build_reminders(None, None, None, TODAY, {"don": [question]})
     assert r["muc_do"] == "khan" and "DT-8" in r["cau_hoi"]
+
+
+def test_class_request_fulfilled_suggests_registering() -> None:
+    """Bổ sung 30/11/2026: đề nghị mở lớp được đáp ứng -> nhắc đăng ký, bấm là nhờ trợ lý."""
+    question = {
+        **req("hoan_tat", "2026-11-23", "DT-10"),
+        "loai_don": "Câu hỏi gửi cán bộ",
+        "ma_loai_don": "hoi_dap",
+        "lop_da_mo": "SE102.01",
+    }
+    [r] = build_reminders(None, None, None, TODAY, {"don": [question]})
+    assert r["tieu_de"] == "Đã mở lớp SE102.01 em đề nghị"
+    assert "DT-10" in r["chi_tiet"] and "hôm nay" in r["chi_tiet"]
+    assert r["cau_hoi"] == "Đăng ký giúp em lớp SE102.01."

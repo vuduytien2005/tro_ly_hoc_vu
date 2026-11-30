@@ -82,6 +82,8 @@ export interface Overview {
   bang_diem: Transcript | null
   tot_nghiep: Graduation | null
   thoi_khoa_bieu: Schedule | null
+  /** TKB học kỳ sau (kỳ đang mở đăng ký), chỉ có khi xem kỳ hiện tại (bổ sung 30/11/2026) */
+  thoi_khoa_bieu_ky_toi?: Schedule | null
   lich_thi: ExamSchedule | null
   hoc_phi: Tuition | null
   nguon_loi: string[]
@@ -201,6 +203,14 @@ export function buildAlerts(o: Overview): Alert[] {
 
 /** Truy vấn dùng chung (trang Học tập + gợi ý ở chat): mỗi lần tải gọi 6 tool -> giữ cache 5 phút. */
 export const OVERVIEW_QUERY = overviewQuery()
+
+/** Dữ liệu sinh viên có thể đổi sau khi xác nhận một hành động trong chat (khớp theo tiền tố). */
+export const ACTION_AFFECTED_KEYS = [
+  ['my-overview'],
+  ['my-requests'],
+  ['my-request'],
+  ['reminders'],
+]
 
 /** Có học kỳ -> TKB, lịch thi, học phí của kỳ đó (bảng điểm / tốt nghiệp vẫn toàn khóa). */
 export function overviewQuery(semester?: string) {

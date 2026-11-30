@@ -30,6 +30,7 @@ from src.assistant_api.routers import (
     admin,
     admin_knowledge,
     admin_requests,
+    admin_sections,
     admin_students,
     admin_users,
     auth,
@@ -165,6 +166,7 @@ def create_app(
     app.include_router(admin.router)
     app.include_router(admin_users.router)
     app.include_router(admin_students.router)
+    app.include_router(admin_sections.router)
     app.include_router(admin_requests.router)
     app.include_router(admin_knowledge.router)
 

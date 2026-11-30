@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Info, KeyRound, LoaderCircle, Pencil, UserPlus } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import AttentionPanel from '../../components/admin/AttentionPanel'
 import {
   Badge,
@@ -28,6 +29,7 @@ import {
   type StudentRecord,
 } from '../../lib/adminTypes'
 import { ApiError, api } from '../../lib/api'
+import { oldCohortWarning } from '../../lib/cohort'
 import { formatDate } from '../../lib/format'
 
 const PAGE_SIZE = 20
@@ -304,6 +306,15 @@ function StudentDrawer({ editing, onClose }: { editing: Editing; onClose: () => 
           {created?.canh_bao && (
             <p className="rounded-xl bg-warn-bg px-3 py-2 text-warn">{created.canh_bao}</p>
           )}
+          {created && (
+            <p className="rounded-xl bg-primary/5 px-3 py-2 text-slate-600">
+              Để sinh viên đăng ký được môn học kỳ này, kiểm tra{' '}
+              <Link to="/admin/lop-hoc-phan?tab=thieu" className="text-primary hover:underline">
+                Lớp học phần → Môn thiếu lớp
+              </Link>{' '}
+              và mở lớp cho các môn em cần.
+            </p>
+          )}
           <button className={primaryButton} onClick={onClose}>
             Xong
           </button>
@@ -434,6 +445,11 @@ function StudentDrawer({ editing, onClose }: { editing: Editing; onClose: () => 
           <p className="rounded-xl bg-warn-bg px-3 py-2 text-warn sm:col-span-2">
             Sinh viên không ở trạng thái "Đang học" sẽ không đăng ký học phần và nộp đơn được. Tài
             khoản trợ lý vẫn đăng nhập được — muốn chặn hẳn thì khóa ở trang Tài khoản.
+          </p>
+        )}
+        {!isEdit && form.ma_khoa && oldCohortWarning(form.ma_khoa) && (
+          <p className="rounded-xl bg-warn-bg px-3 py-2 text-warn sm:col-span-2">
+            {oldCohortWarning(form.ma_khoa)}
           </p>
         )}
         {isEdit && changes?.ma_khoa && (

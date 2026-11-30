@@ -85,6 +85,8 @@ export interface MessagesResponse {
 // ----- Sự kiện SSE (docs/02 mục 5) -----
 export type AgentEvent =
   | { event: 'token'; data: { text: string } }
+  /** Đoạn chữ vừa truyền là JSON (mô hình viết lời gọi công cụ thành chữ) -> xóa, chờ phần sau */
+  | { event: 'reset_text'; data: Record<string, never> }
   | { event: 'tool_start'; data: { ten: string; nhan: string } }
   | { event: 'tool_end'; data: { ten: string; trang_thai: string } }
   | { event: 'citations'; data: Citation[] }

@@ -132,6 +132,24 @@ def _requests(data: dict[str, Any], today: date) -> Iterable[Reminder]:
             continue
         rejected = d["ma_trang_thai"] == "tu_choi"
         ma_don = d["ma_don"]
+        if (
+            d.get("ma_loai_don") == "hoi_dap"
+            and d["ma_trang_thai"] == "hoan_tat"
+            and d.get("lop_da_mo")
+        ):
+            # Đề nghị mở lớp đã được đáp ứng (bổ sung 30/11/2026): bấm là nhờ trợ lý đăng ký,
+            # trợ lý gọi register_course -> vẫn có thẻ xác nhận
+            lop = d["lop_da_mo"]
+            yield Reminder(
+                loai="don",
+                muc_do="sap_toi",
+                tieu_de=f"Đã mở lớp {lop} em đề nghị",
+                chi_tiet=f"Trả lời đề nghị {ma_don} {_ago(days)}. Đăng ký sớm kẻo hết chỗ.",
+                han=changed.isoformat(),
+                con_ngay=-days,
+                cau_hoi=f"Đăng ký giúp em lớp {lop}.",
+            )
+            continue
         if d.get("ma_loai_don") == "hoi_dap" and d["ma_trang_thai"] == "hoan_tat":
             yield Reminder(
                 loai="don",

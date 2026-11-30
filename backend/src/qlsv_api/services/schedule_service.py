@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from src.qlsv_api.errors import not_found
-from src.qlsv_api.models import HocKy
+from src.qlsv_api.models import HocKy, LopHocPhan
 from src.qlsv_api.repositories import registrations as registration_repo
 from src.qlsv_api.repositories import sections as section_repo
 from src.qlsv_api.repositories import tuition as tuition_repo
@@ -114,22 +114,23 @@ def search_sections(
         return []
     sections = section_repo.search(db, hk.id, keyword, min(limit, MAX_SECTIONS))
     counts = section_repo.count_registered(db, (s.id for s in sections))
-    return [
-        SectionOut(
-            ma_lop=s.ma_lop,
-            ma_hp=s.hoc_phan.ma_hp,
-            ten_hp=s.hoc_phan.ten_hp,
-            tin_chi=s.hoc_phan.so_tin_chi,
-            hoc_ky=s.hoc_ky.ma_hoc_ky,
-            giang_vien=s.giang_vien,
-            thu=s.thu,
-            tiet_bat_dau=s.tiet_bat_dau,
-            tiet_ket_thuc=s.tiet_ket_thuc,
-            phong=s.phong,
-            lich=schedule_label(s),
-            si_so_toi_da=s.si_so_toi_da,
-            da_dang_ky=counts[s.id],
-            con_trong=max(s.si_so_toi_da - counts[s.id], 0),
-        )
-        for s in sections
-    ]
+    return [section_out(s, counts[s.id]) for s in sections]
+
+
+def section_out(s: LopHocPhan, registered: int) -> SectionOut:
+    return SectionOut(
+        ma_lop=s.ma_lop,
+        ma_hp=s.hoc_phan.ma_hp,
+        ten_hp=s.hoc_phan.ten_hp,
+        tin_chi=s.hoc_phan.so_tin_chi,
+        hoc_ky=s.hoc_ky.ma_hoc_ky,
+        giang_vien=s.giang_vien,
+        thu=s.thu,
+        tiet_bat_dau=s.tiet_bat_dau,
+        tiet_ket_thuc=s.tiet_ket_thuc,
+        phong=s.phong,
+        lich=schedule_label(s),
+        si_so_toi_da=s.si_so_toi_da,
+        da_dang_ky=registered,
+        con_trong=max(s.si_so_toi_da - registered, 0),
+    )

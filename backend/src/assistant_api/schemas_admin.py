@@ -349,6 +349,28 @@ CauHoiKho = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 TraLoiKho = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=4000)]
 
 
+# ----- Lớp học phần (AD-12): kiểm tra nghiệp vụ đầy đủ ở qlsv_api ----------------
+class SectionFields(BaseModel):
+    giang_vien: str | None = Field(default=None, max_length=100)
+    si_so_toi_da: int | None = Field(default=None, ge=1, le=500)
+    thu: int | None = Field(default=None, ge=2, le=8)
+    tiet_bat_dau: int | None = Field(default=None, ge=1, le=15)
+    tiet_ket_thuc: int | None = Field(default=None, ge=1, le=15)
+    phong: str | None = Field(default=None, max_length=20)
+
+
+class SectionCreateAdminIn(SectionFields):
+    ma_lop: str = Field(max_length=30)
+    ma_hp: str = Field(max_length=20)
+    ma_hoc_ky: str = Field(max_length=20)
+    giang_vien: str = Field(max_length=100)
+    si_so_toi_da: int = Field(ge=1, le=500)
+    thu: int = Field(ge=2, le=8)
+    tiet_bat_dau: int = Field(ge=1, le=15)
+    tiet_ket_thuc: int = Field(ge=1, le=15)
+    phong: str = Field(max_length=20)
+
+
 class KnowledgeIn(BaseModel):
     cau_hoi: CauHoiKho
     tra_loi: TraLoiKho

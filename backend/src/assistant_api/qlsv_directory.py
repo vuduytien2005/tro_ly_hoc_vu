@@ -1,4 +1,5 @@
-"""Client gọi thẳng qlsv_api cho trang quản trị (AD-09 cấp tài khoản, AD-10 hồ sơ sinh viên).
+"""Client gọi thẳng qlsv_api cho trang quản trị (AD-09 cấp tài khoản, AD-10 hồ sơ sinh viên,
+AD-12 lớp học phần).
 
 Ngoại lệ duy nhất assistant_api gọi thẳng QLSV (docs/02 mục 1). Không đi qua MCP vì đây là thao
 tác của quản trị viên / phòng đào tạo, không phải hành động của Agent. Không đọc/ghi thẳng CSDL
@@ -72,7 +73,7 @@ class QlsvDirectory:
                     503,
                 ) from exc
         if response.is_success:
-            return response.json()
+            return response.json() if response.content else None  # 204 (xóa) không có thân
         try:
             body = response.json()
         except ValueError:
@@ -135,3 +136,51 @@ class QlsvDirectory:
             "PATCH", f"/internal/requests/{quote(ma_don.strip(), safe='')}", json_body=body
         )
         return result
+
+    # ----- Lớp học phần (AD-12) -----
+    @staticmethod
+    def _section_path(ma_lop: str) -> str:
+        return f"/internal/course-sections/{quote(ma_lop.strip(), safe='')}"
+
+    async def list_sections(self, params: dict[str, Any]) -> dict[str, Any]:
+        result: dict[str, Any] = await self._request(
+            "GET", "/internal/course-sections/admin", params=params
+        )
+        return result
+
+    async def list_missing_sections(self, params: dict[str, Any]) -> dict[str, Any]:
+        result: dict[str, Any] = await self._request(
+            "GET", "/internal/course-sections/missing", params=params
+        )
+        return result
+
+    async def list_courses(self) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = await self._request("GET", "/internal/courses")
+        return result
+
+    async def create_section(self, body: dict[str, Any]) -> dict[str, Any]:
+        result: dict[str, Any] = await self._request(
+            "POST", "/internal/course-sections", json_body=body
+        )
+        return result
+
+    async def update_section(self, ma_lop: str, body: dict[str, Any]) -> dict[str, Any]:
+        result: dict[str, Any] = await self._request(
+            "PATCH", self._section_path(ma_lop), json_body=body
+        )
+        return result
+
+    async def list_section_students(self, ma_lop: str) -> dict[str, Any]:
+        result: dict[str, Any] = await self._request(
+            "GET", f"{self._section_path(ma_lop)}/students"
+        )
+        return result
+
+    async def suggest_slot(self, params: dict[str, Any]) -> dict[str, Any]:
+        result: dict[str, Any] = await self._request(
+            "GET", "/internal/course-sections/suggest-slot", params=params
+        )
+        return result
+
+    async def delete_section(self, ma_lop: str) -> None:
+        await self._request("DELETE", self._section_path(ma_lop))

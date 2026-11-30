@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  CalendarDays,
   FileCheck,
   FileText,
   GraduationCap,
@@ -46,6 +47,7 @@ const LINKS = [
   { to: '/admin/thong-ke', label: 'Thống kê', icon: BarChart3 },
   { to: '/admin/tai-khoan', label: 'Tài khoản', icon: Users },
   { to: '/admin/sinh-vien', label: 'Sinh viên (QLSV)', icon: GraduationCap },
+  { to: '/admin/lop-hoc-phan', label: 'Lớp học phần', icon: CalendarDays },
   { to: '/admin/don-tu', label: 'Đơn từ', icon: FileCheck },
   { to: '/admin/tri-thuc', label: 'Tri thức', icon: Lightbulb },
 ]

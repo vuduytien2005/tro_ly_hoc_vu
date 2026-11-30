@@ -70,6 +70,9 @@ async def list_my_requests(
             "tao_boi": TAO_BOI.get(d.get("tao_boi", ""), d.get("tao_boi")),
             "ngay_tao": d["created_at"][:10],
             "ngay_cap_nhat": (d.get("updated_at") or d["created_at"])[:10],
+            # Đề nghị mở lớp đã được đáp ứng (bổ sung 30/11/2026); chỉ thêm khóa khi có, để kết
+            # quả các đơn khác giữ nguyên như trước
+            **({"lop_da_mo": d["lop_da_mo"]} if d.get("lop_da_mo") else {}),
         }
         for d in rows
     ]

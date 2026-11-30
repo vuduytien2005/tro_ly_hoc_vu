@@ -17,6 +17,7 @@ const AuditPage = lazy(() => import('./pages/admin/AuditPage'))
 const StatsPage = lazy(() => import('./pages/admin/StatsPage'))
 const AccountsPage = lazy(() => import('./pages/admin/AccountsPage'))
 const StudentsPage = lazy(() => import('./pages/admin/StudentsPage'))
+const SectionsPage = lazy(() => import('./pages/admin/SectionsPage'))
 const RequestsPage = lazy(() => import('./pages/admin/RequestsPage'))
 const KnowledgePage = lazy(() => import('./pages/admin/KnowledgePage'))
 
@@ -67,6 +68,7 @@ export default function App() {
         <Route path="thong-ke" element={<StatsPage />} />
         <Route path="tai-khoan" element={<AccountsPage />} />
         <Route path="sinh-vien" element={<StudentsPage />} />
+        <Route path="lop-hoc-phan" element={<SectionsPage />} />
         <Route path="don-tu" element={<RequestsPage />} />
         <Route path="tri-thuc" element={<KnowledgePage />} />
         <Route path="*" element={<Navigate to="/admin/tong-quan" replace />} />

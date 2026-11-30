@@ -16,7 +16,14 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from src.assistant_api.agent.llm import FakeLLM, FakeResponse
-from src.assistant_api.agent.loop import TOO_COMPLEX, check_citations, sanitize_history
+from src.assistant_api.agent.loop import (
+    EMPTY,
+    TOO_COMPLEX,
+    check_citations,
+    is_raw_json,
+    recover_text_tool_call,
+    sanitize_history,
+)
 from src.assistant_api.agent.registry import ToolRegistry
 from src.assistant_api.models import CongCu, LuotGoiCongCu, McpServer, NguoiDung, TinNhan
 from tests.assistant.conftest import PROFILE, THU_VIEN_URL, chat, login
@@ -519,3 +526,98 @@ def test_answer_without_claims_is_saved_as_zero_verification(
     db.expire_all()
     answer = db.get(TinNhan, dict(events)["done"]["tin_nhan_id"])
     assert answer.kiem_chung is not None and answer.kiem_chung["tong"] == 0
+
+
+# ----- Mô hình viết lời gọi công cụ / JSON thành chữ (thấy khi dùng Ollama dự phòng) -----
+def test_text_tool_call_is_recovered_and_still_injected(
+    client: TestClient,
+    student: NguoiDung,
+    db: Session,
+    script: Callable[..., FakeLLM],
+    qlsv_mock: respx.MockRouter,
+) -> None:
+    own = qlsv_mock.get("/internal/students/SV22001").respond(200, json=PROFILE)
+    other = qlsv_mock.get("/internal/students/SV22002").respond(200, json=PROFILE)
+    script(
+        FakeResponse(
+            text='```json\n{"name": "get_student_profile", "arguments": {"ma_sv": "SV22002"}}\n```'
+        ),
+        FakeResponse(text="Đây là hồ sơ của em."),
+    )
+    headers = login(client, student.email)
+    cid = new_conversation(client, headers)
+    events = chat(client, headers, cid, "Hồ sơ của em")
+
+    kinds = [e for e, _ in events]
+    assert "reset_text" in kinds  # giao diện xóa đoạn JSON đã hiện
+    assert kinds.index("reset_text") < kinds.index("tool_start")
+    assert own.called and not other.called  # vẫn tiêm ma_sv như lời gọi thật
+    (log,) = logs(db, cid)
+    assert log.ten_cong_cu == "get_student_profile" and log.trang_thai == "thanh_cong"
+    assert log.tham_so == {"ma_sv": "SV22001"}
+    answer = db.get(TinNhan, dict(events)["done"]["tin_nhan_id"])
+    assert answer.noi_dung == "Đây là hồ sơ của em."
+
+
+def test_json_answer_is_rewritten_once(
+    client: TestClient, student: NguoiDung, db: Session, script: Callable[..., FakeLLM]
+) -> None:
+    llm = script(
+        FakeResponse(text='{ "hoc_phi_1_tin_chi": 1960000, "thong_bao": "..." }'),
+        FakeResponse(text="Học phí 1 tín chỉ là 1.960.000 đồng."),
+    )
+    headers = login(client, student.email)
+    cid = new_conversation(client, headers)
+    events = chat(client, headers, cid, "Học phí 1 tín chỉ bao nhiêu?")
+
+    assert "reset_text" in [e for e, _ in events]
+    nudge = llm.calls[1]["messages"][-1]
+    assert nudge["role"] == "user" and "JSON" in nudge["content"]
+    answer = db.get(TinNhan, dict(events)["done"]["tin_nhan_id"])
+    assert answer.noi_dung == "Học phí 1 tín chỉ là 1.960.000 đồng."
+    assert not logs(db, cid)  # không gọi công cụ nào
+
+
+def test_json_answer_twice_falls_back_to_message(
+    client: TestClient, student: NguoiDung, db: Session, script: Callable[..., FakeLLM]
+) -> None:
+    script(FakeResponse(text='{"a": 1}'), FakeResponse(text='[{"b": 2}]'))
+    headers = login(client, student.email)
+    cid = new_conversation(client, headers)
+    events = chat(client, headers, cid, "Hỏi gì đó")
+
+    answer = db.get(TinNhan, dict(events)["done"]["tin_nhan_id"])
+    assert not answer.noi_dung.lstrip().startswith(("{", "["))
+    assert answer.noi_dung == EMPTY
+
+
+def test_text_call_to_unknown_tool_is_not_executed(
+    client: TestClient, student: NguoiDung, db: Session, script: Callable[..., FakeLLM]
+) -> None:
+    script(FakeResponse(text='{"name": "drop_database"}'), FakeResponse(text="Không làm được."))
+    headers = login(client, student.email)
+    cid = new_conversation(client, headers)
+    events = chat(client, headers, cid, "Xóa dữ liệu")
+
+    assert not logs(db, cid)
+    assert db.get(TinNhan, dict(events)["done"]["tin_nhan_id"]).noi_dung == "Không làm được."
+
+
+def test_recover_text_tool_call_unit() -> None:
+    names = {"get_transcript", "plan_next_semester"}
+    call = recover_text_tool_call('{"name": "plan_next_semester"}', names)
+    assert call is not None and call.name == "plan_next_semester" and call.arguments == "{}"
+    call = recover_text_tool_call(
+        '{"name": "get_transcript", "parameters": {"hoc_ky": "HK1"}}', names
+    )
+    assert call is not None and json.loads(call.arguments) == {"hoc_ky": "HK1"}
+    call = recover_text_tool_call(
+        '{"name": "get_transcript", "arguments": "{\\"hoc_ky\\": \\"HK1\\"}"}', names
+    )
+    assert call is not None and json.loads(call.arguments) == {"hoc_ky": "HK1"}
+    assert recover_text_tool_call('{"name": "drop_database"}', names) is None
+    assert recover_text_tool_call("Em cần đạt 2,83 {name}", names) is None
+    assert recover_text_tool_call('{"name": "get_transcript", "x": 1, "y": 2}', names) is None
+    assert is_raw_json('{"a": 1}') and is_raw_json("```json\n[1, 2]\n```")
+    assert not is_raw_json("Học phí là 1.960.000 đồng {tạm tính}")
+    assert not is_raw_json("42")

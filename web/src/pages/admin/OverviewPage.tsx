@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import {
+  CalendarDays,
   ChevronRight,
+  Clock,
   CircleAlert,
   CircleCheck,
   CircleMinus,
@@ -15,19 +17,22 @@ import {
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Card, PageHeader } from '../../components/admin/ui'
-import { formatPercent } from '../../lib/admin'
+import { OVERDUE_DAYS, formatPercent } from '../../lib/admin'
 import {
+  OPEN_REQUEST_STATUSES,
   lastDaysRange,
+  overdueSummary,
   pendingGapCount,
   serverRows,
   type ServerState,
 } from '../../lib/adminOverview'
-import type { Stats } from '../../lib/adminTypes'
+import type { Stats, StaffRequestPage } from '../../lib/adminTypes'
 import { api } from '../../lib/api'
 import type { AttentionList } from '../../lib/attention'
 import { fetchHealth } from '../../lib/health'
 import type { GapList } from '../../lib/knowledge'
 import { modelUsage } from '../../lib/safety'
+import type { MissingList } from '../../lib/sections'
 
 const DAYS = 7
 
@@ -41,9 +46,28 @@ export default function OverviewPage() {
     refetchInterval: 30_000,
     retry: false,
   })
+  // Một trang 100 đơn (mới nhất trước) cho mỗi trạng thái còn mở -> đếm đơn chờ quá hạn
+  const open = useQuery({
+    queryKey: ['admin', 'requests', 'open'],
+    queryFn: () =>
+      Promise.all(
+        OPEN_REQUEST_STATUSES.map((st) =>
+          api<StaffRequestPage>(`/api/admin/requests?trang_thai=${st}&page_size=100`),
+        ),
+      ),
+    refetchInterval: 60_000,
+    retry: false,
+  })
+  const overdue = open.data ? overdueSummary(open.data) : null
   const attention = useQuery({
     queryKey: ['admin', 'students', 'attention'],
     queryFn: () => api<AttentionList>('/api/admin/students/attention'),
+    retry: false,
+  })
+  // Cùng khóa với tab "Môn thiếu lớp" ở trang Lớp học phần
+  const missingSections = useQuery({
+    queryKey: ['admin', 'sections', 'missing'],
+    queryFn: () => api<MissingList>('/api/admin/sections/missing'),
     retry: false,
   })
   const gaps = useQuery({
@@ -73,7 +97,7 @@ export default function OverviewPage() {
       <PageHeader title="Tổng quan" />
 
       <h2 className="mb-2 text-sm font-medium text-slate-500">Việc cần xử lý</h2>
-      <div className="mb-6 grid gap-3 md:grid-cols-3">
+      <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         <TaskTile
           to="/admin/don-tu"
           icon={<FileCheck size={20} />}
@@ -81,6 +105,15 @@ export default function OverviewPage() {
           value={requests.data?.tong}
           failed={requests.isError}
           hint="Đơn sinh viên vừa gửi, chưa có cán bộ nhận"
+        />
+        <TaskTile
+          to="/admin/don-tu"
+          icon={<Clock size={20} />}
+          label={`Đơn chờ quá ${OVERDUE_DAYS} ngày`}
+          value={overdue?.count}
+          atLeast={overdue?.partial}
+          failed={open.isError}
+          hint="Mới tạo, đang xử lý hoặc đã duyệt nhưng chưa hoàn tất"
         />
         <TaskTile
           to="/admin/sinh-vien"
@@ -91,12 +124,24 @@ export default function OverviewPage() {
           hint="Cảnh báo học vụ, nợ học phí, thiếu điều kiện tốt nghiệp"
         />
         <TaskTile
+          to="/admin/lop-hoc-phan?tab=thieu"
+          icon={<CalendarDays size={20} />}
+          label="Môn thiếu lớp"
+          value={missingSections.data?.tong}
+          failed={missingSections.isError}
+          hint={
+            missingSections.data && !missingSections.data.hoc_ky
+              ? 'Không có học kỳ nào đang mở đăng ký'
+              : 'Sinh viên cần học kỳ này nhưng chưa mở lớp'
+          }
+        />
+        <TaskTile
           to="/admin/tri-thuc"
           icon={<Lightbulb size={20} />}
-          label={`Lỗ hổng tri thức (${DAYS} ngày)`}
+          label="Lỗ hổng tri thức"
           value={gaps.data ? pendingGapCount(gaps.data.muc) : undefined}
           failed={gaps.isError}
-          hint="Câu trả lời thiếu căn cứ, bị chê… chưa đưa vào kho hỏi đáp"
+          hint={`${DAYS} ngày qua: câu trả lời thiếu căn cứ, bị chê… chưa vào kho`}
         />
       </div>
 
@@ -129,7 +174,7 @@ export default function OverviewPage() {
                   key={r.name}
                   state={r.state}
                   label={r.label}
-                  detail={`${r.name} · ${r.detail}`}
+                  detail={r.detail ? `${r.name} · ${r.detail}` : r.name}
                 />
               ))}
             </ul>
@@ -197,6 +242,7 @@ function TaskTile({
   icon,
   label,
   value,
+  atLeast = false,
   failed,
   hint,
 }: {
@@ -204,10 +250,12 @@ function TaskTile({
   icon: ReactNode
   label: string
   value: number | undefined
+  /** Chưa đếm hết (quá nhiều đơn) -> hiện "≥ N" */
+  atLeast?: boolean
   failed: boolean
   hint: string
 }) {
-  const shown = failed ? '—' : value === undefined ? '…' : String(value)
+  const shown = failed ? '—' : value === undefined ? '…' : `${atLeast ? '≥ ' : ''}${value}`
   return (
     <Link
       to={to}
@@ -250,9 +298,21 @@ function Figure({
 }
 
 const STATE_STYLE: Record<ServerState, { icon: ReactNode; text: string; className: string }> = {
-  ok: { icon: <CircleCheck size={16} />, text: 'Hoạt động', className: 'text-ok' },
-  tat: { icon: <CircleMinus size={16} />, text: 'Đang tắt', className: 'text-slate-400' },
-  loi: { icon: <CircleAlert size={16} />, text: 'Gián đoạn', className: 'text-err' },
+  ok: {
+    icon: <CircleCheck size={16} />,
+    text: 'Hoạt động',
+    className: 'text-ok',
+  },
+  tat: {
+    icon: <CircleMinus size={16} />,
+    text: 'Đang tắt',
+    className: 'text-slate-400',
+  },
+  loi: {
+    icon: <CircleAlert size={16} />,
+    text: 'Gián đoạn',
+    className: 'text-err',
+  },
 }
 
 /** Một dòng trạng thái: biểu tượng + nhãn chữ (không dùng màu đơn thuần). */

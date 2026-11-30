@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GPA_CLASSES, classify, gpaGoal } from './gpaGoal'
+import { GPA_CLASSES, classify, defaultNextCredits, gpaGoal } from './gpaGoal'
 
 describe('classify', () => {
   it('xếp loại theo ngưỡng thang 4 của trường', () => {
@@ -38,5 +38,15 @@ describe('gpaGoal', () => {
     expect(gpaGoal(0, 0, 3.2, 15)).toEqual({ kind: 'can_dat', needed: 3.2 })
     expect(gpaGoal(3, 60, 3.2, 0)).toBeNull()
     expect(gpaGoal(3, 60, 3.2, Number.NaN)).toBeNull()
+  })
+})
+
+describe('defaultNextCredits', () => {
+  it('dùng số tín chỉ đăng ký kỳ này nếu là mức học bình thường, không thì 15', () => {
+    expect(defaultNextCredits(18)).toBe(18)
+    expect(defaultNextCredits(12)).toBe(12)
+    expect(defaultNextCredits(4)).toBe(15)
+    expect(defaultNextCredits(undefined)).toBe(15)
+    expect(defaultNextCredits(0)).toBe(15)
   })
 })

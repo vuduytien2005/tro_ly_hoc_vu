@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lastDaysRange, pendingGapCount, serverRows } from './adminOverview'
+import { lastDaysRange, overdueSummary, pendingGapCount, serverRows } from './adminOverview'
 import type { Gap } from './knowledge'
 
 describe('lastDaysRange', () => {
@@ -45,5 +45,25 @@ describe('pendingGapCount', () => {
 
   it('chỉ đếm lỗ hổng chưa được đưa vào kho hỏi đáp', () => {
     expect(pendingGapCount([gap(false), gap(true), gap(false)])).toBe(2)
+  })
+})
+
+describe('overdueSummary', () => {
+  const NOW = new Date('2026-11-26T10:00:00+07:00')
+  const req = (created_at: string, trang_thai = 'moi_tao') =>
+    ({ created_at, trang_thai }) as { created_at: string; trang_thai: string }
+
+  it('đếm đơn chưa xong đã chờ quá 3 ngày trên mọi trạng thái đang mở', () => {
+    const pages = [
+      { tong: 2, don: [req('2026-11-26T08:00:00+07:00'), req('2026-11-20T08:00:00+07:00')] },
+      { tong: 1, don: [req('2026-11-22T08:00:00+07:00', 'dang_xu_ly')] },
+      { tong: 0, don: [] },
+    ]
+    expect(overdueSummary(pages, NOW)).toEqual({ count: 2, partial: false })
+  })
+
+  it('trang chưa lấy hết đơn (tong > số đã lấy) -> số đếm là "ít nhất"', () => {
+    const pages = [{ tong: 150, don: [req('2026-11-20T08:00:00+07:00')] }]
+    expect(overdueSummary(pages, NOW)).toEqual({ count: 1, partial: true })
   })
 })

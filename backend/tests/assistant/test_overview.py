@@ -142,3 +142,52 @@ def test_overview_semester_without_data_is_not_an_error(
 def test_overview_rejects_malformed_semester(client: TestClient, student: NguoiDung) -> None:
     r = client.get("/api/my/overview?ma_hoc_ky=HK1'--", headers=login(client, student.email))
     assert r.status_code == 422
+
+
+def _schedule(ma_hoc_ky: str, lop: list[dict]) -> dict:
+    return {"ma_sv": "SV22001", "ma_hoc_ky": ma_hoc_ky, "lop": lop, "tong_tin_chi": 3 * len(lop)}
+
+
+IT001 = {
+    "ma_lop": "IT001.01",
+    "ten_hp": "Nhập môn lập trình",
+    "tin_chi": 3,
+    "thu": 2,
+    "tiet_bat_dau": 1,
+    "tiet_ket_thuc": 3,
+    "phong": "C1.101",
+    "giang_vien": "ThS. Lâm Văn Đức",
+}
+
+
+def test_overview_includes_upcoming_semester_schedule(
+    client: TestClient, student: NguoiDung, qlsv_mock: respx.MockRouter
+) -> None:
+    """Sửa 30/11/2026: lớp vừa đăng ký thuộc kỳ đang mở đăng ký (kỳ sau) -> trang phải thấy."""
+
+    def schedule(request):  # type: ignore[no-untyped-def]
+        code = request.url.params.get("ma_hoc_ky")
+        if code == "2026-2027-HK2":
+            return respx.MockResponse(200, json=_schedule(code, [IT001]))
+        return respx.MockResponse(200, json=_schedule("2026-2027-HK1", []))
+
+    route = qlsv_mock.get("/internal/students/SV22001/schedule").mock(side_effect=schedule)
+    headers = login(client, student.email)
+    body = client.get("/api/my/overview", headers=headers).json()
+    assert body["thoi_khoa_bieu"]["lop"] == []
+    upcoming = body["thoi_khoa_bieu_ky_toi"]
+    assert upcoming["hoc_ky"] == "2026-2027-HK2"
+    assert [c["ma_lop"] for c in upcoming["lop"]] == ["IT001.01"]
+    assert route.call_count == 2
+
+    # Chọn kỳ cụ thể: không gọi thêm
+    picked = client.get("/api/my/overview?ma_hoc_ky=2026-2027-HK2", headers=headers).json()
+    assert picked["thoi_khoa_bieu_ky_toi"] is None and route.call_count == 3
+
+
+def test_next_semester() -> None:
+    from src.assistant_api.routers.my_requests import next_semester
+
+    assert next_semester("2026-2027-HK1") == "2026-2027-HK2"
+    assert next_semester("2026-2027-HK2") == "2027-2028-HK1"
+    assert next_semester("2026-2027-HK3") is None

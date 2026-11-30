@@ -40,3 +40,12 @@ export function gpaGoal(
   const semesters = Math.ceil(((target - gpa) * credits) / ((4 - target) * nextCredits) - EPS)
   return { kind: 'qua_suc', semesters }
 }
+
+/** Dưới mức này coi là kỳ học dở dang (mới đăng ký một phần) -> không dùng làm mặc định. */
+const NORMAL_MIN_CREDITS = 12
+const TYPICAL_CREDITS = 15
+
+/** Số tín chỉ mặc định cho ô "Kỳ tới học": tín chỉ đã đăng ký nếu là mức học bình thường. */
+export function defaultNextCredits(registered: number | null | undefined): number {
+  return registered != null && registered >= NORMAL_MIN_CREDITS ? registered : TYPICAL_CREDITS
+}

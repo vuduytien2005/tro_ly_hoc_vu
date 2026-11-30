@@ -1,4 +1,5 @@
 // Trang quản trị "Tổng quan": gom việc cần xử lý + tình trạng hệ thống từ các API sẵn có.
+import { waitingAge } from './admin'
 import { serverLabel } from './health'
 import type { Gap } from './knowledge'
 
@@ -28,7 +29,7 @@ export function serverRows(status: Record<string, string>): ServerRow[] {
   return Object.entries(status)
     .map(([name, value]): ServerRow => {
       const state: ServerState = value === 'ok' ? 'ok' : value === 'tắt' ? 'tat' : 'loi'
-      const detail = state === 'ok' ? 'Hoạt động' : state === 'tat' ? 'Đang tắt' : value
+      const detail = state === 'loi' ? value : ''
       return { name, label: serverLabel(name), state, detail }
     })
     .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.name.localeCompare(b.name))
@@ -37,4 +38,24 @@ export function serverRows(status: Record<string, string>): ServerRow[] {
 /** Lỗ hổng tri thức chưa được đưa vào kho hỏi đáp (việc cán bộ còn phải làm). */
 export function pendingGapCount(gaps: Gap[]): number {
   return gaps.filter((g) => !g.da_vao_kho).length
+}
+
+/** Trạng thái đơn còn việc phải làm (đếm đơn chờ lâu). */
+export const OPEN_REQUEST_STATUSES = ['moi_tao', 'dang_xu_ly', 'da_duyet'] as const
+
+/**
+ * Số đơn đang mở đã chờ quá OVERDUE_DAYS ngày. `pages` = một trang (mới nhất trước) cho mỗi trạng
+ * thái; trang không chứa hết đơn của trạng thái đó -> `partial` (số đếm là "ít nhất").
+ */
+export function overdueSummary(
+  pages: { tong: number; don: { created_at: string; trang_thai: string }[] }[],
+  now: Date = new Date(),
+): { count: number; partial: boolean } {
+  let count = 0
+  let partial = false
+  for (const page of pages) {
+    if (page.tong > page.don.length) partial = true
+    for (const d of page.don) if (waitingAge(d.created_at, d.trang_thai, now)?.overdue) count++
+  }
+  return { count, partial }
 }

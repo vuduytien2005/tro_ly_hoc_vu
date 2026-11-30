@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.qlsv_api.errors import BusinessError
-from src.qlsv_api.routers import catalog, library, registrations, requests, students
+from src.qlsv_api.routers import catalog, library, registrations, requests, sections, students
 from src.shared.config import get_settings
 from src.shared.security import INTERNAL_TOKEN_HEADER, is_valid_internal_token
 
@@ -83,6 +83,7 @@ def create_app() -> FastAPI:
         students.router,
         registrations.router,
         requests.router,
+        sections.router,
         catalog.router,
         library.router,
     ):
