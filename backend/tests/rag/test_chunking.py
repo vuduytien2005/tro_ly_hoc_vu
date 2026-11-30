@@ -207,3 +207,50 @@ def test_bm25_empty() -> None:
 
 def test_approx_token_count() -> None:
     assert approx_token_count("một hai ba") == 5
+
+
+# --- Quyết định ban hành + Quy định kèm theo, mục lục (sửa 30/11/2026) ------------------------
+DECISION = (
+    "QUYẾT ĐỊNH\nVề việc ban hành Quy định đào tạo tín chỉ\n"
+    "Điều 1. Ban hành Quy định đào tạo tín chỉ tại Phụ lục kèm theo.\n"
+    "Điều 2. Quyết định này có hiệu lực kể từ ngày ký.\nHIỆU TRƯỞNG"
+)
+REGULATION = (
+    "QUY ĐỊNH ĐÀO TẠO TÍN CHỈ\nChương I\nNHỮNG QUY ĐỊNH CHUNG\n"
+    "Điều 1. Phạm vi điều chỉnh\nQuy định này áp dụng cho sinh viên chính quy.\n"
+    "Điều 2. Chương trình đào tạo\nChương trình đào tạo xây dựng theo tín chỉ.\n"
+    "Điều 3. Tín chỉ và học phần\nMột tín chỉ tương đương 50 giờ học tập định mức."
+)
+TOC = (
+    "MỤC LỤC\nChương I: NHỮNG QUY ĐỊNH CHUNG .... 1\n"
+    "Điều 1. Phạm vi điều chỉnh ........ 1\nĐiều 2. Chương trình đào tạo ...... 1\n"
+    "Điều 3. Tín chỉ và học phần ....... 2"
+)
+
+
+def _articles(text_pages: list[str]) -> list[tuple[str | None, str]]:
+    pages = [Page(i, t) for i, t in enumerate(text_pages, start=1)]
+    chunks, used = chunk_document(pages, DOC)
+    assert used == "theo_dieu"
+    return [(c.dieu, c.noi_dung) for c in chunks if c.dieu]
+
+
+def test_appendix_restarting_at_article_1_replaces_decision_articles() -> None:
+    """Quyết định (Điều 1-2) rồi Quy định kèm theo đánh số lại từ Điều 1: các Điều của Quy định là
+    Điều thật; phần Quyết định thành phần mở đầu (không lẫn vào Điều 2 của Quy định)."""
+    items = _articles([DECISION, REGULATION])
+    assert [d for d, _ in items] == [
+        "Điều 1. Phạm vi điều chỉnh",
+        "Điều 2. Chương trình đào tạo",
+        "Điều 3. Tín chỉ và học phần",
+    ]
+    assert "sinh viên chính quy" in items[0][1]
+    assert all("hiệu lực kể từ ngày ký" not in text for _, text in items)
+
+
+def test_table_of_contents_is_not_article_text() -> None:
+    for text_pages in ([REGULATION, TOC], [TOC, REGULATION], [DECISION, REGULATION, TOC]):
+        items = _articles(text_pages)
+        assert [d for d, _ in items][-1] == "Điều 3. Tín chỉ và học phần", text_pages
+        assert "50 giờ" in items[-1][1]
+        assert all("MỤC LỤC" not in text and "...." not in text for _, text in items)

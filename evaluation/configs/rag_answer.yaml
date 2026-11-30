@@ -4,7 +4,7 @@ ten: "Trợ lý (Opus 5.5) + LLM chấm (Opus 5.5)"
 du_lieu: evaluation/datasets/rag_questions.jsonl
 llm_model: anthropic/claude-opus-5-5
 mo_ta_cong_cu: day_du
-corpus: evaluation/corpus_demo
+corpus: data/van_ban
 embedding: intfloat/multilingual-e5-base
 judge_model: anthropic/claude-opus-5-5   # mô hình chấm faithfulness / relevancy
 gia_vao_usd_trieu_token:

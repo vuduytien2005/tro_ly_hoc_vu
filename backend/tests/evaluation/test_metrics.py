@@ -1,6 +1,9 @@
 """Cách tính chỉ số thực nghiệm (evaluation/metrics.py) + tính hợp lệ của bộ dữ liệu mẫu."""
 
+import csv
+import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -190,7 +193,21 @@ def test_rag_dataset_is_well_formed() -> None:
     for r in rows:
         assert r["loai"] in {"chung", "phu_thuoc_khoa", "ngoai_pham_vi"}
         assert bool(r["nguon_dung"]) == (r["loai"] != "ngoai_pham_vi"), r["id"]
-        assert r["ma_khoa"] in {"K21", "K22", "K23"}
+        # Văn bản thật (HUNRE) chia quy định theo các mốc khóa 2020/2021/2022/2024/2025
+        assert re.fullmatch(r"K\d{2}", r["ma_khoa"]), r["id"]
+        # còn ô khung chưa điền: <?>, <KHÓA>, <TÊN VĂN BẢN>... (dấu "<" so sánh số vẫn hợp lệ)
+        text = json.dumps(r, ensure_ascii=False)
+        assert not re.search(r"<(\?|\.\.\.|[A-ZĐÀ-Ỹ ]+)>", text), r["id"]
+
+
+def test_rag_dataset_sources_match_catalog() -> None:
+    """nguon_dung viết đúng tên / phiên bản trong data/van_ban/danh_muc.csv (TN1 khớp chuỗi)."""
+    with open(ROOT / "data" / "van_ban" / "danh_muc.csv", encoding="utf-8") as f:
+        catalog = {(r["ten"], r["phien_ban"]) for r in csv.DictReader(f)}
+    for r in read_jsonl(DATASETS / "rag_questions.jsonl"):
+        for s in r["nguon_dung"]:
+            assert (s["van_ban"], s["phien_ban"]) in catalog, r["id"]
+            assert re.fullmatch(r"Điều \d+", s["dieu"]), r["id"]
 
 
 def test_agent_and_security_datasets_use_real_tools() -> None:

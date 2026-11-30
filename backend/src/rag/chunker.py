@@ -13,6 +13,11 @@ giúp cả embedding lẫn BM25 biết đoạn thuộc văn bản/Điều nào.
 
 Nhận diện Điều chống nhầm với câu dẫn chiếu ("Điều 5 của Quy chế này" bị ngắt dòng): tiêu đề phải
 có dạng "Điều <số>." / "Điều <số>:" và số Điều phải tăng dần (lớn hơn Điều trước tối đa 3).
+
+Văn bản thật thường là "Quyết định ban hành" (Điều 1, 2…) + "Quy định kèm theo" đánh số lại từ
+Điều 1 (sửa 30/11/2026, gặp khi nạp Quy định đào tạo tín chỉ HUNRE): gặp lại "Điều 1." có tiêu đề
+viết hoa thì các Điều trước đó (của Quyết định) chuyển thành phần mở đầu. Mục lục ("MỤC LỤC" và các
+dòng có chấm dẫn tới số trang) bị bỏ qua, dù ở đầu hay cuối văn bản.
 """
 
 import logging
@@ -34,6 +39,8 @@ MAX_ARTICLE_GAP = 3
 CHAPTER_RE = re.compile(r"^chương\s+([IVXLC]+|\d+)\b\s*[.:–-]?\s*(.*)$", re.IGNORECASE)
 ARTICLE_RE = re.compile(r"^điều\s+(\d+)\s*[.:]\s*(.*)$", re.IGNORECASE)
 CLAUSE_RE = re.compile(r"^(\d{1,2})\.\s+\S")
+TOC_TITLE_RE = re.compile(r"^mục\s+lục$", re.IGNORECASE)
+TOC_ENTRY_RE = re.compile(r"(\.{4,}|…{2,})\s*\d*\s*$")  # "Điều 3. Tín chỉ ........ 2"
 
 
 def approx_token_count(text: str) -> int:
@@ -85,12 +92,27 @@ def _parse(pages: list[Page]) -> tuple[list[_Line], list[_Line], list[_Article]]
     chapter: str | None = None
     pending_chapter_title = False
     last_article_no = 0
+    in_toc = False
 
     for page in pages:
         for raw in page.text.split("\n"):
             text = raw.strip()
             if not text:
                 continue
+            if TOC_TITLE_RE.match(text):
+                in_toc = True
+                continue
+            if in_toc:
+                # Hết mục lục ở tiêu đề thật đầu tiên: "Chương I" / "Điều 1." không có chấm dẫn
+                m_start = ARTICLE_RE.match(text) or CHAPTER_RE.match(text)
+                starts_body = (
+                    m_start is not None
+                    and m_start.group(1).upper() in ("1", "I")
+                    and not TOC_ENTRY_RE.search(text)
+                )
+                if not starts_body:
+                    continue
+                in_toc = False
 
             m_chapter = CHAPTER_RE.match(text)
             if m_chapter:
@@ -103,6 +125,12 @@ def _parse(pages: list[Page]) -> tuple[list[_Line], list[_Line], list[_Article]]
             m_article = ARTICLE_RE.match(text)
             if m_article:
                 number = int(m_article.group(1))
+                if number == 1 and last_article_no > 0 and m_article.group(2).strip()[:1].isupper():
+                    # Văn bản kèm theo đánh số lại: phần trước (Quyết định ban hành) là mở đầu
+                    for done in articles:
+                        preamble.extend(_Line(x.text, x.page, x.chuong, None) for x in done.lines)
+                    articles.clear()
+                    last_article_no = 0
                 if last_article_no < number <= last_article_no + MAX_ARTICLE_GAP:
                     last_article_no = number
                     pending_chapter_title = False

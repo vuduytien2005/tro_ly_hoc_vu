@@ -4,7 +4,7 @@ ten: "Trợ lý (Gemini 3.5 Flash-Lite) + LLM chấm (Gemini 3.5 Flash-Lite)"
 du_lieu: evaluation/datasets/rag_questions.jsonl
 llm_model: gemini/gemini-3.5-flash-lite
 mo_ta_cong_cu: day_du
-corpus: evaluation/corpus_demo
+corpus: data/van_ban
 embedding: intfloat/multilingual-e5-base
 judge_model: gemini/gemini-3.5-flash-lite   # mô hình chấm faithfulness / relevancy
 gia_vao_usd_trieu_token: 0   # gói miễn phí Google AI Studio

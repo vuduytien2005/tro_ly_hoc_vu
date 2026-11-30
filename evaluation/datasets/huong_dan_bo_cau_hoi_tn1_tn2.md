@@ -1,5 +1,7 @@
 # Hướng dẫn điền bộ câu hỏi TN1/TN2
 
+> **Đã điền 30/11/2026.** `rag_questions.jsonl` (120 câu) viết từ Quy định đào tạo tín chỉ HUNRE (QĐ 520, 2025) và Thông tư 08/2021/TT-BGDĐT trong `data/van_ban`; bộ 13 câu cũ là `rag_questions_gia_lap.jsonl`. Cách xử lý nhóm phụ thuộc khóa khi chỉ có một phiên bản: xem mục 4 và `docs/09-danh-gia.md` (TN1). Bản đọc duyệt: `bo_cau_hoi_tn1_tn2_doc_duyet.md`.
+
 Tệp khung: `evaluation/datasets/rag_questions_khung.jsonl` (120 câu). Tệp này **chưa dùng để chạy**.
 Điền xong thì đổi tên thành `rag_questions.jsonl`. Nhớ giữ lại bản cũ 13 câu (viết trên văn bản giả lập),
 ví dụ đổi tên thành `rag_questions_gia_lap.jsonl`.

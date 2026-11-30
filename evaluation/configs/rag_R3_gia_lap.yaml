@@ -1,0 +1,13 @@
+# TN1 trên văn bản MÔ PHỎNG (2 phiên bản theo khóa). Chạy: python evaluation/run_rag_retrieval.py --configs R3_gia_lap
+ma: R3_gia_lap
+ten: "Theo Điều, hybrid vector + BM25 (RRF)"
+du_lieu: evaluation/datasets/rag_questions_gia_lap.jsonl
+corpus: evaluation/corpus_demo        # 2 phiên bản quy chế mô phỏng (2021 / 2023) -> đo lợi ích lọc phiên bản
+chien_luoc_chunk: theo_dieu
+embedding: intfloat/multilingual-e5-base
+reranker: null
+use_vector: true
+use_keyword: true
+use_version_filter: false
+use_rerank: false
+top_k: 5
