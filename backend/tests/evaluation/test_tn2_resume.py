@@ -89,3 +89,14 @@ def test_daily_quota_vs_transient() -> None:
     assert not run_rag_answer.is_daily_quota("Mô hình ngôn ngữ đang quá tải, vui lòng thử lại sau.")
     per_minute = '{"quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}'
     assert not run_rag_answer.is_daily_quota(per_minute)
+
+
+def test_is_retryable_error_covers_timeouts_but_not_other_errors() -> None:
+    assert run_rag_answer.is_retryable_error(
+        "litellm.exceptions.Timeout: litellm.Timeout: Read timed out. Timeout passed=600.0"
+    )
+    assert run_rag_answer.is_retryable_error("Mô hình ngôn ngữ phản hồi quá lâu, vui lòng thử lại.")
+    assert run_rag_answer.is_retryable_error("litellm.RateLimitError: RESOURCE_EXHAUSTED")
+    assert not run_rag_answer.is_daily_quota("litellm.Timeout: Read timed out")
+    assert not run_rag_answer.is_retryable_error("HTTP 400: lỗi khác")
+    assert not run_rag_answer.is_retryable_error(None)

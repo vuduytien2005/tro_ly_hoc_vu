@@ -96,6 +96,9 @@ Chỉ trả về một đối tượng JSON, không thêm chữ nào khác:
 {{"faithfulness": <1-5>, "relevancy": <1-5>, "ly_do": "<một câu ngắn>"}}"""
 
 
+JUDGE_TIMEOUT_S = 120  # mặc định litellm 600 giây: một lần treo mất 10 phút
+
+
 def _completion_with_wait(max_wait: float = 180.0, **params: Any) -> Any:
     """litellm.completion + chờ đúng thời gian nhà cung cấp yêu cầu khi gặp 429/503 (gói miễn phí,
     vd Gemini 15 lượt/phút). Hết hạn mức ngày (phải chờ quá lâu) thì báo lỗi luôn."""
@@ -108,7 +111,7 @@ def _completion_with_wait(max_wait: float = 180.0, **params: Any) -> Any:
     while True:
         try:
             PACER.wait()
-            return litellm.completion(**params)
+            return litellm.completion(**{"timeout": JUDGE_TIMEOUT_S, **params})
         except (litellm.RateLimitError, litellm.ServiceUnavailableError) as exc:
             delay = retry_delay_seconds(exc)
             if waited + delay > max_wait:
@@ -418,12 +421,12 @@ def main() -> int:
                 attempt = attempts
                 try:
                     row = evaluate(q, harness, use_judge)
-                    if is_quota_error(row["loi"]):
+                    if is_retryable_error(row["loi"]):
                         raise QuotaExhausted(row["loi"])
                     break
                 except Exception as exc:
                     text = str(exc)
-                    if not (isinstance(exc, QuotaExhausted) or is_quota_error(text)):
+                    if not (isinstance(exc, QuotaExhausted) or is_retryable_error(text)):
                         raise
                     row = None
                     print(f"    !! {q['id']}: {first_line(text)}", flush=True)
@@ -526,10 +529,27 @@ class QuotaExhausted(Exception):
 # Lỗi 429 của nhà cung cấp (LLM chấm gọi thẳng litellm) và thông báo của trợ lý
 # (agent/llm.py: "hết hạn mức", "quá tải") khi gói miễn phí cạn.
 QUOTA_MARKERS = ("RESOURCE_EXHAUSTED", "RateLimitError", "hết hạn mức", "quá tải")
+# Lỗi mạng / nhà cung cấp treo (02/12/2026: một lần gọi Gemini treo 600 giây rồi Timeout làm dừng
+# cả lượt): coi như lỗi tạm thời -> chờ rồi chạy lại câu đó, không lưu câu trả lời lỗi.
+TRANSIENT_MARKERS = (
+    "litellm.Timeout",
+    "Read timed out",
+    "phản hồi quá lâu",
+    "APIConnectionError",
+    "InternalServerError",
+    "ServiceUnavailable",
+)
 
 
 def is_quota_error(text: str | None) -> bool:
     return bool(text) and any(m.lower() in text.lower() for m in QUOTA_MARKERS)
+
+
+def is_retryable_error(text: str | None) -> bool:
+    """Hết hạn mức hoặc lỗi tạm thời (timeout, mất kết nối, 5xx): chạy lại câu, không lưu."""
+    return is_quota_error(text) or (
+        bool(text) and any(m.lower() in text.lower() for m in TRANSIENT_MARKERS)
+    )
 
 
 # Hết hạn mức NGÀY (Gemini: quotaId ...PerDay..., trợ lý: "hết hạn mức ... trong ngày") -> dừng
