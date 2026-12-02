@@ -85,3 +85,11 @@ export function isNearBottom(
 ): boolean {
   return el.scrollHeight - el.scrollTop - el.clientHeight <= threshold
 }
+
+/** Số thập phân kiểu Việt Nam, cố định `digits` chữ số: 3.25 -> "3,25", 20.5 -> "20,5". */
+export function formatDecimal(value: number, digits: number): string {
+  return value.toLocaleString('vi-VN', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })
+}

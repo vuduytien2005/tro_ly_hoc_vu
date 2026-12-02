@@ -12,6 +12,7 @@ import httpx
 
 from src.assistant_api.errors import ApiError
 from src.shared.config import get_settings
+from src.shared.http import ssl_context
 
 TIMEOUT_SECONDS = 120.0  # lần gọi đầu, quy_che có thể đang nạp mô hình embedding
 UNAVAILABLE = ApiError(
@@ -40,6 +41,7 @@ class RagAdminClient:
             transport=self._transport,
             headers={"Authorization": f"Bearer {settings.internal_api_token}"},
             timeout=TIMEOUT_SECONDS,
+            verify=ssl_context(),
         ) as client:
             try:
                 return await client.request(method, path, json=json_body)

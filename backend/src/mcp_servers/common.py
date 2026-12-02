@@ -37,6 +37,7 @@ from starlette.applications import Starlette
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from src.shared.config import get_settings
+from src.shared.http import ssl_context
 from src.shared.oauth import JwtVerifier, normalize_resource, tool_scope
 from src.shared.security import INTERNAL_TOKEN_HEADER, is_valid_internal_token
 
@@ -125,6 +126,7 @@ class QlsvClient:
             headers=headers,
             timeout=self._timeout,
             transport=self.transport,
+            verify=ssl_context(),  # không dựng lại SSL context mỗi lần gọi (src/shared/http.py)
         ) as client:
             try:
                 response = await client.request(method, path, params=clean_params, json=json_body)

@@ -259,3 +259,22 @@ Quản trị viên tắt `register_course` → ở lượt chat kế tiếp, `to
 (quy tắc 6), đồng thời system prompt thêm dòng "Các chức năng đang TẠM DỪNG: đăng ký học phần…" để
 trợ lý trả lời rõ là tạm dừng thay vì đoán. Nếu LLM vẫn cố gọi tên công cụ, vòng lặp từ chối
 (`CONG_CU_TAM_DUNG`) và ghi nhật ký `bi_tu_choi`. Chính sách đọc từ CSDL mỗi lượt → có hiệu lực ngay.
+
+## 10. Hiệu năng gọi công cụ (bổ sung 02/12/2026)
+
+Đo trên máy dev: mỗi lần gọi một công cụ MCP mất ~450 ms, trong khi qlsv_api chỉ trả lời trong 2–25 ms; trang
+"Học tập của em" (6 công cụ đọc) mất ~3,7 giây mới hiện.
+
+- **Nguyên nhân:** mỗi lần tạo `httpx.AsyncClient()`, httpx dựng lại SSL context và nạp kho chứng chỉ (~150 ms CPU
+  trên Windows) — kể cả khi chỉ gọi `http://127.0.0.1`. MCP server tạo một client cho mỗi lần gọi qlsv_api. Vì là
+  việc CPU chặn vòng lặp sự kiện, các lần gọi đồng thời tới cùng server còn bị xếp hàng.
+- **Sửa:** `src/shared/http.py` tạo SSL context một lần cho cả tiến trình; mọi `httpx.AsyncClient` (MCP server →
+  qlsv_api, assistant_api → qlsv_api/quy_che, tải JWKS) dùng `verify=ssl_context()`. Cách kiểm tra chứng chỉ không
+  đổi, chỉ không dựng lại.
+- **Gọi song song:** `call_read_tools` (`routers/my_requests.py`, dùng cho trang Học tập và nhắc việc) gọi các công
+  cụ đọc bằng `asyncio.gather`. An toàn vì mỗi lần gọi MCP mở client riêng với token riêng, và `ToolLog` ghi +
+  commit nhật ký trong một đoạn đồng bộ không có `await` xen giữa. Vòng lặp Agent vẫn gọi công cụ lần lượt như cũ.
+- **Kết quả:** 5 lần gọi tới `dao_tao` 2.354 ms → 647 ms (lần lượt), 69 ms (song song); `/api/my/overview`
+  ~3.400 ms → ~300 ms; trang Học tập hiện nội dung sau ~1,05 giây thay vì ~3,7 giây.
+- **Ảnh hưởng tới số liệu Chương 4:** các thực nghiệm chạy trước ngày 02/12/2026 (TN3, TN4…) có thêm ~150 ms mỗi lần
+  gọi công cụ do lỗi này; thời gian phản hồi đo được khi đó hơi cao hơn hệ thống hiện tại.

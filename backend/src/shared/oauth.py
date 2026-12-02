@@ -33,6 +33,7 @@ from jwt.algorithms import OKPAlgorithm
 from mcp.server.auth.provider import AccessToken
 
 from src.shared.config import get_settings
+from src.shared.http import ssl_context
 
 logger = logging.getLogger(__name__)
 
@@ -204,7 +205,7 @@ def default_jwks_loader(issuer: str, public_file: Path | None = None) -> JwksLoa
 
     async def load() -> dict[str, Any]:
         try:
-            async with httpx.AsyncClient(timeout=5.0) as client:
+            async with httpx.AsyncClient(timeout=5.0, verify=ssl_context()) as client:
                 response = await client.get(f"{issuer}/.well-known/jwks.json")
                 response.raise_for_status()
                 data: dict[str, Any] = response.json()

@@ -45,7 +45,7 @@ describe('định dạng', () => {
     expect(formatPercent(0.8571)).toBe('85.7%')
     expect(formatPercent(null)).toBe('—')
     expect(formatMs(850)).toBe('850 ms')
-    expect(formatMs(2345)).toBe('2.3 giây')
+    expect(formatMs(2345)).toBe('2,3 giây')
   })
 })
 

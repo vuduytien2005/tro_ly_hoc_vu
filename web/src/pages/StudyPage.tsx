@@ -21,7 +21,7 @@ import { useNavigate } from 'react-router'
 import { ApiError } from '../lib/api'
 import { GPA_CLASSES, classify, defaultNextCredits, gpaGoal } from '../lib/gpaGoal'
 import { downloadExamCalendar, examForm } from '../lib/examCalendar'
-import { formatDate, formatDateTime } from '../lib/format'
+import { formatDate, formatDateTime, formatDecimal } from '../lib/format'
 import {
   CERTIFICATE_LABELS,
   OVERVIEW_QUERY,
@@ -284,8 +284,8 @@ function OverviewBody({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat
           label="GPA tích lũy"
-          value={t ? t.gpa_tich_luy.toFixed(2) : '—'}
-          sub={g ? `Tối thiểu để tốt nghiệp: ${g.gpa_toi_thieu.toFixed(2)}` : 'Thang điểm 4'}
+          value={t ? formatDecimal(t.gpa_tich_luy, 2) : '—'}
+          sub={g ? `Tối thiểu để tốt nghiệp: ${formatDecimal(g.gpa_toi_thieu, 2)}` : 'Thang điểm 4'}
         />
         <Stat
           label="Tín chỉ tích lũy"
@@ -552,7 +552,7 @@ function Transcript({ data }: { data: TranscriptRow[] }) {
                       )}
                     </td>
                     <td className="w-10 text-center text-slate-500">{r.tin_chi}</td>
-                    <td className="w-12 text-right">{r.diem_tong_ket?.toFixed(1) ?? '—'}</td>
+                    <td className="w-12 text-right">{r.diem_tong_ket == null ? '—' : formatDecimal(r.diem_tong_ket, 1)}</td>
                     <td className="w-14 text-right">
                       <span
                         className={`inline-flex min-w-8 justify-center rounded-full px-2 py-0.5 text-xs font-semibold ${gradeClass(r.diem_chu)}`}
@@ -666,7 +666,7 @@ function GpaGoalCard({
       }
     >
       <p className="mb-3 text-sm text-slate-600">
-        Hiện tại: điểm trung bình tích lũy <b className="tabular-nums">{gpa.toFixed(2)}</b> (
+        Hiện tại: điểm trung bình tích lũy <b className="tabular-nums">{formatDecimal(gpa, 2)}</b> (
         {current}) trên {credits} tín chỉ.
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-2 print:hidden">
@@ -683,7 +683,7 @@ function GpaGoalCard({
                 : 'border-line text-slate-600 hover:border-primary'
             }`}
           >
-            {c.label} ({c.min.toFixed(2)})
+            {c.label} ({formatDecimal(c.min, 2)})
           </button>
         ))}
         <label className="ml-auto flex items-center gap-2 text-sm text-slate-500">
@@ -711,7 +711,7 @@ function GpaGoalCard({
         ) : goal.kind === 'can_dat' ? (
           <>
             Để lên <b>{label}</b>, học kỳ tới em cần điểm trung bình ít nhất{' '}
-            <b className="text-lg tabular-nums text-navy">{goal.needed.toFixed(2)}</b>.
+            <b className="text-lg tabular-nums text-navy">{formatDecimal(goal.needed, 2)}</b>.
           </>
         ) : goal.kind === 'giu' ? (
           goal.needed === 0 ? (
@@ -722,7 +722,7 @@ function GpaGoalCard({
           ) : (
             <>
               Em đã đạt <b>{label}</b>. Để giữ, học kỳ tới cần điểm trung bình ít nhất{' '}
-              <b className="text-lg tabular-nums text-navy">{goal.needed.toFixed(2)}</b>.
+              <b className="text-lg tabular-nums text-navy">{formatDecimal(goal.needed, 2)}</b>.
             </>
           )
         ) : goal.semesters == null ? (

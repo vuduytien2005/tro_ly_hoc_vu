@@ -1,4 +1,5 @@
 // Hàm thuần cho trang quản trị (có test).
+import { formatDecimal } from './format'
 
 /** "khóa 22..null" -> "Từ K22"; null..21 -> "Đến K21"; null..null -> "Mọi khóa". */
 export function cohortRange(from: number | null, to: number | null): string {
@@ -43,7 +44,7 @@ export function formatPercent(ratio: number | null): string {
 
 export function formatMs(ms: number | null): string {
   if (ms == null) return '—'
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} giây`
+  return ms < 1000 ? `${ms} ms` : `${formatDecimal(ms / 1000, 1)} giây`
 }
 
 /** Cùng quy tắc với backend (MAT_KHAU_YEU): 8–72 byte UTF-8, có chữ cái và chữ số. null = hợp lệ. */

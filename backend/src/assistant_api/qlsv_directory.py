@@ -15,6 +15,7 @@ import httpx
 
 from src.assistant_api.errors import ApiError
 from src.shared.config import get_settings
+from src.shared.http import ssl_context
 from src.shared.security import INTERNAL_TOKEN_HEADER
 
 TIMEOUT_SECONDS = 10.0
@@ -63,6 +64,7 @@ class QlsvDirectory:
             transport=self._transport,
             headers={INTERNAL_TOKEN_HEADER: settings.internal_api_token},
             timeout=TIMEOUT_SECONDS,
+            verify=ssl_context(),
         ) as client:
             try:
                 response = await client.request(method, path, params=clean, json=json_body)

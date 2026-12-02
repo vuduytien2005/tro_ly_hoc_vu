@@ -1,6 +1,7 @@
 // Trang "Học tập của em": kiểu dữ liệu của /api/my/overview và các hàm thuần để hiển thị.
 // Mỗi mục có thể null khi công cụ tương ứng đang tắt hoặc lỗi (xem tam_dung, nguon_loi).
 import { api } from './api'
+import { formatDecimal } from './format'
 
 export interface Profile {
   ho_ten: string
@@ -204,7 +205,7 @@ export function buildAlerts(o: Overview): Alert[] {
     alerts.push({
       muc_do: 'khan',
       tieu_de: 'Em đang thuộc diện cảnh báo học vụ',
-      chi_tiet: `GPA tích lũy ${o.bang_diem.gpa_tich_luy.toFixed(2)}. Em nên đăng ký học lại các học phần bị F và giảm số tín chỉ đăng ký.`,
+      chi_tiet: `GPA tích lũy ${formatDecimal(o.bang_diem.gpa_tich_luy, 2)}. Em nên đăng ký học lại các học phần bị F và giảm số tín chỉ đăng ký.`,
       cau_hoi: 'Em bị cảnh báo học vụ thì cần làm gì và được đăng ký tối đa bao nhiêu tín chỉ?',
     })
   }

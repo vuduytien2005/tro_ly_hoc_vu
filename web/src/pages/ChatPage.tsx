@@ -19,6 +19,7 @@ import { PendingActionCard, type CardState } from '../components/chat/PendingAct
 import { StatusBanner } from '../components/chat/StatusBanner'
 import { ToolChips, toolLabel, type ToolChip } from '../components/chat/ToolChips'
 import { TracePanel } from '../components/chat/TracePanel'
+import { Tn7Bar } from '../components/chat/Tn7Bar'
 import { FontButtons } from '../components/FontButtons'
 import { ApiError, api } from '../lib/api'
 import { DEMO_PROMPTS } from '../lib/demoPrompts'
@@ -30,6 +31,7 @@ import { fetchHealth, isRetryable } from '../lib/health'
 import { readPrefill } from '../lib/reminders'
 import { traceKey, useFontScale, usePresentationMode, type FontScale } from '../lib/presentation'
 import { postSse } from '../lib/sse'
+import { countMessage, useTn7Enabled, useTn7Session } from '../lib/tn7'
 import type {
   AgentEvent,
   Citation,
@@ -115,6 +117,9 @@ export default function ChatPage() {
   const [presentationOn, setPresentationOn] = usePresentationMode()
   const presenting = presentationAllowed && presentationOn
   const [fontScale, setFontScale] = useFontScale()
+  // Buổi thử TN7 (?tn7=1): thanh cho người điều phối, đếm tin nhắn mỗi lần gửi
+  const tn7On = useTn7Enabled(location.search)
+  const [tn7, updateTn7] = useTn7Session()
   const convIdRef = useRef<number | null>(conversationId)
   useEffect(() => {
     convIdRef.current = conversationId
@@ -289,6 +294,7 @@ export default function ChatPage() {
 
   async function send(text: string) {
     let convId = conversationId
+    if (tn7On) updateTn7(countMessage)
     stickRef.current = true // vừa gửi câu hỏi -> theo dõi câu trả lời
     setJumpFor(undefined)
     lastTextRef.current = text
@@ -431,6 +437,7 @@ export default function ChatPage() {
   return (
     <div className="flex h-full flex-col">
       <StatusBanner />
+      {tn7On && <Tn7Bar state={tn7} update={updateTn7} />}
       {presentationAllowed && (
         <PresenterBar
           on={presentationOn}

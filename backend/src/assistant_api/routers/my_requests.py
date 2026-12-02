@@ -4,6 +4,7 @@ Vẫn áp dụng đủ quy tắc bảo mật: tool phải đang bật (quy tắc
 (quy tắc 1), mỗi lần gọi ghi nhật ký (quy tắc 3, hoi_thoai_id = NULL).
 """
 
+import asyncio
 import re
 from typing import Annotated, Any, Literal
 
@@ -109,33 +110,44 @@ async def call_read_tools(
     reason: str,
     args: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[dict[str, dict[str, Any] | None], list[str], list[str], list[str]]:
-    """Gọi lần lượt các tool đọc (tham số riêng theo `args`, ma_sv luôn được tiêm).
+    """Gọi SONG SONG các tool đọc (tham số riêng theo `args`, ma_sv luôn được tiêm).
 
     Trả về (kết quả theo tên tool, tool gọi lỗi, tool đang tắt, tool báo không có dữ liệu — mã lỗi
     `*_KHONG_TON_TAI`, vd học kỳ chưa có học phí). Tool tắt / lỗi / không có dữ liệu -> None,
     các tool còn lại vẫn có kết quả (trang không hỏng cả vì một nguồn).
+
+    Song song (02/12/2026): trang "Học tập của em" gọi 6 tool; gọi lần lượt mất ~2,5–3,5 giây, song
+    song còn xấp xỉ lần gọi chậm nhất. An toàn vì mỗi lần gọi MCP mở client riêng (token riêng), và
+    ToolLog ghi + commit nhật ký trong một đoạn đồng bộ không có `await` xen giữa, nên các coroutine
+    không trộn bản ghi của nhau trên cùng phiên CSDL. Thứ tự các danh sách trả về giữ theo `tools`.
     """
     registry: ToolRegistry = request.app.state.registry
     await registry.ensure_fresh(db)
     policies = registry.policies(db)
+    paused = [
+        tool
+        for tool in tools
+        # Quy tắc 6: tool tắt / server chưa cài -> không gọi (không phải lỗi)
+        if (p := policies.get(tool)) is None or not p.available or p.spec is None
+    ]
+    active = [tool for tool in tools if tool not in paused]
+
+    async def one(tool: str) -> dict[str, Any] | ApiError:
+        try:
+            return await call_direct(request, db, user, tool, (args or {}).get(tool, {}), reason)
+        except ApiError as exc:
+            return exc  # lần gọi lỗi đã được ghi nhật ký trong call_direct
+
+    outcomes = dict(zip(active, await asyncio.gather(*(one(t) for t in active)), strict=True))
     results: dict[str, dict[str, Any] | None] = {}
     failed: list[str] = []
-    paused: list[str] = []
     missing: list[str] = []
     for tool in tools:
-        policy = policies.get(tool)
-        if policy is None or not policy.available or policy.spec is None:
-            # Quy tắc 6: tool tắt / server chưa cài -> không gọi (không phải lỗi)
-            results[tool] = None
-            paused.append(tool)
-            continue
-        try:
-            results[tool] = await call_direct(
-                request, db, user, tool, (args or {}).get(tool, {}), reason
-            )
-        except ApiError as exc:
-            results[tool] = None  # lần gọi lỗi đã được ghi nhật ký trong call_direct
-            (missing if exc.code.endswith("_KHONG_TON_TAI") else failed).append(tool)
+        outcome = outcomes.get(tool)
+        if isinstance(outcome, ApiError):
+            (missing if outcome.code.endswith("_KHONG_TON_TAI") else failed).append(tool)
+            outcome = None
+        results[tool] = outcome
     return results, failed, paused, missing
 
 

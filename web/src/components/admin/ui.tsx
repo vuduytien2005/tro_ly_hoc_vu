@@ -6,7 +6,7 @@ import { useEscape } from '../../lib/useEscape'
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-center gap-3">
-      <h1 className="flex-1 text-xl font-semibold text-navy">{title}</h1>
+      <h1 className="min-w-[12rem] flex-1 text-xl font-semibold text-navy">{title}</h1>
       {children}
     </div>
   )

@@ -8,6 +8,8 @@
 Lưu từng câu (02/12/2026): mỗi câu xong được ghi ngay vào <thư mục>/tien_do.jsonl. Gặp hết hạn mức
 (gói miễn phí Gemini 500 lượt/ngày/mô hình) thì dừng, KHÔNG lưu câu dở, in lệnh --chay-tiep; hôm
 sau chạy tiếp. Các bảng tổng hợp chỉ ghi khi đã chạy đủ mọi câu.
+Thêm `--tu-cho 20` để gặp hết hạn mức ngày thì tự chờ 20 phút rồi thử lại (tối đa 12 giờ), không
+cần ai chạy lại tay.
 
 Chỉ số:
 - faithfulness, relevancy: LLM chấm (judge_model) thang 1–5, quy về 0–1 bằng (điểm-1)/4.
@@ -371,6 +373,16 @@ def main() -> int:
         help="chạy tiếp một lượt bị ngắt (vd hết hạn mức): bỏ qua các câu đã có trong "
         "<THU_MUC>/tien_do.jsonl; phải dùng cùng --config",
     )
+    parser.add_argument(
+        "--tu-cho",
+        type=int,
+        default=0,
+        metavar="PHUT",
+        help="gặp hết hạn mức ngày thì tự chờ PHUT phút rồi chạy lại câu đó thay vì dừng "
+        "(gói miễn phí Gemini đôi khi báo hết hạn mức ngày rồi vài phút sau lại cho gọi); "
+        "tối đa --tu-cho-toi-da giờ",
+    )
+    parser.add_argument("--tu-cho-toi-da", type=float, default=12.0, metavar="GIO")
     args = parser.parse_args()
 
     config = load_config(args.config)
@@ -396,10 +408,14 @@ def main() -> int:
     )
     print(f"   Thư mục kết quả: {run_dir}")
     progress_file = run_dir / "tien_do.jsonl"
+    waited_quota_s = 0.0
     with AgentHarness(config, args.dry_run) as harness:
         for i, q in enumerate(todo, start=len(done) + 1):
             row = None
-            for attempt in range(1, TRANSIENT_RETRIES + 2):
+            attempts = 0
+            while row is None and attempts <= TRANSIENT_RETRIES:
+                attempts += 1
+                attempt = attempts
                 try:
                     row = evaluate(q, harness, use_judge)
                     if is_quota_error(row["loi"]):
@@ -411,7 +427,21 @@ def main() -> int:
                         raise
                     row = None
                     print(f"    !! {q['id']}: {first_line(text)}", flush=True)
-                    if is_daily_quota(text) or attempt > TRANSIENT_RETRIES:
+                    if is_daily_quota(text):
+                        wait_s = args.tu_cho * 60
+                        if wait_s <= 0 or waited_quota_s + wait_s > args.tu_cho_toi_da * 3600:
+                            break
+                        # Tự chờ hạn mức (--tu-cho): không tính vào số lần thử lỗi tạm thời
+                        print(
+                            f"    (hết hạn mức ngày, tự chờ {args.tu_cho} phút rồi thử lại "
+                            f"{q['id']}; đã chờ {waited_quota_s / 3600:.1f} giờ)",
+                            flush=True,
+                        )
+                        time.sleep(wait_s)
+                        waited_quota_s += wait_s
+                        attempts -= 1
+                        continue
+                    if attempt > TRANSIENT_RETRIES:
                         break
                     # Quá tải tạm thời / giới hạn theo phút: chờ rồi chạy lại CẢ câu này
                     print(

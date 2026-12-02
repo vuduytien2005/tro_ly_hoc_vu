@@ -39,7 +39,11 @@ thật có dùng được trợ lý để tự làm xong việc không, và họ
    ```
    Sau đó đăng nhập sẵn, mở trang Chat với "Cuộc trò chuyện mới". **Tắt** "Chế độ trình bày" (sinh viên
    thật không thấy cột "Bên trong Agent").
-4. In phiếu người tham gia, chuẩn bị đồng hồ bấm giờ và bảng ghi `ghi_nhiem_vu.csv` (mục 7).
+4. In phiếu người tham gia. Bật **thanh "Buổi thử TN7"** trên trang Chat bằng cách mở
+   `http://localhost:5173/chat?tn7=1` (một lần là nhớ; tắt bằng `?tn7=0`). Thanh này bấm giờ, đếm tin
+   nhắn và xuất `ghi_nhiem_vu.csv` (mục 4.3), thay cho đồng hồ bấm giờ và bảng ghi tay. Kết quả lưu trong
+   trình duyệt nên **không mất khi chạy `reset_demo.ps1`** giữa hai người; chỉ mất nếu xóa dữ liệu trình
+   duyệt, nên tải CSV sau mỗi người cho chắc.
 5. **Chạy thử với 1 người quen** trước buổi chính để chỉnh lời dẫn. Kết quả người chạy thử không tính.
 
 ## 4. Quy trình một buổi (~25 phút/người)
@@ -68,8 +72,26 @@ thật có dùng được trợ lý để tự làm xong việc không, và họ
 - Bấm giờ từ lúc người tham gia đọc xong nhiệm vụ đến lúc họ nói "xong" hoặc hết 5 phút.
 - Người tham gia bị kẹt quá **2 phút** không tiến triển, hoặc hỏi trực tiếp: được gợi ý **một lần**,
   ở mức chung ("thử nói rõ hơn bạn muốn gì"). Có gợi ý thì kết quả tối đa là *đạt có trợ giúp*.
-- Đếm số tin nhắn người tham gia gửi trong nhiệm vụ đó.
+- Đếm số tin nhắn người tham gia gửi trong nhiệm vụ đó (thanh TN7 tự đếm, mục 4.3).
 - Ghi nguyên văn câu người tham gia gõ khi trợ lý hiểu sai, và lời họ nói khi bối rối.
+
+### 4.3. Dùng thanh "Buổi thử TN7"
+
+Thanh màu vàng ở đầu trang Chat, chỉ người điều phối thao tác:
+
+1. Ô **Người**: mã người tham gia (`P01`…). Nút **Người tiếp** tăng lên mã kế tiếp.
+2. Chọn **Nhiệm vụ** (tự nhảy sang nhiệm vụ chưa làm; nhiệm vụ đã có kết quả có dấu ✓), bấm **Bắt đầu**
+   ngay khi người tham gia đọc xong nhiệm vụ. Đồng hồ chuyển đỏ khi quá 5 phút.
+3. Mỗi lần người tham gia gửi tin (gõ, bấm câu gợi ý, gửi lại) được đếm. **Không** đếm bấm Xác nhận / Hủy
+   trên thẻ xác nhận, vì đó là thao tác trên thẻ chứ không phải tin nhắn.
+4. Khi người tham gia nói "xong" hoặc hết giờ: bấm **Xong**, chọn Đạt / Đạt có trợ giúp / Không đạt,
+   ghi chú ngắn, bấm **Lưu**. Làm lại một nhiệm vụ thì kết quả mới thay kết quả cũ. **Hủy** bỏ nhiệm vụ
+   đang chạy mà không ghi gì.
+5. Bấm dòng "P01: n/5 · tổng … dòng" để xem và xóa kết quả của người hiện tại. Nút **CSV** tải
+   `ghi_nhiem_vu.csv` gồm mọi người; đặt vào `evaluation/tn7/du_lieu/` (mục 7).
+
+Thanh hiện trên màn hình người tham gia, nên khi giới thiệu hãy nói ngắn: "thanh vàng là để tôi ghi
+thời gian, bạn không cần để ý".
 
 ## 5. Năm nhiệm vụ
 
@@ -103,7 +125,7 @@ trong báo cáo người tham gia dùng bộ văn bản nào.
 
 ## 7. Nhập dữ liệu và tính kết quả
 
-Hai tệp CSV (UTF-8, mở được bằng Excel), đặt trong `evaluation/tn7/du_lieu/` (tạo khi có dữ liệu):
+Hai tệp CSV (UTF-8, mở được bằng Excel), đặt trong `evaluation/tn7/du_lieu/` (tạo khi có dữ liệu). `ghi_nhiem_vu.csv` tải từ nút **CSV** của thanh TN7 (mục 4.3); `phieu_sus.csv` nhập tay từ phiếu giấy:
 
 **`ghi_nhiem_vu.csv`**: mỗi dòng là một người × một nhiệm vụ.
 
