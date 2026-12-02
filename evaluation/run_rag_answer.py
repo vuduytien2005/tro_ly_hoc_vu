@@ -3,6 +3,11 @@
     python evaluation\\run_rag_answer.py --dry-run          # LLM giả + không chấm, miễn phí
     python evaluation\\run_rag_answer.py --limit 10
     python evaluation\\run_rag_answer.py --khong-cham       # chỉ chạy trợ lý, bỏ LLM chấm
+    python evaluation\\run_rag_answer.py --config X --chay-tiep <thư mục kết quả>   # chạy tiếp
+
+Lưu từng câu (02/12/2026): mỗi câu xong được ghi ngay vào <thư mục>/tien_do.jsonl. Gặp hết hạn mức
+(gói miễn phí Gemini 500 lượt/ngày/mô hình) thì dừng, KHÔNG lưu câu dở, in lệnh --chay-tiep; hôm
+sau chạy tiếp. Các bảng tổng hợp chỉ ghi khi đã chạy đủ mọi câu.
 
 Chỉ số:
 - faithfulness, relevancy: LLM chấm (judge_model) thang 1–5, quy về 0–1 bằng (điểm-1)/4.
@@ -22,6 +27,7 @@ import argparse
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -359,6 +365,12 @@ def main() -> int:
     parser.add_argument("--du-lieu", help="ghi đè tệp câu hỏi (.jsonl)")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--khong-cham", action="store_true", help="không gọi LLM chấm")
+    parser.add_argument(
+        "--chay-tiep",
+        metavar="THU_MUC",
+        help="chạy tiếp một lượt bị ngắt (vd hết hạn mức): bỏ qua các câu đã có trong "
+        "<THU_MUC>/tien_do.jsonl; phải dùng cùng --config",
+    )
     args = parser.parse_args()
 
     config = load_config(args.config)
@@ -366,13 +378,64 @@ def main() -> int:
     for q in questions:  # báo lỗi khóa trước khi gọi LLM (tránh tốn token rồi mới dừng)
         student_of_cohort(q.get("ma_khoa"))
     use_judge = not (args.dry_run or args.khong_cham)
-    run_dir = new_run_dir("tn2_tra_loi" + ("_dry" if args.dry_run else ""))
-    print(f"== {config['ma']}: {config.get('ten', '')} ({len(questions)} câu)")
-    rows = []
+    run_info = {"tn": "TN2", "dry_run": args.dry_run, "cham": use_judge, "limit": args.limit}
+    if args.chay_tiep:
+        run_dir = Path(args.chay_tiep).resolve()
+        rows = load_progress(run_dir, config, run_info)
+    else:
+        run_dir = new_run_dir("tn2_tra_loi" + ("_dry" if args.dry_run else ""))
+        # Lưu cấu hình NGAY từ đầu (bắt buộc cho --chay-tiep kiểm tra cùng cấu hình)
+        save_configs(run_dir, [config], {**run_info, "cau_hinh": config["ma"], "xong": False})
+        rows = []
+    done = {r["id"] for r in rows}
+    todo = [q for q in questions if q["id"] not in done]
+    print(
+        f"== {config['ma']}: {config.get('ten', '')} ({len(questions)} câu"
+        + (f", đã có {len(done)}, còn {len(todo)}" if args.chay_tiep else "")
+        + ")"
+    )
+    print(f"   Thư mục kết quả: {run_dir}")
+    progress_file = run_dir / "tien_do.jsonl"
     with AgentHarness(config, args.dry_run) as harness:
-        for i, q in enumerate(questions, start=1):
-            row = evaluate(q, harness, use_judge)
+        for i, q in enumerate(todo, start=len(done) + 1):
+            row = None
+            for attempt in range(1, TRANSIENT_RETRIES + 2):
+                try:
+                    row = evaluate(q, harness, use_judge)
+                    if is_quota_error(row["loi"]):
+                        raise QuotaExhausted(row["loi"])
+                    break
+                except Exception as exc:
+                    text = str(exc)
+                    if not (isinstance(exc, QuotaExhausted) or is_quota_error(text)):
+                        raise
+                    row = None
+                    print(f"    !! {q['id']}: {first_line(text)}", flush=True)
+                    if is_daily_quota(text) or attempt > TRANSIENT_RETRIES:
+                        break
+                    # Quá tải tạm thời / giới hạn theo phút: chờ rồi chạy lại CẢ câu này
+                    print(
+                        f"    (lỗi tạm thời, chờ {TRANSIENT_WAIT_S}s rồi thử lại "
+                        f"{attempt}/{TRANSIENT_RETRIES})",
+                        flush=True,
+                    )
+                    time.sleep(TRANSIENT_WAIT_S)
+            if row is None:
+                # Hết hạn mức: KHÔNG lưu câu dở (câu trả lời lỗi sẽ làm sai số liệu); các câu
+                # trước đã nằm trong tien_do.jsonl.
+                print(f"\n!! Hết hạn mức LLM ở câu {q['id']} ({i}/{len(questions)}).")
+                print(f"   Đã lưu {len(rows)} câu. Khi hạn mức mở lại, chạy tiếp bằng:")
+                print(
+                    f"   python ..\\evaluation\\run_rag_answer.py --config {args.config} "
+                    + (f"--limit {args.limit} " if args.limit else "")
+                    + ("--khong-cham " if args.khong_cham else "")
+                    + ("--dry-run " if args.dry_run else "")
+                    + f'--chay-tiep "{run_dir}"'
+                )
+                return 2
             rows.append(row)
+            with progress_file.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
             progress(
                 i,
                 len(questions),
@@ -381,6 +444,8 @@ def main() -> int:
                 f"FM={metrics_fmt(row['faithfulness_menh_de'])} trích dẫn={row['so_trich_dan']}"
                 + (f" LỖI: {row['loi']}" if row["loi"] else ""),
             )
+        order = {q["id"]: n for n, q in enumerate(questions)}
+        rows.sort(key=lambda r: order.get(r["id"], len(order)))
         tin = sum(r["token_vao"] for r in rows)
         tout = sum(r["token_ra"] for r in rows)
         cost = harness.cost(tin, tout)
@@ -418,14 +483,72 @@ def main() -> int:
             "",
         ]
     (run_dir / "bang.md").write_text("\n".join(md), encoding="utf-8")
-    save_configs(
-        run_dir,
-        [config],
-        {"tn": "TN2", "dry_run": args.dry_run, "cham": use_judge, "limit": args.limit},
-    )
+    save_configs(run_dir, [config], {**run_info, "cau_hinh": config["ma"], "xong": True})
     print("\n" + markdown_table(summary, COLUMNS, PERCENT))
     print(f"\nKết quả: {run_dir}")
     return 0
+
+
+class QuotaExhausted(Exception):
+    """Trợ lý hoặc LLM chấm hết hạn mức (ngày) — dừng, lưu tiến độ để chạy tiếp."""
+
+
+# Lỗi 429 của nhà cung cấp (LLM chấm gọi thẳng litellm) và thông báo của trợ lý
+# (agent/llm.py: "hết hạn mức", "quá tải") khi gói miễn phí cạn.
+QUOTA_MARKERS = ("RESOURCE_EXHAUSTED", "RateLimitError", "hết hạn mức", "quá tải")
+
+
+def is_quota_error(text: str | None) -> bool:
+    return bool(text) and any(m.lower() in text.lower() for m in QUOTA_MARKERS)
+
+
+# Hết hạn mức NGÀY (Gemini: quotaId ...PerDay..., trợ lý: "hết hạn mức ... trong ngày") -> dừng
+# ngay. Lỗi khác (503 quá tải, 429 theo phút) là tạm thời -> chờ rồi chạy lại câu đó.
+TRANSIENT_RETRIES = 3
+TRANSIENT_WAIT_S = 60
+
+
+def is_daily_quota(text: str) -> bool:
+    lowered = text.lower()
+    return "perday" in lowered or "per day" in lowered or "hết hạn mức" in lowered
+
+
+def first_line(text: str, limit: int = 300) -> str:
+    """Dòng đầu + quotaId (nếu có) của lỗi, đủ để biết lỗi gì mà không in cả khối JSON."""
+    quota = re.search(r'"quotaId":\s*"([^"]+)"', text)
+    head = text.strip().splitlines()[0] if text.strip() else ""
+    return (head[:limit] + (f" [quotaId={quota.group(1)}]" if quota else "")).strip()
+
+
+def load_progress(
+    run_dir: Path, config: dict[str, Any], run_info: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Các câu đã xong của một lượt bị ngắt; kiểm tra lượt đó chạy cùng cấu hình."""
+    info_file = run_dir / "lan_chay.json"
+    if not info_file.exists():
+        raise SystemExit(f"Không phải thư mục kết quả TN2 (thiếu lan_chay.json): {run_dir}")
+    info = json.loads(info_file.read_text(encoding="utf-8"))
+    if info.get("cau_hinh") != config["ma"]:
+        raise SystemExit(
+            f"Lượt cũ dùng cấu hình {info.get('cau_hinh')!r}, lần này {config['ma']!r}: "
+            "phải chạy tiếp bằng cùng --config."
+        )
+    for key in ("dry_run", "cham"):
+        if info.get(key) != run_info[key]:
+            raise SystemExit(f"Lượt cũ có {key}={info.get(key)}, lần này {run_info[key]}.")
+    old = run_dir / "cau_hinh" / Path(config["_tep"]).name
+    if old.exists() and old.read_bytes() != Path(config["_tep"]).read_bytes():
+        raise SystemExit(
+            f"Tệp cấu hình {config['_tep']} đã bị sửa từ lượt trước — số liệu không còn so được."
+        )
+    progress_file = run_dir / "tien_do.jsonl"
+    if not progress_file.exists():
+        return []
+    return [
+        json.loads(line)
+        for line in progress_file.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
 
 
 def metrics_fmt(value: Any) -> str:

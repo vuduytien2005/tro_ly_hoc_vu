@@ -221,6 +221,13 @@ class LiteLlm:
                 delay = retry_delay_seconds(exc)
                 if chunks or waited + delay > self.rate_limit_wait:
                     if delay > LONG_QUOTA_SECONDS:  # vd Gemini miễn phí: 20 lượt/ngày/model
+                        quota = re.search(r'"quotaId":\s*"([^"]+)"', str(exc))
+                        logger.warning(
+                            "%s hết hạn mức: chờ %.0f giây, quotaId=%s",
+                            model,
+                            delay,
+                            quota.group(1) if quota else "?",
+                        )
                         raise LlmError(
                             "Trợ lý đã dùng hết hạn mức của mô hình ngôn ngữ trong ngày, "
                             "vui lòng báo quản trị viên hoặc thử lại sau.",

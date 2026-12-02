@@ -363,6 +363,8 @@ class AgentHarness:
                     num_ctx=self.config.get("llm_num_ctx"),
                 )
             )
+            if not self.dry_run:
+                self.verifier.inner.fallback_model = None  # như use_llm: không trộn mô hình
 
         app = create_app(
             registry=self.registry,
@@ -565,6 +567,10 @@ class AgentHarness:
                 timeout=self.config.get("llm_timeout_giay"),
                 num_ctx=self.config.get("llm_num_ctx"),
             )
+            # (02/12/2026) Thực nghiệm phải đo ĐÚNG mô hình trong cấu hình: không để
+            # LLM_FALLBACK_MODEL trong .env (vd Ollama) lặng lẽ trả lời thay khi Gemini hết hạn
+            # mức -> báo lỗi thay vì trộn số liệu của hai mô hình.
+            self.llm.inner.fallback_model = None
         self.llm.reset()
 
     def fill_required(self, tool: str, args: dict[str, Any], question: str) -> dict[str, Any]:

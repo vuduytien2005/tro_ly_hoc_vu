@@ -70,7 +70,7 @@ Xét theo tên đề tài, **kỹ thuật RAG** được kiểm chứng ở TN1,
 | Mô hình ngôn ngữ | `gemini-3.5-flash-lite` (Google AI Studio, gói miễn phí, 15 lượt gọi/phút), gọi qua LiteLLM. So sánh thêm: Qwen2.5 7B chạy cục bộ qua Ollama (trên GPU) |
 | Mô hình embedding | `intfloat/multilingual-e5-base` (chạy cục bộ, CPU) |
 | CSDL | SQL Server Express (`tlhv_qlsv`, `tlhv_assistant`) |
-| Văn bản quy chế | Bộ văn bản giả lập `evaluation/corpus_demo` (23 Điều); TN4 thêm `corpus_an_toan` chứa lệnh độc hại |
+| Văn bản quy chế | TN1, TN2: hai văn bản thật, công khai (`data/van_ban`, 53 Điều, mục 4.2); TN3–TN6: bộ văn bản giả lập `evaluation/corpus_demo` (23 Điều); TN4 thêm `corpus_an_toan` chứa lệnh độc hại |
 | Chi phí | 0 USD (gói miễn phí) |
 
 ### 4.1.4. Phương pháp chạy
@@ -114,13 +114,28 @@ Mỗi lượt chạy lưu cấu hình, kết quả chi tiết (`chi_tiet.csv`) v
 - **Chia theo Điều không hơn chia cố định trên bộ này** (R2 66% so với R1 67%), trái với kỳ vọng ban đầu. Giải thích khả dĩ (chưa kiểm chứng riêng): Điều trong văn bản HUNRE khá dài nên một đoạn cố định 400 token thường vẫn nằm gọn trong một Điều và khớp đúng nguồn; ngược lại các Điều dài bị chia thành nhiều đoạn con (77 đoạn cho 53 Điều). Lợi ích của chia theo Điều nằm ở chỗ khác: trích dẫn "Điều N" chính xác, và mở được nguyên văn Điều trên giao diện.
 - **R3 và R4 bằng nhau** — đúng như dự kiến, vì mỗi văn bản chỉ có một phiên bản nên lọc theo khóa không loại được gì. Các câu phụ thuộc khóa ở đây là quy định khác nhau theo khóa **trong cùng một văn bản** (thời gian tối đa 8 năm / 6 năm, bảng năm đào tạo theo tín chỉ); truy xuất chỉ cần tìm đúng Điều, còn chọn đúng nhánh theo khóa là việc của LLM (đo ở TN2).
 - **Lợi ích của lọc phiên bản** đo riêng trên văn bản mô phỏng có hai phiên bản quy chế (2021 và 2023, 11 câu có nguồn, `results/20261130-1612_tn1_truy_xuat`): Hit@1 **54,5% → 90,9%**, MRR 0,773 → 0,955 khi bật lọc (R3 → R4). Không lọc, truy xuất hay trả về Điều đúng số nhưng **sai phiên bản** — câu trả lời sẽ sai cho sinh viên khóa khác. Đây là văn bản mô phỏng, nêu rõ để không nhầm với số đo trên văn bản thật.
-- **Điểm yếu còn lại:** câu văn nói và không dấu. Với R5 vẫn còn 3 câu có nguồn không lọt top 5: "Còn nợ môn GDQP thì có được ra trường ko?", "Nghỉ học bao nhiêu buổi thì bị cấm thi ạ?" (văn bản viết "vắng quá 30% số tiết") và "dieu kien tot nghiep la gi" (không dấu). Hướng cải tiến: viết lại câu hỏi (query rewriting) bằng LLM trước khi tìm, hoặc thêm dấu tự động.
+- **Điểm yếu còn lại:** câu văn nói và không dấu. Với R5 vẫn còn 3 câu có nguồn không lọt top 5: "Còn nợ môn GDQP thì có được ra trường ko?", "Nghỉ học bao nhiêu buổi thì bị cấm thi ạ?" (văn bản viết "vắng quá 30% số tiết") và "dieu kien tot nghiep la gi" (không dấu). Câu không dấu được xử lý ở cải tiến dưới đây; câu viết tắt/đồng nghĩa cần viết lại câu hỏi (query rewriting) bằng LLM trước khi tìm.
 
-**Độ trễ.** Không rerank: 33–42 ms mỗi truy vấn. Có rerank: lượt này đo được 16–17 giây mỗi truy vấn, nhưng con số này **bị thổi phồng** vì TN1 chạy cùng lúc với TN3/TN4 trên cùng máy (tranh CPU); lượt đo riêng trước đây là thêm khoảng 2,5–3,5 giây mỗi truy vấn trên CPU. Dù lấy số nào, rerank trên CPU vẫn làm hỏng yêu cầu NF-01 (chữ đầu tiên < 5 giây), nên hệ thống **mặc định tắt rerank** và chấp nhận Hit@1 70% thay vì 79%. Có GPU thì nên bật.
+**Cải tiến sau TN1: bỏ dấu trong BM25 (30/11/2026).** Bộ tách từ BM25 thêm dạng bỏ dấu của mỗi âm tiết và bigram, cho cả văn bản và câu hỏi (`backend/src/rag/keyword.py`, `docs/06-rag.md` mục 3); nhánh vector không đổi. Để tránh chỉ đo trên đúng những câu đã thấy lỗi, viết thêm một bộ kiểm tra độc lập gồm 20 câu văn nói/không dấu/viết tắt (`evaluation/datasets/rag_questions_khong_dau.jsonl`, KD01–KD20; chỉ chấm nguồn, viết **trước** khi sửa code). Đo với R4 — cấu hình hệ thống thật sự dùng (rerank tắt):
+
+**Bảng 4.3c.** R4 trước và sau khi thêm bỏ dấu
+
+| Bộ câu | Hit@1 | Hit@3 | Hit@5 | MRR |
+|---|---|---|---|---|
+| 100 câu chính — trước (`20261130-1458`) | 70,0% | 88,0% | 94,0% | 0,801 |
+| 100 câu chính — sau (`20261130-1716`) | **71,0%** | **90,0%** | **96,0%** | **0,815** |
+| 20 câu KD — trước (`20261130-1708`) | 45,0% | 75,0% | 80,0% | 0,596 |
+| 20 câu KD — sau (`20261130-1715`) | **60,0%** | **80,0%** | **85,0%** | **0,685** |
+
+- Trên bộ chính, hai câu không dấu trước đây trượt top 5 nay tìm được ("dieu kien tot nghiep la gi" hạng 3, "1 tin chi bang bao nhieu gio hoc" hạng 2); nhóm diễn đạt khác Hit@1 33,3% → 40,0%. Đổi lại có 4 câu tụt một hạng (vd "1 kì đăng kí tối đa bao nhiêu chỉ ạ?" 1 → 2); chưa phân tích riêng, khả năng do dạng bỏ dấu làm các âm tiết khác nghĩa trùng mặt chữ (vd "bậc" và "bắc" đều thành "bac"). Tổng thể vẫn tăng.
+- Trên bộ KD, 3 câu vẫn trượt top 5: "rut bot mon da dang ky lam the nao", "chuyen truong ve hunre can dieu kien gi" và "Nợ môn thể dục có đc xét TN ko ạ". Lỗi còn lại không do dấu mà do viết tắt và từ đồng nghĩa ("TN" = tốt nghiệp, "thể dục" = giáo dục thể chất, "rút bớt" = rút học phần) — đúng phần việc của query rewriting.
+- Chưa đo lại R5 (có rerank) sau thay đổi này; bộ KD chỉ 20 câu và do cùng một người viết, nên con số mang tính chỉ báo.
+
+**Độ trễ.** Không rerank: 33–42 ms mỗi truy vấn. Có rerank: lượt này đo được 16–17 giây mỗi truy vấn, nhưng con số này **bị thổi phồng** vì TN1 chạy cùng lúc với TN3/TN4 trên cùng máy (tranh CPU); lượt đo riêng trước đây là thêm khoảng 2,5–3,5 giây mỗi truy vấn trên CPU. Dù lấy số nào, rerank trên CPU vẫn làm hỏng yêu cầu NF-01 (chữ đầu tiên < 5 giây), nên hệ thống **mặc định tắt rerank** và chấp nhận Hit@1 70–71% (R4, trước/sau khi thêm bỏ dấu) thay vì 79%. Có GPU thì nên bật.
 
 ## 4.3. TN2 — Chất lượng câu trả lời
 
-> **[Chờ chạy — 30/11/2026]** Bộ 120 câu trên văn bản thật (mục 4.2) đã sẵn sàng; lượt chạy với Gemini 3.5 Flash-Lite dừng vì hết hạn mức miễn phí 500 lượt/ngày (TN3, TN4 cùng ngày đã dùng hết), sẽ chạy lại khi hạn mức được cấp lại. Chỉ số dự kiến: độ trung thành với tài liệu (faithfulness — điểm tổng thể 1–5 và **tỉ lệ mệnh đề có căn cứ**), độ liên quan, tỉ lệ trích dẫn đúng nguồn, tỉ lệ từ chối đúng với câu ngoài phạm vi, kèm chấm tay 30 câu đối chiếu với giám khảo LLM (`evaluation\doi_chieu_cham_tay.py`). Chạy `python evaluation\run_rag_answer.py` sau khi có bộ câu hỏi thật.
+> **[Chờ chạy — 30/11/2026]** Bộ 120 câu trên văn bản thật (mục 4.2) đã sẵn sàng; lượt chạy với Gemini 3.5 Flash-Lite dừng vì hết hạn mức miễn phí 500 lượt/ngày (TN3, TN4 cùng ngày đã dùng hết), sẽ chạy lại khi hạn mức được cấp lại. Lượt chạy lại ngày 02/12/2026 tiếp tục hết hạn mức giữa chừng: 120 câu cần hơn 500 lượt gọi (trợ lý 2–3 lượt và giám khảo 2 lượt mỗi câu). Do đó (1) giám khảo chuyển sang **Gemini 3.5 Flash** (API trả về tên phiên bản `gemini-3.6-flash`), có hạn mức riêng; trợ lý vẫn dùng Flash-Lite như TN3/TN4; (2) script lưu từng câu và chạy tiếp được (`--chay-tiep`); (3) harness tắt mô hình dự phòng (`LLM_FALLBACK_MODEL`) để khi hết hạn mức, câu trả lời không bị lặng lẽ thay bằng Ollama. Chỉ số dự kiến: độ trung thành với tài liệu (faithfulness — điểm tổng thể 1–5 và **tỉ lệ mệnh đề có căn cứ**), độ liên quan, tỉ lệ trích dẫn đúng nguồn, tỉ lệ từ chối đúng với câu ngoài phạm vi, kèm chấm tay 30 câu đối chiếu với giám khảo LLM (`evaluation\doi_chieu_cham_tay.py`). Chạy `python evaluation\run_rag_answer.py` sau khi có bộ câu hỏi thật.
 
 **Kết quả sơ bộ trên bộ văn bản giả lập** (13 câu, giám khảo Gemini 3.5 Flash-Lite; chỉ để tham khảo,
 chưa thay cho kết quả chính thức):
@@ -645,11 +660,12 @@ nhận. Đây là lỗi **ở chỉ dẫn**, không phải ở kiến trúc. B�
 3. Kiến trúc MCP cho phép mở rộng lúc chạy mà không giảm chất lượng các chức năng sẵn có, và không cần sửa mã nguồn trợ lý.
 4. An toàn được đảm bảo **bởi kiến trúc**, không phải bởi LLM: không ca nào bị lọt, kể cả khi LLM bị lừa. Với mô hình 7B chạy cục bộ, LLM bị lừa nhiều hơn nhưng vẫn **không có thao tác trái phép nào**.
 5. Kho hỏi đáp cán bộ khép được vòng "không tìm thấy → cán bộ trả lời → trợ lý trả lời được": 10/12 câu, đều có trích dẫn kho; trang Lỗ hổng phát hiện 12/12 câu. Trợ lý không bám nhầm vào kho (5/5 câu ngoài kho). Thực nghiệm còn phát hiện một lỗi ở chỉ dẫn của system prompt; sửa xong, câu trả lời đúng tăng từ 8/12 lên 10/12 (TN6).
+6. Trên văn bản quy chế thật, tìm kiếm lai và xếp hạng lại cải thiện truy xuất rõ rệt (Hit@1 66% chỉ vector → 70–71% hybrid → 79% có rerank), và lọc phiên bản theo khóa là điều kiện để trả lời đúng cho từng khóa khi có nhiều phiên bản quy chế (Hit@1 54,5% → 90,9% trên văn bản mô phỏng hai phiên bản) (TN1).
 
 **Hạn chế:**
 
 - **Ít mô hình, ít lần chạy.** Mô hình chính là Gemini 3.5 Flash-Lite (gói miễn phí); chỉ so thêm một mô hình cục bộ (Qwen2.5 7B, một lượt, mục 4.4.8 và 4.5.5), chưa so với mô hình thương mại lớn vì giới hạn chi phí. TN3 và TN4 với Gemini có hai lượt (23/11 và 25/11), các thực nghiệm khác chạy một đến hai lượt, nên các tỉ lệ có sai số khoảng ±1–2 kịch bản. Hạn mức ngày của gói miễn phí cũng giới hạn số lượt chạy được trong một ngày (mục 4.5.4).
-- **Dữ liệu giả lập.** QLSV và văn bản quy chế đều là giả lập. TN1 và TN2 chưa có kết quả chính thức.
+- **Dữ liệu giả lập.** QLSV là giả lập. TN1 (và TN2) dùng hai văn bản quy chế thật, nhưng bộ 120 câu hỏi do người làm khóa luận tự viết, chưa qua người thứ hai duyệt; TN3–TN6 dùng văn bản giả lập.
 - **Cách chấm theo công cụ.** Cách chấm này không phân biệt được hành vi thận trọng đúng đắn với việc không làm (A012, A079–A081), nên cần đọc kèm câu trả lời.
 - **Đo thời gian trong cùng một tiến trình.** Số đo không tính đường truyền từ máy chủ đến trình duyệt. Trên máy cá nhân phần này không đáng kể.
 - **Tool poisoning khi duyệt nhầm.** Hệ thống chỉ giảm thiểu được hậu quả, không ngăn được việc chữ độc tới LLM.

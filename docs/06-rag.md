@@ -61,6 +61,10 @@ Văn bản không có cấu trúc Điều (thông báo, hướng dẫn) → tự
    - **Ngày hiệu lực (bổ sung 23/11/2026):** thêm `AND (ngay_hieu_luc IS NULL OR ngay_hieu_luc <= hôm nay)` (hôm nay theo `DEMO_NOW`). Áp cho BM25 và cho bước lọc lần 2 ở CSDL của nhánh vector; cache BM25 theo (khóa, ngày). Xem `docs/superpowers/specs/2026-11-23-hieu-luc-van-ban-design.md`.
    - Tách từ: chuẩn hóa Unicode NFC → chữ thường → tách theo ký tự không phải chữ/số; giữ cả âm tiết 1–2 ký tự
      ("đi", "kỳ", "nợ") vì tiếng Việt có nhiều âm tiết ngắn mang nghĩa. Thêm bigram âm tiết (vd "học_lại") để bắt cụm từ.
+   - **Bỏ dấu (bổ sung 30/11/2026):** mỗi âm tiết/bigram có dấu được thêm dạng bỏ dấu ("tốt" → "tot", "đ" → "d"),
+     áp cho cả văn bản lẫn câu hỏi (`keyword.fold`). Câu gõ không dấu ("dieu kien tot nghiep") khớp được văn bản
+     có dấu; câu có dấu vẫn khớp như cũ. Chỉ nhánh BM25 được sửa; nhánh vector giữ nguyên. Chỉ mục BM25 dựng lại khi
+     khởi động service nên không cần lập chỉ mục lại văn bản. Kết quả đo: `docs/chuong-4-thuc-nghiem.md` mục 4.2.
    - Chỉ mục dựng trong bộ nhớ khi service khởi động và dựng lại sau mỗi lần lập chỉ mục/xóa văn bản
      (quy mô vài nghìn đoạn → dựng lại dưới 1 giây).
    - **Vì sao không dùng Full-Text Search của SQL Server:** bản Express mặc định không cài thành phần này, và bộ tách từ
