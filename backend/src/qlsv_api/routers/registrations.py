@@ -4,6 +4,8 @@ from src.qlsv_api.routers.deps import DbSession, InternalAuth, Now, run_in_trans
 from src.qlsv_api.schemas import (
     BundleIn,
     BundleOut,
+    ConfirmIn,
+    ConfirmOut,
     RegistrationIn,
     RegistrationOut,
     SemesterPlanOut,
@@ -83,6 +85,32 @@ def register_bundle(ma_sv: str, body: BundleIn, db: DbSession, now: Now) -> Bund
     return run_in_transaction(
         db, lambda: registration_service.register_bundle(db, ma_sv, body.ma_lop, now)
     )
+
+
+@router.post(
+    "/{ma_sv}/registrations/confirm",
+    response_model=ConfirmOut,
+    summary="Xác nhận kết quả đăng ký lớp do nhà trường xếp",
+    description=(
+        "Luồng cổng sinh viên HUNRE: trường xếp lớp, sinh viên xác nhận (học kỳ đang mở đăng ký). "
+        "ma_lop rỗng = tất cả lớp chờ xác nhận. Lỗi 409: SV_KHONG_DANG_HOC, "
+        "NGOAI_THOI_GIAN_DANG_KY, LOP_KHONG_CHO_XAC_NHAN, KHONG_CO_LOP_CHO_XAC_NHAN."
+    ),
+)
+def confirm(ma_sv: str, body: ConfirmIn, db: DbSession, now: Now) -> ConfirmOut:
+    return run_in_transaction(db, lambda: registration_service.confirm(db, ma_sv, body.ma_lop, now))
+
+
+@router.post(
+    "/{ma_sv}/registrations/confirm/check",
+    response_model=ConfirmOut,
+    summary="Kiểm tra có xác nhận được không (không ghi)",
+)
+def check_confirm(ma_sv: str, body: ConfirmIn, db: DbSession, now: Now) -> ConfirmOut:
+    try:
+        return registration_service.confirm(db, ma_sv, body.ma_lop, now, dry_run=True)
+    finally:
+        db.rollback()  # nhả khóa UPDLOCK, không ghi gì
 
 
 @router.post(

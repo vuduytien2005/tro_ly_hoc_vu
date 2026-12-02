@@ -1,7 +1,8 @@
 """MCP server `dao_tao` (:9101) — hồ sơ, bảng điểm, lịch học, lịch thi, tốt nghiệp, lớp học phần.
 
 Tool ĐỌC: hồ sơ, bảng điểm, lịch, tiến độ tốt nghiệp, tìm lớp.
-Tool GHI (register_course, cancel_course_registration): assistant_api KHÔNG gọi ngay mà tạo thẻ xác
+Tool GHI (register_course, cancel_course_registration, register_courses_bundle,
+confirm_registration_results): assistant_api KHÔNG gọi ngay mà tạo thẻ xác
 nhận; chỉ gọi khi sinh viên bấm "Xác nhận" (bảng cong_cu: can_xac_nhan = 1).
 Chạy: python -m src.mcp_servers.dao_tao
 """
@@ -31,9 +32,10 @@ mcp = MCPServer(
     instructions=(
         "Tra cứu thông tin học tập của sinh viên đang đăng nhập: hồ sơ, bảng điểm, GPA, "
         "thời khóa biểu, lịch thi, tiến độ tốt nghiệp và các lớp học phần đang mở đăng ký; "
-        "đăng ký / hủy đăng ký lớp học phần (cần sinh viên xác nhận)."
+        "đăng ký / hủy đăng ký lớp học phần, xác nhận kết quả đăng ký lớp do nhà trường xếp "
+        "(cần sinh viên xác nhận)."
     ),
-    version="0.6.0",
+    version="0.7.0",
 )
 
 
@@ -144,6 +146,8 @@ async def get_current_schedule(ma_sv: MaSv, ma_hoc_ky: MaHocKy = None) -> dict[s
             "tiet": f"{x['tiet_bat_dau']}-{x['tiet_ket_thuc']}",
             "phong": x["phong"],
             "giang_vien": x["giang_vien"],
+            "nguon": "nhà trường xếp" if x.get("nguon") == "nha_truong" else "tự đăng ký",
+            "cho_xac_nhan": bool(x.get("cho_xac_nhan")),
         }
         for x in s["lop"]
     ]
@@ -152,6 +156,12 @@ async def get_current_schedule(ma_sv: MaSv, ma_hoc_ky: MaHocKy = None) -> dict[s
         if rows
         else f"Sinh viên chưa đăng ký lớp nào trong học kỳ {s['ma_hoc_ky']}."
     )
+    pending = [r["ma_lop"] for r in rows if r["cho_xac_nhan"]]
+    if pending:
+        note += (
+            f" Có {len(pending)} lớp nhà trường xếp CHƯA xác nhận: {', '.join(pending)} "
+            "(sinh viên có thể nhờ xác nhận kết quả đăng ký)."
+        )
     return {
         "hoc_ky": s["ma_hoc_ky"],
         "lop": rows,
@@ -375,6 +385,51 @@ async def register_courses_bundle(
     else:
         note = f"Đã đăng ký {len(lops)} lớp: {names} (tổng {r['tong_tin_chi']} tín chỉ)."
     return {"thanh_cong": True, "lop": lops, "tong_tin_chi": r["tong_tin_chi"], "thong_bao": note}
+
+
+@mcp.tool()
+@tool_errors
+async def confirm_registration_results(
+    ma_sv: MaSv,
+    ma_lop: Annotated[
+        list[str] | None,
+        Field(
+            max_length=15,
+            description="Mã các lớp cần xác nhận (lấy từ get_current_schedule, các lớp "
+            "cho_xac_nhan). Bỏ trống = xác nhận TẤT CẢ lớp nhà trường xếp đang chờ xác nhận.",
+        ),
+    ] = None,
+    chi_kiem_tra: ChiKiemTra = False,
+) -> dict[str, Any]:
+    """Xác nhận kết quả đăng ký các lớp học phần do NHÀ TRƯỜNG xếp cho sinh viên trong học kỳ
+    đang mở đăng ký (như nút "Xác nhận kết quả đăng ký" trên cổng sinh viên).
+
+    Dùng khi sinh viên nói "xác nhận các lớp trường xếp", "xác nhận kết quả đăng ký", "xác nhận
+    tất cả". Nếu chưa rõ lớp nào, gọi get_current_schedule cho học kỳ đang mở đăng ký trước.
+    Không dùng để đăng ký lớp mới (dùng register_course). Thao tác này cần sinh viên xác nhận.
+    Lỗi thường gặp: KHONG_CO_LOP_CHO_XAC_NHAN, LOP_KHONG_CHO_XAC_NHAN, NGOAI_THOI_GIAN_DANG_KY.
+    """
+    suffix = "/registrations/confirm/check" if chi_kiem_tra else "/registrations/confirm"
+    r = await qlsv.request("POST", _student_path(ma_sv, suffix), json_body={"ma_lop": ma_lop})
+    lops = [
+        {"ma_lop": x["ma_lop"], "ten_hp": x["ten_hp"], "tin_chi": x["tin_chi"], "lich": x["lich"]}
+        for x in r["lop"]
+    ]
+    names = ", ".join(x["ma_lop"] for x in lops)
+    if chi_kiem_tra:
+        note = f"Có thể xác nhận {len(lops)} lớp: {names} (chưa xác nhận)."
+    else:
+        note = (
+            f"Đã xác nhận kết quả đăng ký {len(lops)} lớp học kỳ {r['hoc_ky']}: {names} "
+            f"(tổng {r['tong_tin_chi']} tín chỉ)."
+        )
+    return {
+        "thanh_cong": True,
+        "hoc_ky": r["hoc_ky"],
+        "lop": lops,
+        "tong_tin_chi": r["tong_tin_chi"],
+        "thong_bao": note,
+    }
 
 
 def main() -> None:

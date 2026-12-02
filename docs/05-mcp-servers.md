@@ -25,13 +25,14 @@
 | `get_student_profile` | – | ho_ten, lop, nganh, khoa, trang_thai | đọc |
 | `get_transcript` | `ma_hoc_ky: str \| None` | danh sách {ma_hp, ten_hp, tin_chi, hoc_ky, diem_tong_ket, diem_chu, lan_hoc}, gpa_tich_luy, tin_chi_tich_luy | đọc |
 | `get_exam_schedule` | `ma_hoc_ky: str \| None` | {ma_lop, ten_hp, ngay_thi, gio, phong, hinh_thuc} | đọc |
-| `get_current_schedule` | `ma_hoc_ky: str \| None` | {ma_lop, ten_hp, thu, tiet, phong, giang_vien} | đọc |
+| `get_current_schedule` | `ma_hoc_ky: str \| None` | {ma_lop, ten_hp, thu, tiet, phong, giang_vien, nguon ("tự đăng ký"/"nhà trường xếp"), cho_xac_nhan}; `thong_bao` nêu các lớp trường xếp chưa xác nhận | đọc |
 | `get_graduation_progress` | – | xem API graduation-progress | đọc |
 | `search_course_sections` | `tu_khoa: str`, `ma_hoc_ky: str \| None` | {ma_lop, ma_hp, ten_hp, tin_chi, giang_vien, lich, con_trong} (tối đa 10) | đọc |
 | `register_course` | `ma_lop: str`, `chi_kiem_tra: bool = False` [SYSTEM, ẩn khỏi LLM] | {thanh_cong, ma_lop, ten_hp, lich} hoặc lỗi; `chi_kiem_tra=true` → gọi `/registrations/check`, không ghi | **ghi, xác nhận** |
 | `cancel_course_registration` | `ma_lop: str` | {thanh_cong} hoặc lỗi | **ghi, xác nhận** |
 | `plan_next_semester` | – | kết quả `semester-plan` (04-api) + `thong_bao` tóm tắt gói, tổng tín chỉ, lý do loại từng môn | đọc |
 | `register_courses_bundle` | `ma_lop: list[str]` (1–8), `chi_kiem_tra: bool = False` [SYSTEM, ẩn khỏi LLM] | {thanh_cong, lop[{ma_lop, ten_hp, tin_chi, lich}], tong_tin_chi} hoặc lỗi (mã lỗi của lớp gây lỗi); nguyên khối | **ghi, xác nhận** — một thẻ cho cả gói, liệt kê từng lớp |
+| `confirm_registration_results` | `ma_lop: list[str] \| None` (tối đa 15; None = tất cả lớp chờ), `chi_kiem_tra: bool = False` [SYSTEM, ẩn khỏi LLM] | {thanh_cong, hoc_ky, lop[{ma_lop, ten_hp, tin_chi, lich}], tong_tin_chi} hoặc lỗi | **ghi, xác nhận** — bổ sung 02/12/2026 (luồng HUNRE: trường xếp lớp, sinh viên xác nhận); thẻ liệt kê đúng các lớp lấy từ `/registrations/confirm/check`, kể cả khi LLM không truyền mã lớp |
 
 Ví dụ docstring:
 ```python

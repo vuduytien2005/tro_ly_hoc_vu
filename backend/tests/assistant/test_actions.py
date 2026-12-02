@@ -666,3 +666,80 @@ def test_describe_ask_staff() -> None:
     )
     assert no_dept.startswith("Gửi câu hỏi tới cán bộ phụ trách:")
     assert tool_label("ask_staff") == "Đang gửi câu hỏi cho cán bộ"
+
+
+# ----- Thẻ xác nhận kết quả đăng ký (confirm_registration_results, nâng cấp 16) ----------
+def confirm_lookup(check_error: str | None = None, infra: bool = False) -> Any:
+    from src.assistant_api.agent.executor import Outcome
+
+    async def lookup(server: str, tool: str, args: dict[str, Any]) -> Outcome:
+        assert (server, tool) == ("dao_tao", "confirm_registration_results")
+        assert args["chi_kiem_tra"] is True
+        if infra:
+            return Outcome({"thanh_cong": False, "ma_loi": "DICH_VU_KHONG_KHA_DUNG"}, "loi")
+        if check_error:
+            return Outcome(
+                {"thanh_cong": False, "ma_loi": check_error, "thong_bao": "Không có lớp"}, "loi"
+            )
+        lops = [
+            {
+                "ma_lop": "MTCM126.01",
+                "ten_hp": "Sản xuất sạch hơn",
+                "tin_chi": 2,
+                "lich": "Thứ 2, tiết 6-7, phòng B2.302",
+            },
+            {
+                "ma_lop": "MTCM117.02",
+                "ten_hp": "Công nghệ môi trường",
+                "tin_chi": 3,
+                "lich": "Thứ 6, tiết 6-8, phòng B2.302",
+            },
+        ]
+        return Outcome(
+            {"thanh_cong": True, "hoc_ky": "2026-2027-HK2", "lop": lops, "tong_tin_chi": 5},
+            "thanh_cong",
+        )
+
+    return lookup
+
+
+def test_describe_confirmation_lists_real_classes() -> None:
+    import anyio
+
+    from src.assistant_api.agent.actions import describe
+
+    # LLM không truyền mã lớp = tất cả: thẻ vẫn liệt kê đúng các lớp theo dữ liệu qlsv
+    text = anyio.run(
+        describe, "confirm_registration_results", {"ma_sv": "2411100102"}, confirm_lookup()
+    )
+    lines = text.splitlines()
+    assert lines[0] == (
+        "Xác nhận kết quả đăng ký 2 lớp (5 tín chỉ) nhà trường xếp học kỳ 2026-2027-HK2:"
+    )
+    assert lines[1].startswith("• MTCM126.01 – Sản xuất sạch hơn (2 tín chỉ)")
+    assert lines[2].startswith("• MTCM117.02 – Công nghệ môi trường (3 tín chỉ)")
+
+
+def test_describe_confirmation_rejects_and_falls_back() -> None:
+    import anyio
+
+    from src.assistant_api.agent.actions import ActionRejected, describe
+
+    with pytest.raises(ActionRejected) as exc:
+        anyio.run(
+            describe,
+            "confirm_registration_results",
+            {"ma_sv": "SV22001"},
+            confirm_lookup("KHONG_CO_LOP_CHO_XAC_NHAN"),
+        )
+    assert exc.value.code == "KHONG_CO_LOP_CHO_XAC_NHAN"
+    # Dịch vụ lỗi: vẫn hiện thẻ (kiểm tra lại khi thực thi)
+    args = {"ma_sv": "2411100102", "ma_lop": ["MTCM117.02"]}
+    text = anyio.run(describe, "confirm_registration_results", args, confirm_lookup(infra=True))
+    assert text == "Xác nhận kết quả đăng ký: MTCM117.02"
+
+
+def test_confirm_label() -> None:
+    from src.assistant_api.agent.prompts import tool_label
+
+    assert tool_label("confirm_registration_results") == "Đang xác nhận kết quả đăng ký"

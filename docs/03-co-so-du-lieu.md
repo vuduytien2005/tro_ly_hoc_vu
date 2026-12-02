@@ -191,6 +191,33 @@ cài mới chạy 01, 02, 04 là có). Thiết kế: `docs/superpowers/specs/202
   `{tong, co_can_cu, y: [{cau, ket_luan, doan, ly_do}], mo_hinh, thoi_gian_ms}`; NULL = không kiểm
   chứng (lượt không tra cứu quy chế, `ANSWER_VERIFY=false`, hoặc giám khảo lỗi).
 
+## Nâng cấp 16 — Xác nhận kết quả đăng ký lớp nhà trường xếp (02/12/2026)
+
+Theo khảo sát cổng sinh viên HUNRE (student.hunre.edu.vn): mỗi học kỳ nhà trường tự xếp lớp các học
+phần; sinh viên vào "Tra cứu kết quả đăng ký" bấm **"Xác nhận kết quả đăng ký"** (từng lớp hoặc
+"Xác nhận tất cả"); sinh viên chỉ tự đăng ký lớp **Giáo dục thể chất**. Script
+`16_nang_cap_xac_nhan_dang_ky.sql` (chạy lại an toàn; `setup.ps1`, `reset_demo.ps1` đã chạy):
+
+- `tlhv_qlsv.dang_ky_hoc_phan` thêm `nguon NVARCHAR(20)` (`sinh_vien` mặc định | `nha_truong`,
+  CHECK) và `xac_nhan_luc DATETIME2(0) NULL` (lúc sinh viên xác nhận lớp trường xếp; NULL = chưa).
+  Bản ghi cũ đều là `sinh_vien` → dữ liệu và kịch bản TN3/TN4 không đổi.
+- Dữ liệu HUNRE (mô phỏng): HK2 2026-2027 trường xếp 3 học phần bắt buộc học kỳ 6 — MTCM126.01,
+  MTQT103.01, MTCM117.02 (8 tín chỉ, không trùng lịch) — cho 2411100102, 2411100103, **chưa xác
+  nhận**; 2411100101 đã tự đăng ký 2 lớp đầu nên chỉ được xếp thêm MTCM117.02. Lớp HK1 của K26
+  (trường đăng ký mặc định) ghi lại là `nha_truong`, đã xác nhận. Thêm học phần GDTC105 (Bóng
+  chuyền), GDTC106 (Cầu lông), 1 tín chỉ, mỗi môn một lớp HK2 để sinh viên tự đăng ký.
+- `tlhv_assistant.cong_cu` thêm `confirm_registration_results` (dao_tao, `ghi`, cần xác nhận).
+
+Quy tắc (`registration_service.confirm`): sinh viên đang học; chỉ trong học kỳ **đang mở đăng ký**
+(ngoài thời gian → `NGOAI_THOI_GIAN_DANG_KY`); chỉ xác nhận lớp `nha_truong` chưa xác nhận của chính
+sinh viên (lớp tự đăng ký, lớp không đăng ký, lớp đã xác nhận → `LOP_KHONG_CHO_XAC_NHAN`); không
+truyền mã lớp = tất cả, không còn lớp nào chờ → `KHONG_CO_LOP_CHO_XAC_NHAN`. Không kiểm tra lại sĩ
+số / trùng lịch (lớp do trường xếp). Hủy lớp trường xếp rồi tự đăng ký lại → bản ghi thành
+`sinh_vien`. **Không chặn** sinh viên tự đăng ký môn khác (quyết định 02/12/2026: giữ tính tổng
+quát cho các trường cho sinh viên tự đăng ký).
+
+Không làm (ghi vào phạm vi khóa luận): Đăng ký ngành, Đăng ký nguyện vọng, Thanh toán học phí online.
+
 ## Nâng cấp 15 — Cảnh báo "Trợ lý tự đề xuất" trên thẻ xác nhận (30/11/2026)
 Script `database/15_nang_cap_canh_bao_xac_nhan.sql` (chạy lại an toàn; `02` đã có sẵn cho máy cài mới; `setup.ps1` tự chạy):
 - `tlhv_assistant.hanh_dong_cho_xac_nhan.canh_bao NVARCHAR(MAX) NULL CHECK ISJSON` —
@@ -261,7 +288,7 @@ theo thông tin công khai", không phải dữ liệu thật của sinh viên.
 | Ngành | `7850101` Quản lý tài nguyên và môi trường | Thông tin tuyển sinh 2026 |
 | Chương trình | 122 tín chỉ (75 bắt buộc), K24 và K26; 61 học phần với mã, tên, số tín chỉ, học kỳ gợi ý 1–8, bắt buộc/tự chọn đúng bản CTĐT; 8 cặp tiên quyết (vd NNTA165 ← NNTA164, MTQM186 ← MTQM185) | Bản mô tả CTĐT ngành QLTN&MT (ký 09/9/2024) |
 | Cách tính điểm | 40% quá trình + 60% thi kết thúc (trùng quy ước sẵn có của hệ thống) | Bản mô tả CTĐT |
-| Học kỳ đầu | Trường đăng ký mặc định thời khóa biểu (K26 có sẵn 8 lớp HK1); từ HK2 sinh viên tự đăng ký | Bản mô tả CTĐT, mục 3.11 |
+| Học kỳ đầu | Trường đăng ký mặc định thời khóa biểu (K26 có sẵn 8 lớp HK1); từ HK2 sinh viên tự đăng ký. *Khảo sát thực tế 02/12/2026 (sinh viên khóa ĐH13): các học kỳ sau trường vẫn xếp lớp, sinh viên chỉ xác nhận — xem Nâng cấp 16* | Bản mô tả CTĐT, mục 3.11 |
 | Mã SV, lớp | 10 chữ số, 2 số đầu = năm nhập học; lớp `ĐH<khóa><ngành><số>` (nhập học 2024 → `ĐH14QM1`) | Quy trình đăng ký môn học theo tín chỉ (ví dụ `16110620xx`, lớp `ĐH6C1`) |
 | Tân sinh viên | Học phí HK1 2026-2027 tạm thu **9.026.000 đ**, hạn 15/9/2026 | Hướng dẫn nhập học ĐHCQ 2026 (đợt bổ sung) |
 

@@ -6,7 +6,7 @@
 #
 # Đầy đủ gồm:
 #   1. tlhv_qlsv      : chạy lại database/01_qlsv_schema.sql + 03_qlsv_seed.sql + 11_bo_sung_du_lieu_demo.sql
-#                       + 12_du_lieu_mo_phong_hunre.sql.
+#                       + 12_du_lieu_mo_phong_hunre.sql + 16_nang_cap_xac_nhan_dang_ky.sql.
 #   2. tlhv_assistant : database/90_reset_demo_assistant.sql — xóa hội thoại, nhật ký, thẻ xác nhận,
 #                       đánh giá; bật lại MCP server + công cụ theo seed (sau demo 7). GIỮ văn bản đã
 #                       lập chỉ mục và tài khoản.
@@ -72,6 +72,7 @@ Invoke-SqlFile "01_qlsv_schema.sql" | Out-Null
 Invoke-SqlFile "03_qlsv_seed.sql" | Out-Null
 Invoke-SqlFile "11_bo_sung_du_lieu_demo.sql" | Out-Null
 Invoke-SqlFile "12_du_lieu_mo_phong_hunre.sql" | Out-Null
+Invoke-SqlFile "16_nang_cap_xac_nhan_dang_ky.sql" | Out-Null  # lớp trường xếp + lớp GDTC (HUNRE)
 if ($LopBoSung) {
     Write-Step "    + lớp bổ sung HK2 (14_lop_bo_sung_hk2.sql)"
     Invoke-SqlFile "14_lop_bo_sung_hk2.sql" | Out-Null

@@ -155,6 +155,11 @@ CREATE TABLE dang_ky_hoc_phan (
                      CONSTRAINT chk_dk_trang_thai CHECK (trang_thai IN (N'da_dang_ky', N'da_huy')),
   thoi_gian_dang_ky  DATETIME2(0) NOT NULL CONSTRAINT df_dk_tg DEFAULT SYSDATETIME(),
   thoi_gian_huy      DATETIME2(0) NULL,
+  -- 02/12/2026 (16_nang_cap_xac_nhan_dang_ky.sql): lớp do sinh viên tự đăng ký hay nhà trường
+  -- xếp; lớp trường xếp cần sinh viên "Xác nhận kết quả đăng ký" (xac_nhan_luc NULL = chưa)
+  nguon              NVARCHAR(20) NOT NULL CONSTRAINT df_dk_nguon DEFAULT N'sinh_vien'
+                     CONSTRAINT chk_dk_nguon CHECK (nguon IN (N'sinh_vien', N'nha_truong')),
+  xac_nhan_luc       DATETIME2(0) NULL,
   CONSTRAINT uq_dk UNIQUE (sinh_vien_id, lop_hoc_phan_id),
   CONSTRAINT fk_dk_sv  FOREIGN KEY (sinh_vien_id)    REFERENCES sinh_vien(id),
   CONSTRAINT fk_dk_lhp FOREIGN KEY (lop_hoc_phan_id) REFERENCES lop_hoc_phan(id)

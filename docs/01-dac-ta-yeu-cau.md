@@ -36,6 +36,7 @@ Xây dựng trợ lý ảo AI Agent cho sinh viên với hai năng lực:
 | SV-10 | Nhận câu trả lời dạng streaming, thấy trợ lý đang làm bước nào | SSE |
 | SV-11 | Xem sách đang mượn, tìm sách, gia hạn sách qua trợ lý | Bổ sung 20/11/2026. Server `thu_vien` (:9105); gia hạn cần xác nhận; không gia hạn khi quá hạn, đã gia hạn 2 lần hoặc có người đặt trước |
 | SV-12 | Hỏi kế hoạch học kỳ tới, nhận gói đề xuất kèm lý do, đăng ký cả gói bằng một lần xác nhận | Bổ sung 20/11/2026. `plan_next_semester` (đọc) tính gói chắc chắn, lặp lại được: ưu tiên học lại → bắt buộc → học kỳ gợi ý; loại môn đang học, thiếu tiên quyết, lớp đầy, trùng lịch, vượt tín chỉ (nêu lý do). `register_courses_bundle` (ghi, một thẻ xác nhận) đăng ký nguyên khối: một lớp lỗi thì không lớp nào được ghi |
+| SV-14 | Xác nhận kết quả đăng ký các lớp do nhà trường xếp (từng lớp hoặc tất cả) | Bổ sung 02/12/2026 theo khảo sát cổng sinh viên HUNRE: trường xếp lớp, sinh viên chỉ bấm "Xác nhận kết quả đăng ký" và tự đăng ký lớp Giáo dục thể chất. `get_current_schedule` đánh dấu lớp trường xếp chưa xác nhận; `confirm_registration_results` (ghi, một thẻ liệt kê các lớp). Luồng tự đăng ký (SV-04, SV-12) giữ nguyên, không chặn |
 
 ### 3.2. Quản trị viên
 
@@ -99,3 +100,4 @@ Xây dựng trợ lý ảo AI Agent cho sinh viên với hai năng lực:
 7. Quản trị viên tắt công cụ `register_course` → sinh viên yêu cầu đăng ký → trợ lý báo chức năng tạm dừng. Xem nhật ký.
 8. Quản trị viên **thêm server Thư viện** (`http://127.0.0.1:9105/mcp`) trên trang MCP & quyền → đọc mô tả, bật `get_borrowed_books` (đọc) và `renew_book` (ghi) → SV22001: *"Gia hạn giúp em cuốn sách sắp hết hạn"* → thẻ "Gia hạn sách (muon_id: 1)" → xác nhận → hạn trả 11/12/2026. Không sửa một dòng code nào của trợ lý.
 9. SV22001: *"Lập kế hoạch học kỳ tới rồi đăng ký cả gói giúp em"* → `plan_next_semester` (đề xuất IT004.02 học lại + SE201.01; loại SE105 vì đang học, SE202 vì lớp đầy) → `register_courses_bundle` → **một** thẻ liệt kê từng lớp → xác nhận → đăng ký nguyên khối. Làm trên dữ liệu vừa reset thì gói có 2 lớp (6 tín chỉ); làm sau demo 3 thì gói chỉ còn SE201.01 (IT004.02 đã đăng ký, vẫn được tính vào lịch và tín chỉ).
+10. 2411100102 (HUNRE): *"Kỳ sau trường xếp cho em những lớp nào? Xác nhận tất cả giúp em"* → `get_current_schedule(2026-2027-HK2)` (3 lớp trường xếp, chưa xác nhận) → `confirm_registration_results` → **một** thẻ liệt kê 3 lớp (8 tín chỉ) → xác nhận. Hỏi tiếp *"Đăng ký giúp em lớp thể chất cầu lông"* → `search_course_sections` → `register_course(GDTC106.01)`.

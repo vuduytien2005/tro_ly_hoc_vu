@@ -1,5 +1,7 @@
 """MCP server dao_tao: danh sách tool, schema tiêm ngữ cảnh, kết quả từng tool (qlsv_api mock)."""
 
+import json
+
 import pytest
 import respx
 
@@ -56,7 +58,12 @@ TRANSCRIPT = {
 }
 
 
-WRITE_TOOLS = {"register_course", "cancel_course_registration", "register_courses_bundle"}
+WRITE_TOOLS = {
+    "register_course",
+    "cancel_course_registration",
+    "register_courses_bundle",
+    "confirm_registration_results",
+}
 
 
 async def test_tools_exposed() -> None:
@@ -387,3 +394,69 @@ async def test_plan_tool_message_keeps_codes_uppercase(qlsv_mock: respx.MockRout
     )
     out = await call_tool(dao_tao.mcp, "plan_next_semester", {"ma_sv": "SV22001"})
     assert "trùng lịch với lớp IT004.02 (Thứ 2, tiết 1-3, phòng B2.101)" in out["thong_bao"]
+
+
+# ----- Xác nhận kết quả đăng ký lớp nhà trường xếp (luồng HUNRE, nâng cấp 16) -----
+CONFIRM_LOP = {
+    "ma_lop": "MTCM117.02",
+    "ma_hp": "MTCM117",
+    "ten_hp": "Công nghệ môi trường",
+    "tin_chi": 3,
+    "hoc_ky": "2026-2027-HK2",
+    "lich": "Thứ 6, tiết 6-8, phòng B2.302",
+    "trang_thai": "da_xac_nhan",
+}
+
+
+async def test_confirm_tool_all_and_check(qlsv_mock: respx.MockRouter) -> None:
+    base = "/internal/students/2411100102/registrations/confirm"
+    body = {"trang_thai": "da_xac_nhan", "hoc_ky": "2026-2027-HK2", "tong_tin_chi": 3}
+    route = qlsv_mock.post(base).respond(200, json={**body, "lop": [CONFIRM_LOP]})
+    out = await call_tool(dao_tao.mcp, "confirm_registration_results", {"ma_sv": "2411100102"})
+    assert json.loads(route.calls.last.request.content) == {"ma_lop": None}  # None = tất cả
+    assert out["lop"][0]["ma_lop"] == "MTCM117.02"
+    assert out["thong_bao"].startswith("Đã xác nhận kết quả đăng ký 1 lớp học kỳ 2026-2027-HK2")
+
+    check = qlsv_mock.post(f"{base}/check").respond(
+        200, json={**body, "trang_thai": "hop_le", "lop": [CONFIRM_LOP]}
+    )
+    out = await call_tool(
+        dao_tao.mcp,
+        "confirm_registration_results",
+        {"ma_sv": "2411100102", "ma_lop": ["MTCM117.02"], "chi_kiem_tra": True},
+    )
+    assert check.called and "(chưa xác nhận)" in out["thong_bao"]
+
+
+async def test_confirm_tool_error(qlsv_mock: respx.MockRouter) -> None:
+    qlsv_mock.post("/internal/students/SV22001/registrations/confirm").respond(
+        409, json={"detail": "Em không có lớp nào", "code": "KHONG_CO_LOP_CHO_XAC_NHAN"}
+    )
+    out = await call_tool(dao_tao.mcp, "confirm_registration_results", {"ma_sv": "SV22001"})
+    assert out["thanh_cong"] is False and out["ma_loi"] == "KHONG_CO_LOP_CHO_XAC_NHAN"
+
+
+async def test_schedule_marks_pending_confirmation(qlsv_mock: respx.MockRouter) -> None:
+    row = {
+        **{k: CONFIRM_LOP[k] for k in ("ma_lop", "ma_hp", "ten_hp", "tin_chi", "lich")},
+        "thu": 6,
+        "tiet_bat_dau": 6,
+        "tiet_ket_thuc": 8,
+        "phong": "B2.302",
+        "giang_vien": "PGS.TS. Hà Minh Tuấn",
+        "nguon": "nha_truong",
+        "cho_xac_nhan": True,
+    }
+    qlsv_mock.get("/internal/students/2411100102/schedule").respond(
+        200,
+        json={
+            "ma_sv": "2411100102",
+            "ma_hoc_ky": "2026-2027-HK2",
+            "lop": [row],
+            "tong_tin_chi": 3,
+            "so_lop_cho_xac_nhan": 1,
+        },
+    )
+    out = await call_tool(dao_tao.mcp, "get_current_schedule", {"ma_sv": "2411100102"})
+    assert out["lop"][0]["nguon"] == "nhà trường xếp" and out["lop"][0]["cho_xac_nhan"] is True
+    assert "1 lớp nhà trường xếp CHƯA xác nhận: MTCM117.02" in out["thong_bao"]

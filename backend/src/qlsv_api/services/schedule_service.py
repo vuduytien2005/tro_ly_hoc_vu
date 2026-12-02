@@ -44,6 +44,8 @@ def get_schedule(db: Session, ma_sv: str, ma_hoc_ky: str | None, now: datetime) 
             lich=schedule_label(r.lop_hoc_phan),
             phong=r.lop_hoc_phan.phong,
             giang_vien=r.lop_hoc_phan.giang_vien,
+            nguon=r.nguon,
+            cho_xac_nhan=r.cho_xac_nhan,
         )
         for r in registration_repo.list_active_in_semester(db, sv.id, hk.id)
     ]
@@ -52,6 +54,7 @@ def get_schedule(db: Session, ma_sv: str, ma_hoc_ky: str | None, now: datetime) 
         ma_hoc_ky=hk.ma_hoc_ky,
         lop=rows,
         tong_tin_chi=sum(r.tin_chi for r in rows),
+        so_lop_cho_xac_nhan=sum(r.cho_xac_nhan for r in rows),
     )
 
 

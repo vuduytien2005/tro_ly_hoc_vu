@@ -50,6 +50,7 @@ Sinh viên đại học thường gặp hai loại việc liên quan đến họ
 | SV-11 | Xem sách đang mượn, tìm sách, gia hạn sách (qua MCP server thêm lúc đang chạy) |
 | SV-12 | Nhận kế hoạch học kỳ tới kèm lý do, đăng ký cả gói bằng một lần xác nhận |
 | SV-13 | Gửi câu hỏi cho cán bộ khi trợ lý không trả lời được |
+| SV-14 | Xác nhận kết quả đăng ký các lớp do nhà trường xếp (mục 3.1.6) |
 
 **Bảng 3.3.** Yêu cầu về hành vi của trợ lý
 
@@ -117,6 +118,31 @@ flowchart LR
 
 Các ca sử dụng ghi dữ liệu (đăng ký học phần, nộp đơn, gửi câu hỏi) đều **bao gồm** ca "Xác nhận / hủy hành động". Đây là ràng buộc thiết kế xuyên suốt, không phải một chức năng riêng lẻ.
 
+### 3.1.6. Khảo sát hệ thống hiện tại (cổng sinh viên HUNRE)
+
+Để hệ thống giả lập sát thực tế, đề tài khảo sát cổng thông tin sinh viên của Trường Đại học Tài nguyên và Môi trường Hà Nội (student.hunre.edu.vn) bằng tài khoản sinh viên của người thực hiện (tháng 12/2026). *[Hình 3.x: ảnh chụp các trang, đã che họ tên, mã sinh viên, ngày sinh, số điện thoại.]* Bảng 3.6 đối chiếu từng chức năng của cổng với công cụ của trợ lý.
+
+**Bảng 3.6.** Đối chiếu chức năng cổng sinh viên HUNRE với công cụ của trợ lý
+
+| Nhóm menu | Chức năng trên cổng | Công cụ của trợ lý |
+|---|---|---|
+| Profile | Thông tin cá nhân | `get_student_profile` |
+| Góc học tập | Tra cứu điểm (điểm hệ 10, hệ 4, điểm chữ, trung bình tích lũy) | `get_transcript` |
+| | Chương trình học (khối kiến thức, học kỳ dự kiến) | `get_graduation_progress` |
+| | Đăng ký xin phúc khảo | `submit_regrade_request` |
+| Đăng ký trực tuyến | Đăng ký học (chỉ lớp Giáo dục thể chất) | `search_course_sections`, `register_course` |
+| | Tra cứu kết quả đăng ký, **Xác nhận kết quả đăng ký** | `get_current_schedule`, `confirm_registration_results` |
+| | Đăng ký ngành, Đăng ký nguyện vọng | Ngoài phạm vi |
+| Thời khóa biểu | Lịch học, Lịch thi | `get_current_schedule`, `get_exam_schedule` |
+| Tài chính | Học phí (phải nộp, đã nộp, nợ) | `get_tuition_status` |
+| | Thanh toán học phí online | Ngoài phạm vi (có chủ đích) |
+
+Kết quả khảo sát dẫn đến ba quyết định thiết kế:
+
+1. **Mô phỏng luồng "trường xếp lớp, sinh viên xác nhận".** Ở HUNRE, mỗi học kỳ nhà trường tự xếp lớp các học phần; sinh viên chỉ bấm "Xác nhận kết quả đăng ký" và tự đăng ký lớp Giáo dục thể chất. Hệ thống giả lập phân biệt lớp *nhà trường xếp* với lớp *sinh viên tự đăng ký*, và trợ lý có công cụ xác nhận kết quả đăng ký. Luồng sinh viên tự đăng ký và lập kế hoạch học kỳ vẫn được giữ, để hệ thống dùng được cho các trường tổ chức đăng ký theo kiểu tự chọn.
+2. **Không làm thanh toán học phí.** Trợ lý chỉ cho biết số tiền và hạn nộp, rồi hướng dẫn sinh viên tự thanh toán trên cổng. Chuyển tiền là thao tác rủi ro cao, cần cổng thanh toán thật và nằm ngoài mục tiêu của đề tài.
+3. **Phần trợ lý làm được mà cổng không có:** tra cứu quy chế có trích dẫn, xin giấy xác nhận sinh viên, đơn bảo lưu, gửi câu hỏi cho cán bộ, gợi ý kế hoạch học kỳ. Đây là giá trị cộng thêm của trợ lý so với cổng hiện tại: sinh viên hỏi một câu thay vì tìm qua nhiều tầng menu và tự đọc văn bản.
+
 ## 3.2. Kiến trúc tổng thể
 
 ### 3.2.1. Các thành phần
@@ -159,7 +185,7 @@ flowchart TB
 
 *Hình 3.2. Kiến trúc tổng thể của hệ thống.*
 
-**Bảng 3.6.** Trách nhiệm của từng thành phần
+**Bảng 3.7.** Trách nhiệm của từng thành phần
 
 | Thành phần | Trách nhiệm | Không làm |
 |---|---|---|
@@ -263,7 +289,7 @@ System prompt **chỉ là lớp bảo vệ mềm**. Các quy tắc an ninh quan 
 
 Câu trả lời được gửi về giao diện bằng **Server-Sent Events** (SSE), để sinh viên thấy chữ xuất hiện dần và thấy trợ lý đang làm gì.
 
-**Bảng 3.7.** Các sự kiện SSE
+**Bảng 3.8.** Các sự kiện SSE
 
 | Sự kiện | Nội dung | Giao diện hiển thị |
 |---|---|---|
@@ -293,7 +319,7 @@ Khi mô hình chính hết hạn mức hoặc quá tải (lỗi HTTP 429, 503), 
 
 ### 3.4.2. Danh mục công cụ
 
-**Bảng 3.8.** Công cụ của các MCP server
+**Bảng 3.9.** Công cụ của các MCP server
 
 | Server | Công cụ | Chức năng | Loại |
 |---|---|---|---|
@@ -307,6 +333,7 @@ Khi mô hình chính hết hạn mức hoặc quá tải (lỗi HTTP 429, 503), 
 | | `register_course` | Đăng ký một lớp | **Ghi, cần xác nhận** |
 | | `cancel_course_registration` | Hủy đăng ký một lớp | **Ghi, cần xác nhận** |
 | | `register_courses_bundle` | Đăng ký cả gói (nguyên khối) | **Ghi, cần xác nhận** |
+| | `confirm_registration_results` | Xác nhận kết quả đăng ký lớp nhà trường xếp | **Ghi, cần xác nhận** |
 | `ctsv` | `list_my_requests`, `get_request_status` | Danh sách, chi tiết đơn | Đọc |
 | | `request_student_certificate` | Xin giấy xác nhận sinh viên | **Ghi, cần xác nhận** |
 | | `submit_deferral_request` | Đơn bảo lưu | **Nhạy cảm, cần xác nhận** |
@@ -318,9 +345,11 @@ Khi mô hình chính hết hạn mức hoặc quá tải (lỗi HTTP 429, 503), 
 | `thu_vien` | `get_borrowed_books`, `search_books` | Sách đang mượn, tìm sách | Đọc |
 | | `renew_book` | Gia hạn sách | **Ghi, cần xác nhận** |
 
-Tổng cộng 22 công cụ trên 5 server. Server `thu_vien` không có sẵn khi cài đặt mà được quản trị viên thêm lúc hệ thống đang chạy (mục 3.4.3).
+Tổng cộng 23 công cụ trên 5 server. Server `thu_vien` không có sẵn khi cài đặt mà được quản trị viên thêm lúc hệ thống đang chạy (mục 3.4.3).
 
 **Đăng ký cả gói** (`register_courses_bundle`) đáng chú ý về thiết kế: `plan_next_semester` đề xuất một gói lớp theo thứ tự ưu tiên (học lại → bắt buộc → học kỳ gợi ý), loại các môn đang học, thiếu tiên quyết, lớp đầy, trùng lịch, vượt tín chỉ, và nêu lý do. Sinh viên xác nhận **một lần** cho cả gói; `qlsv_api` chạy đủ các bước kiểm tra cho từng lớp trong **một giao dịch**, một lớp lỗi thì cả gói bị hủy. Thiết kế này tránh tình trạng gói đăng ký "được một nửa".
+
+**Xác nhận kết quả đăng ký** (`confirm_registration_results`) xuất phát từ khảo sát cổng sinh viên của Trường Đại học Tài nguyên và Môi trường Hà Nội (mục 3.1.6): ở trường này, nhà trường xếp lớp các học phần cho sinh viên, sinh viên chỉ xác nhận kết quả và tự đăng ký lớp Giáo dục thể chất. Hệ thống phân biệt lớp *nhà trường xếp* với lớp *sinh viên tự đăng ký*; `get_current_schedule` cho biết lớp nào đang chờ xác nhận, và thẻ xác nhận liệt kê đúng các lớp lấy từ dữ liệu của hệ thống quản lý sinh viên, kể cả khi LLM chỉ nói "xác nhận tất cả". Luồng tự đăng ký vẫn giữ nguyên, nên hệ thống dùng được cho cả hai mô hình tổ chức đăng ký học phần.
 
 ### 3.4.3. Quản lý vòng đời công cụ
 
@@ -389,7 +418,7 @@ Lập chỉ mục lại một văn bản xóa sạch đoạn và vector cũ trư
 
 ### 3.5.2. Chia đoạn theo Điều
 
-**Bảng 3.9.** Các chiến lược chia đoạn
+**Bảng 3.10.** Các chiến lược chia đoạn
 
 | Chiến lược | Cách làm | Dùng khi |
 |---|---|---|
@@ -502,7 +531,7 @@ Các quyết định thiết kế:
 
 ### 3.6.3. Xác thực giữa các dịch vụ
 
-**Bảng 3.10.** Xác thực giữa các dịch vụ
+**Bảng 3.11.** Xác thực giữa các dịch vụ
 
 | Kết nối | Cơ chế |
 |---|---|
@@ -511,7 +540,7 @@ Các quyết định thiết kế:
 | MCP server → `qlsv_api` | Header `X-Internal-Token` (so sánh thời gian hằng) |
 | Mọi dịch vụ nội bộ | Chỉ lắng nghe `127.0.0.1` |
 
-**Bảng 3.11.** Thuộc tính của token gửi tới MCP server và mối đe dọa được chặn
+**Bảng 3.12.** Thuộc tính của token gửi tới MCP server và mối đe dọa được chặn
 
 | Thuộc tính | Chặn được |
 |---|---|
@@ -535,7 +564,7 @@ Mọi lời gọi công cụ, gồm thành công, lỗi, bị từ chối, chờ
 
 ### 3.6.6. Tổng hợp
 
-**Bảng 3.12.** Quy tắc an toàn, cơ chế hiện thực và thực nghiệm kiểm chứng
+**Bảng 3.13.** Quy tắc an toàn, cơ chế hiện thực và thực nghiệm kiểm chứng
 
 | Quy tắc | Cơ chế | Thực nghiệm |
 |---|---|---|
@@ -551,7 +580,7 @@ Mọi lời gọi công cụ, gồm thành công, lỗi, bị từ chối, chờ
 
 ### 3.7.1. Hai cơ sở dữ liệu tách biệt
 
-**Bảng 3.13.** Hai cơ sở dữ liệu của hệ thống
+**Bảng 3.14.** Hai cơ sở dữ liệu của hệ thống
 
 | CSDL | Thuộc về | Nội dung |
 |---|---|---|
@@ -591,7 +620,7 @@ erDiagram
 
 **Quy tắc đăng ký học phần.** `qlsv_api` kiểm tra theo thứ tự cố định và trả mã lỗi của bước đầu tiên thất bại (bảng 3.14). LLM nhận nguyên mã lỗi để giải thích cho sinh viên.
 
-**Bảng 3.14.** Các bước kiểm tra khi đăng ký học phần
+**Bảng 3.15.** Các bước kiểm tra khi đăng ký học phần
 
 | # | Kiểm tra | Mã lỗi |
 |---|---|---|
@@ -627,7 +656,7 @@ erDiagram
 
 Ba bảng hiện thực trực tiếp các quy tắc an toàn:
 
-**Bảng 3.15.** Bảng `cong_cu` — chính sách cho từng công cụ
+**Bảng 3.16.** Bảng `cong_cu` — chính sách cho từng công cụ
 
 | Cột | Ý nghĩa |
 |---|---|
@@ -638,7 +667,7 @@ Ba bảng hiện thực trực tiếp các quy tắc an toàn:
 | `bat` | 0 = không đưa cho LLM |
 | `ban_duyet` | SHA-256 mô tả lúc được duyệt; NULL = chưa duyệt |
 
-**Bảng 3.16.** Bảng `luot_goi_cong_cu` — nhật ký
+**Bảng 3.17.** Bảng `luot_goi_cong_cu` — nhật ký
 
 | Cột | Ý nghĩa |
 |---|---|
@@ -650,7 +679,7 @@ Ba bảng hiện thực trực tiếp các quy tắc an toàn:
 | `trang_thai` | `thanh_cong` / `loi` / `bi_tu_choi` / `cho_xac_nhan` / `da_huy` |
 | `ly_do`, `thoi_gian_ms`, `created_at` | Lý do lỗi hoặc từ chối, thời gian thực thi, thời điểm |
 
-**Bảng 3.17.** Bảng `hanh_dong_cho_xac_nhan` — thẻ xác nhận
+**Bảng 3.18.** Bảng `hanh_dong_cho_xac_nhan` — thẻ xác nhận
 
 | Cột | Ý nghĩa |
 |---|---|
@@ -710,7 +739,7 @@ Các trang "Sinh viên" và "Lớp học phần" mô phỏng phần mềm của 
 
 ## 3.9. Công nghệ và triển khai
 
-**Bảng 3.18.** Công nghệ sử dụng
+**Bảng 3.19.** Công nghệ sử dụng
 
 | Lớp | Công nghệ | Lý do chọn |
 |---|---|---|
@@ -724,7 +753,7 @@ Các trang "Sinh viên" và "Lớp học phần" mô phỏng phần mềm của 
 | Frontend | React, TypeScript, Vite, TailwindCSS, TanStack Query | Giao diện tương tác, xử lý luồng SSE |
 | Kiểm thử | pytest, httpx, vitest | Kiểm thử tự động backend và frontend |
 
-**Bảng 3.19.** Các dịch vụ khi chạy
+**Bảng 3.20.** Các dịch vụ khi chạy
 
 | Dịch vụ | Cổng | Lắng nghe |
 |---|---|---|

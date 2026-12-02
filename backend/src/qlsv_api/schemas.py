@@ -212,6 +212,8 @@ class ScheduleRow(Schema):
     lich: str
     phong: str
     giang_vien: str
+    nguon: str = "sinh_vien"  # sinh_vien | nha_truong (trường xếp)
+    cho_xac_nhan: bool = False  # lớp trường xếp, sinh viên chưa xác nhận
 
 
 class ScheduleOut(Schema):
@@ -219,6 +221,7 @@ class ScheduleOut(Schema):
     ma_hoc_ky: str
     lop: list[ScheduleRow]
     tong_tin_chi: int
+    so_lop_cho_xac_nhan: int = 0
 
 
 class ExamRow(Schema):
@@ -423,6 +426,20 @@ class BundleIn(Schema):
 class BundleOut(Schema):
     thanh_cong: bool = True
     trang_thai: str  # da_dang_ky | hop_le (chỉ kiểm tra)
+    lop: list[RegistrationOut]
+    tong_tin_chi: int
+
+
+class ConfirmIn(Schema):
+    """Xác nhận kết quả đăng ký lớp do trường xếp. ma_lop rỗng/None = tất cả lớp chờ xác nhận."""
+
+    ma_lop: Annotated[list[NonEmptyStr], Field(max_length=15)] | None = None
+
+
+class ConfirmOut(Schema):
+    thanh_cong: bool = True
+    trang_thai: str  # da_xac_nhan | hop_le (chỉ kiểm tra)
+    hoc_ky: str
     lop: list[RegistrationOut]
     tong_tin_chi: int
 

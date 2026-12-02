@@ -12,7 +12,7 @@ Mọi request cần header `X-Internal-Token`. Tiền tố `/internal`. Có Swag
 | GET | `/internal/students/{ma_sv}` | Hồ sơ: họ tên, lớp, ngành, khóa, trạng thái |
 | GET | `/internal/students/{ma_sv}/transcript?ma_hoc_ky=` | Bảng điểm (mọi lần học) + GPA tích lũy + tín chỉ tích lũy |
 | GET | `/internal/students/{ma_sv}/graduation-progress` | `{tong_tin_chi_yeu_cau, tin_chi_tich_luy, gpa, gpa_toi_thieu, hoc_phan_con_thieu[], chung_chi{ngoai_ngu, gdtc, gdqp}, du_dieu_kien}` |
-| GET | `/internal/students/{ma_sv}/schedule?ma_hoc_ky=` | Thời khóa biểu các lớp đã đăng ký (mặc định học kỳ hiện tại) |
+| GET | `/internal/students/{ma_sv}/schedule?ma_hoc_ky=` | Thời khóa biểu các lớp đã đăng ký (mặc định học kỳ hiện tại). Mỗi lớp có `nguon` (`sinh_vien`/`nha_truong`), `cho_xac_nhan`; kèm `so_lop_cho_xac_nhan` (nâng cấp 16) |
 | GET | `/internal/students/{ma_sv}/exam-schedule?ma_hoc_ky=` | Lịch thi |
 | GET | `/internal/students/{ma_sv}/tuition?ma_hoc_ky=` | Học phí |
 | GET | `/internal/course-sections?q=&ma_hoc_ky=` | Lớp học phần (mặc định học kỳ đang mở đăng ký), kèm `con_trong` |
@@ -22,6 +22,8 @@ Mọi request cần header `X-Internal-Token`. Tiền tố `/internal`. Có Swag
 | GET | `/internal/students/{ma_sv}/semester-plan` | Kế hoạch học kỳ đang mở đăng ký (chỉ đọc): `{hoc_ky, ten_hoc_ky, tin_chi_toi_da, tin_chi_da_dang_ky, de_xuat[{ma_lop, ma_hp, ten_hp, tin_chi, lich, bat_buoc, ly_do_chon}], tong_tin_chi_de_xuat, bi_loai[{ma_hp, ten_hp, ma_loi, ly_do, lop[{ma_lop, ma_loi, ly_do}]}]}`. Không có học kỳ mở đăng ký → 409 `KHONG_CO_HOC_KY_MO_DANG_KY` |
 | POST | `/internal/students/{ma_sv}/registrations/bundle` | Body `{ma_lop: [..]}` (1–8 mã, không trùng) → 201 `{thanh_cong, trang_thai: "da_dang_ky", lop[], tong_tin_chi}`. Nguyên khối: một lớp lỗi → 409 với mã lỗi của lớp đó, `detail` bắt đầu "Lớp {ma_lop}: …", không lớp nào được ghi. Mã trùng → 422 `DANH_SACH_LOP_KHONG_HOP_LE` |
 | POST | `/internal/students/{ma_sv}/registrations/bundle/check` | Như trên nhưng chỉ kiểm tra (ghi tạm rồi rollback) → 200 `trang_thai: "hop_le"` |
+| POST | `/internal/students/{ma_sv}/registrations/confirm` | (Nâng cấp 16) Xác nhận kết quả đăng ký lớp nhà trường xếp, học kỳ đang mở đăng ký. Body `{ma_lop: [..] \| null}` (null/rỗng = tất cả lớp chờ xác nhận) → 200 `{thanh_cong, trang_thai: "da_xac_nhan", hoc_ky, lop[], tong_tin_chi}`. 409: `SV_KHONG_DANG_HOC`, `NGOAI_THOI_GIAN_DANG_KY`, `LOP_KHONG_CHO_XAC_NHAN`, `KHONG_CO_LOP_CHO_XAC_NHAN` |
+| POST | `/internal/students/{ma_sv}/registrations/confirm/check` | Như trên, chỉ kiểm tra, không ghi → `trang_thai: "hop_le"` (dùng để dựng thẻ xác nhận) |
 | POST | `/internal/students/{ma_sv}/requests` | Body `{loai_don, noi_dung, tao_boi}` → `{ma_don, trang_thai}` |
 | GET | `/internal/students/{ma_sv}/requests?trang_thai=` | Danh sách đơn `[{ma_don, loai_don, trang_thai, tao_boi, created_at}]` |
 | GET | `/internal/students/{ma_sv}/requests/{ma_don}` | Chi tiết đơn (404 nếu không thuộc sinh viên này) |

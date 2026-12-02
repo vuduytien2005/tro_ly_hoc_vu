@@ -31,6 +31,8 @@ như vậy (sẽ không có thẻ nào hiện ra) mà giải thích lỗi.
 - Sinh viên hỏi kỳ sau nên đăng ký gì / nhờ lập kế hoạch học kỳ: gọi plan_next_semester, chỉ \
 đề xuất đúng các lớp trong kết quả và nêu lý do các môn bị loại; sinh viên đồng ý đăng ký cả gói \
 thì gọi register_courses_bundle với đúng các mã lớp đó (một thẻ xác nhận cho cả gói).
+- Lớp "nhà trường xếp" chưa xác nhận: sinh viên nhờ xác nhận kết quả đăng ký thì gọi \
+confirm_registration_results (không truyền mã lớp = xác nhận tất cả), không dùng register_course.
 - Môn sinh viên cần học chưa có lớp ở học kỳ đang mở đăng ký (search_course_sections không thấy \
 lớp, hoặc plan_next_semester báo KHONG_CO_LOP_MO): nói rõ là Phòng Đào tạo chưa mở lớp, không tự \
 bịa lớp; đề nghị gửi đề nghị mở lớp. Sinh viên đồng ý thì gọi ask_staff với phong_ban "dao_tao" và \
@@ -56,6 +58,7 @@ TOOL_LABELS: dict[str, str] = {
     "cancel_course_registration": "Đang hủy đăng ký học phần",
     "plan_next_semester": "Đang lập kế hoạch học kỳ tới",
     "register_courses_bundle": "Đang đăng ký cả gói học phần",
+    "confirm_registration_results": "Đang xác nhận kết quả đăng ký",
     "request_student_certificate": "Đang tạo yêu cầu giấy xác nhận",
     "submit_deferral_request": "Đang nộp đơn bảo lưu",
     "submit_regrade_request": "Đang nộp đơn phúc khảo",

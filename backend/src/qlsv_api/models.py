@@ -159,8 +159,19 @@ class DangKyHocPhan(QlsvBase):
         DATETIME2, server_default=text("SYSDATETIME()")
     )
     thoi_gian_huy: Mapped[datetime | None] = mapped_column(DATETIME2)
+    # sinh_vien = tự đăng ký; nha_truong = trường xếp, cần sinh viên xác nhận (xac_nhan_luc)
+    nguon: Mapped[str] = mapped_column(
+        Enum("sinh_vien", "nha_truong", name="nguon_dk"),
+        server_default=text("N'sinh_vien'"),
+    )
+    xac_nhan_luc: Mapped[datetime | None] = mapped_column(DATETIME2)
 
     lop_hoc_phan: Mapped[LopHocPhan] = relationship()
+
+    @property
+    def cho_xac_nhan(self) -> bool:
+        """Lớp trường xếp mà sinh viên chưa xác nhận."""
+        return self.nguon == "nha_truong" and self.xac_nhan_luc is None
 
 
 class KetQuaHocTap(QlsvBase):

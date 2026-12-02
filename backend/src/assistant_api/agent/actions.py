@@ -111,6 +111,33 @@ async def _describe_bundle(ma_sv: str, ma_lops: list[str], lookup: Lookup) -> st
     return "\n".join([f"Đăng ký {len(ma_lops)} lớp{total} học kỳ tới:", *lines])
 
 
+async def _describe_confirmation(ma_sv: str, ma_lops: list[str] | None, lookup: Lookup) -> str:
+    """Thẻ "Xác nhận kết quả đăng ký": kiểm tra trước (không ghi) rồi liệt kê ĐÚNG các lớp sẽ
+    được xác nhận theo dữ liệu qlsv (kể cả khi LLM không truyền mã lớp = tất cả)."""
+    outcome = await lookup(
+        "dao_tao",
+        "confirm_registration_results",
+        {"ma_sv": ma_sv, "ma_lop": ma_lops, "chi_kiem_tra": True},
+    )
+    result = outcome.result if isinstance(outcome.result, dict) else {}
+    code = str(result.get("ma_loi") or "")
+    if outcome.status == "loi" and code and code not in _INFRA_ERRORS:
+        raise ActionRejected(code, str(result.get("thong_bao") or "Không xác nhận được."))
+    lops = result.get("lop") if outcome.status == "thanh_cong" else None
+    if not lops:  # dịch vụ lỗi: vẫn hiện thẻ, điều kiện kiểm tra lại khi thực thi
+        target = ", ".join(ma_lops) if ma_lops else "tất cả lớp nhà trường xếp"
+        return f"Xác nhận kết quả đăng ký: {target}"
+    lines = [f"• {x['ma_lop']} – {x['ten_hp']} ({x['tin_chi']} tín chỉ), {x['lich']}" for x in lops]
+    credits = sum(int(x["tin_chi"]) for x in lops)
+    return "\n".join(
+        [
+            f"Xác nhận kết quả đăng ký {len(lops)} lớp ({credits} tín chỉ) nhà trường xếp "
+            f"học kỳ {result.get('hoc_ky', '')}:",
+            *lines,
+        ]
+    )
+
+
 # ----- mô tả thẻ xác nhận (template) ---------------------------------------------
 async def _section(ma_sv: str, ma_lop: str, lookup: Lookup) -> dict[str, Any] | None:
     """Tra lớp qua search_course_sections. None = không tra được (dịch vụ lỗi)."""
@@ -145,6 +172,9 @@ async def describe(
     if tool == "register_courses_bundle":
         ma_lops = [str(m).strip() for m in args["ma_lop"]]
         return await _describe_bundle(str(args["ma_sv"]), ma_lops, lookup)
+    if tool == "confirm_registration_results":
+        codes = [str(m).strip() for m in args.get("ma_lop") or []]
+        return await _describe_confirmation(str(args["ma_sv"]), codes or None, lookup)
     if tool == "request_student_certificate":
         return (
             "Tạo yêu cầu cấp giấy xác nhận sinh viên – mục đích: "

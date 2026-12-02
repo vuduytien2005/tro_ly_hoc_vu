@@ -62,8 +62,8 @@ def test_read_five_students(qlsv_db: Session) -> None:
 
 def test_read_seed_tools(assistant_db: Session) -> None:
     # 16 công cụ ban đầu + plan_next_semester, register_courses_bundle (ý tưởng 3, nâng cấp 07)
-    # + ask_staff (nâng cấp 09)
-    assert assistant_db.scalar(select(func.count()).select_from(CongCu)) == 19
+    # + ask_staff (nâng cấp 09) + confirm_registration_results (nâng cấp 16)
+    assert assistant_db.scalar(select(func.count()).select_from(CongCu)) == 20
     assert assistant_db.scalar(select(func.count()).select_from(McpServer)) == 4
 
     register = assistant_db.scalar(select(CongCu).where(CongCu.ten == "register_course"))

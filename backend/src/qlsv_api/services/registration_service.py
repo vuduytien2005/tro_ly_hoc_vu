@@ -21,7 +21,7 @@ from src.qlsv_api.repositories import registrations as registration_repo
 from src.qlsv_api.repositories import results as result_repo
 from src.qlsv_api.repositories import sections as section_repo
 from src.qlsv_api.repositories import students as student_repo
-from src.qlsv_api.schemas import BundleOut, RegistrationOut
+from src.qlsv_api.schemas import BundleOut, ConfirmOut, RegistrationOut
 from src.qlsv_api.services import academic_service, semester_service
 from src.qlsv_api.services.common import schedule_label
 from src.shared.time import to_db
@@ -168,6 +168,8 @@ def register(
         record.trang_thai = "da_dang_ky"
         record.thoi_gian_dang_ky = to_db(now)
         record.thoi_gian_huy = None
+        record.nguon = "sinh_vien"  # hủy lớp trường xếp rồi tự đăng ký lại -> lớp tự đăng ký
+        record.xac_nhan_luc = None
     db.flush()
     return _to_out(lop, "da_dang_ky")
 
@@ -185,6 +187,61 @@ def cancel(db: Session, ma_sv: str, ma_lop: str, now: datetime) -> RegistrationO
     record.thoi_gian_huy = to_db(now)
     db.flush()
     return _to_out(lop, "da_huy")
+
+
+def confirm(
+    db: Session, ma_sv: str, ma_lops: list[str] | None, now: datetime, dry_run: bool = False
+) -> ConfirmOut:
+    """Xác nhận kết quả đăng ký các lớp do NHÀ TRƯỜNG xếp (luồng cổng sinh viên HUNRE) trong học
+    kỳ đang mở đăng ký. `ma_lops` rỗng/None = xác nhận tất cả lớp đang chờ xác nhận.
+
+    Chỉ ghi `xac_nhan_luc`; không kiểm tra lại sĩ số / trùng lịch vì lớp đã do trường xếp.
+    `dry_run=True`: chỉ kiểm tra, không ghi. Không commit — tầng gọi (router) commit.
+    """
+    sv = _lock_student(db, ma_sv)
+    if sv.trang_thai != "dang_hoc":
+        raise conflict(
+            "SV_KHONG_DANG_HOC",
+            f"Sinh viên đang ở trạng thái '{sv.trang_thai}', không thể xác nhận kết quả đăng ký.",
+        )
+    hk = semester_service.open_registration_semester(db, now)
+    if hk is None:
+        raise conflict(
+            "NGOAI_THOI_GIAN_DANG_KY",
+            "Hiện không có học kỳ nào trong thời gian đăng ký, nên chưa thể xác nhận kết quả.",
+        )
+    active = registration_repo.list_active_in_semester(db, sv.id, hk.id)
+    if ma_lops:
+        by_code = {r.lop_hoc_phan.ma_lop.upper(): r for r in active}
+        chosen: list[DangKyHocPhan] = []
+        for code in dict.fromkeys(m.strip().upper() for m in ma_lops):
+            record = by_code.get(code)
+            if record is None or record.nguon != "nha_truong":
+                raise conflict(
+                    "LOP_KHONG_CHO_XAC_NHAN",
+                    f"Lớp {code} không phải lớp nhà trường xếp cho em trong {hk.ten}.",
+                )
+            if record.xac_nhan_luc is not None:
+                raise conflict("LOP_KHONG_CHO_XAC_NHAN", f"Em đã xác nhận lớp {code} trước đó rồi.")
+            chosen.append(record)
+    else:
+        chosen = [r for r in active if r.cho_xac_nhan]
+        if not chosen:
+            raise conflict(
+                "KHONG_CO_LOP_CHO_XAC_NHAN",
+                f"Em không có lớp nào do nhà trường xếp đang chờ xác nhận trong {hk.ten}.",
+            )
+    if not dry_run:
+        for record in chosen:
+            record.xac_nhan_luc = to_db(now)
+        db.flush()
+    lops = [_to_out(r.lop_hoc_phan, "hop_le" if dry_run else "da_xac_nhan") for r in chosen]
+    return ConfirmOut(
+        trang_thai="hop_le" if dry_run else "da_xac_nhan",
+        hoc_ky=hk.ma_hoc_ky,
+        lop=lops,
+        tong_tin_chi=sum(r.tin_chi for r in lops),
+    )
 
 
 MAX_BUNDLE = 8
