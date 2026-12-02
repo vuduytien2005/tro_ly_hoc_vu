@@ -114,3 +114,31 @@ describe('suggestionsFor', () => {
     expect(fresh[0]).toContain('tín chỉ')
   })
 })
+
+describe('gợi ý xác nhận lớp nhà trường xếp', () => {
+  it('đứng đầu, đánh dấu "Dành cho em"', () => {
+    const o: Overview = {
+      ...base,
+      thoi_khoa_bieu_ky_toi: {
+        hoc_ky: '2026-2027-HK2',
+        lop: [
+          {
+            ma_lop: 'MTCM117.02',
+            ten_hp: 'Công nghệ môi trường',
+            tin_chi: 3,
+            thu: 'Thứ 6',
+            tiet: '6-8',
+            phong: 'B2.302',
+            giang_vien: 'GV',
+            cho_xac_nhan: true,
+          },
+        ],
+        tong_tin_chi: 3,
+      },
+    }
+    expect(suggestionsFor(o)[0]).toEqual({
+      text: 'Xác nhận 1 lớp nhà trường xếp cho em giúp em',
+      personal: true,
+    })
+  })
+})

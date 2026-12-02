@@ -160,12 +160,16 @@ async def get_current_schedule(ma_sv: MaSv, ma_hoc_ky: MaHocKy = None) -> dict[s
     if pending:
         note += (
             f" Có {len(pending)} lớp nhà trường xếp CHƯA xác nhận: {', '.join(pending)} "
-            "(sinh viên có thể nhờ xác nhận kết quả đăng ký)."
+            "(sinh viên có thể nhờ xác nhận kết quả đăng ký"
+            + (f", hạn {s['han_xac_nhan']}" if s.get("han_xac_nhan") else "")
+            + ")."
         )
     return {
         "hoc_ky": s["ma_hoc_ky"],
         "lop": rows,
         "tong_tin_chi": s["tong_tin_chi"],
+        "so_lop_cho_xac_nhan": len(pending),
+        "han_xac_nhan": s.get("han_xac_nhan"),
         "thong_bao": note,
     }
 

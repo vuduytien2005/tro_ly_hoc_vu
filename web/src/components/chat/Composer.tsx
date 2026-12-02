@@ -30,7 +30,9 @@ export function Composer({
   draft?: Draft | null
   toolbar?: ReactNode
 }) {
-  const [text, setText] = useState('')
+  // Khởi tạo bằng draft: đến từ nút "Hỏi trợ lý" ở trang khác thì ô nhập được tạo khi draft đã có
+  // sẵn (seenDraft khởi tạo bằng chính draft nên khối bên dưới không điền lại)
+  const [text, setText] = useState(draft?.text ?? '')
   const ref = useRef<HTMLTextAreaElement>(null)
 
   // Điền câu soạn sẵn vào ô nhập (KHÔNG gửi): người trình bày nói xong mới bấm Gửi.

@@ -5,6 +5,8 @@ Dữ liệu: 16_nang_cap_xac_nhan_dang_ky.sql — HK2 2026-2027 (đang mở đă
   2411100101: tự đăng ký MTCM126.01, MTQT103.01; trường xếp thêm MTCM117.02
 """
 
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -34,6 +36,8 @@ def confirm_error(db: Session, ma_sv: str, ma_lops: list[str] | None, code: str)
 def test_schedule_shows_assigned_classes_pending(db: Session) -> None:
     out = schedule_service.get_schedule(db, "2411100102", HK2, DEMO_NOW)
     assert out.so_lop_cho_xac_nhan == 3
+    assert out.han_xac_nhan == date(2026, 12, 20)  # hết hạn đăng ký HK2 2026-2027
+    assert schedule_service.get_schedule(db, "SV22001", HK2, DEMO_NOW).han_xac_nhan is None
     assert {r.nguon for r in out.lop} == {"nha_truong"}
     # Thu Hà: 2 lớp tự đăng ký không cần xác nhận, chỉ lớp trường xếp đang chờ
     assert pending(db, "2411100101") == ["MTCM117.02"]

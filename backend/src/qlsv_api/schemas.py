@@ -222,6 +222,7 @@ class ScheduleOut(Schema):
     lop: list[ScheduleRow]
     tong_tin_chi: int
     so_lop_cho_xac_nhan: int = 0
+    han_xac_nhan: date | None = None  # hết hạn đăng ký của học kỳ (chỉ khi có lớp chờ xác nhận)
 
 
 class ExamRow(Schema):

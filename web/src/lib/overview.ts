@@ -52,8 +52,40 @@ export interface Schedule {
     tiet: string
     phong: string
     giang_vien: string
+    /** "tự đăng ký" | "nhà trường xếp" (nâng cấp 16, 02/12/2026) */
+    nguon?: string
+    /** Lớp nhà trường xếp mà em chưa xác nhận kết quả đăng ký */
+    cho_xac_nhan?: boolean
   }[]
   tong_tin_chi: number
+  so_lop_cho_xac_nhan?: number
+  /** Hạn xác nhận (hết hạn đăng ký của học kỳ), YYYY-MM-DD; chỉ có khi còn lớp chờ xác nhận */
+  han_xac_nhan?: string | null
+}
+
+export interface PendingConfirmation {
+  hoc_ky: string
+  ma_lop: string[]
+  tin_chi: number
+  han: string | null
+}
+
+/**
+ * Lớp nhà trường xếp chưa xác nhận (luồng cổng sinh viên HUNRE): ưu tiên học kỳ tới (kỳ đang mở
+ * đăng ký), không có thì xét học kỳ đang xem. null = không có lớp nào chờ.
+ */
+export function pendingConfirmation(o: Overview): PendingConfirmation | null {
+  for (const s of [o.thoi_khoa_bieu_ky_toi, o.thoi_khoa_bieu]) {
+    const lop = (s?.lop ?? []).filter((c) => c.cho_xac_nhan)
+    if (s && lop.length > 0)
+      return {
+        hoc_ky: s.hoc_ky,
+        ma_lop: lop.map((c) => c.ma_lop),
+        tin_chi: lop.reduce((sum, c) => sum + c.tin_chi, 0),
+        han: s.han_xac_nhan ?? null,
+      }
+  }
+  return null
 }
 
 export interface ExamSchedule {
@@ -158,6 +190,16 @@ export function creditPercent(done: number, required: number): number {
 /** Những điều sinh viên cần biết ngay, khẩn trước. */
 export function buildAlerts(o: Overview): Alert[] {
   const alerts: Alert[] = []
+  const pending = pendingConfirmation(o)
+  if (pending) {
+    const due = pending.han ? `, hạn xác nhận ${pending.han.split('-').reverse().join('/')}` : ''
+    alerts.push({
+      muc_do: 'chu_y',
+      tieu_de: `Em có ${pending.ma_lop.length} lớp nhà trường xếp chưa xác nhận`,
+      chi_tiet: `${semesterLabel(pending.hoc_ky)}: ${pending.ma_lop.join(', ')} (${pending.tin_chi} tín chỉ${due}). Nhờ trợ lý xác nhận kết quả đăng ký giúp em.`,
+      cau_hoi: `Xác nhận kết quả đăng ký các lớp nhà trường xếp cho em ${semesterLabel(pending.hoc_ky)} giúp em.`,
+    })
+  }
   if (o.bang_diem?.canh_bao_hoc_vu) {
     alerts.push({
       muc_do: 'khan',

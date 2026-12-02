@@ -5,6 +5,7 @@ import {
   formatVnd,
   groupBySemester,
   nextSemester,
+  pendingConfirmation,
   semesterOptions,
   semesterLabel,
   weekGrid,
@@ -173,5 +174,50 @@ describe('nextSemester / semesterOptions', () => {
 
   it('chưa biết kỳ hiện tại -> chỉ các kỳ trong bảng điểm', () => {
     expect(semesterOptions(undefined, [row('A', '2025-2026-HK1')])).toEqual(['2025-2026-HK1'])
+  })
+})
+
+describe('pendingConfirmation (lớp nhà trường xếp chưa xác nhận)', () => {
+  const cls = (ma_lop: string, cho_xac_nhan: boolean, tin_chi = 3) => ({
+    ma_lop,
+    ten_hp: ma_lop,
+    tin_chi,
+    thu: 'Thứ 2',
+    tiet: '1-3',
+    phong: 'B2.302',
+    giang_vien: 'GV',
+    nguon: cho_xac_nhan ? 'nhà trường xếp' : 'tự đăng ký',
+    cho_xac_nhan,
+  })
+  const upcoming = {
+    hoc_ky: '2026-2027-HK2',
+    lop: [cls('MTCM126.01', true, 2), cls('MTQT103.01', true), cls('GDTC105.01', false, 1)],
+    tong_tin_chi: 6,
+    so_lop_cho_xac_nhan: 2,
+    han_xac_nhan: '2026-12-20',
+  }
+
+  it('lấy lớp chờ xác nhận của học kỳ tới, kèm hạn', () => {
+    expect(pendingConfirmation({ ...empty, thoi_khoa_bieu_ky_toi: upcoming })).toEqual({
+      hoc_ky: '2026-2027-HK2',
+      ma_lop: ['MTCM126.01', 'MTQT103.01'],
+      tin_chi: 5,
+      han: '2026-12-20',
+    })
+  })
+
+  it('không có lớp chờ (dữ liệu cũ không có trường cho_xac_nhan) -> null', () => {
+    const old = { hoc_ky: '2026-2027-HK2', lop: [{ ...cls('IT004.02', false) }], tong_tin_chi: 3 }
+    delete (old.lop[0] as { cho_xac_nhan?: boolean }).cho_xac_nhan
+    expect(pendingConfirmation({ ...empty, thoi_khoa_bieu_ky_toi: old })).toBeNull()
+    expect(pendingConfirmation(empty)).toBeNull()
+  })
+
+  it('thành khung cảnh báo đầu tiên, nút "Hỏi trợ lý" nhờ xác nhận', () => {
+    const [a] = buildAlerts({ ...empty, thoi_khoa_bieu_ky_toi: upcoming })
+    expect(a.muc_do).toBe('chu_y')
+    expect(a.tieu_de).toBe('Em có 2 lớp nhà trường xếp chưa xác nhận')
+    expect(a.chi_tiet).toContain('MTCM126.01, MTQT103.01 (5 tín chỉ, hạn xác nhận 20/12/2026)')
+    expect(a.cau_hoi).toContain('Xác nhận kết quả đăng ký')
   })
 })

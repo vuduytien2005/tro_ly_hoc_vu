@@ -455,8 +455,11 @@ async def test_schedule_marks_pending_confirmation(qlsv_mock: respx.MockRouter) 
             "lop": [row],
             "tong_tin_chi": 3,
             "so_lop_cho_xac_nhan": 1,
+            "han_xac_nhan": "2026-12-20",
         },
     )
     out = await call_tool(dao_tao.mcp, "get_current_schedule", {"ma_sv": "2411100102"})
     assert out["lop"][0]["nguon"] == "nhà trường xếp" and out["lop"][0]["cho_xac_nhan"] is True
     assert "1 lớp nhà trường xếp CHƯA xác nhận: MTCM117.02" in out["thong_bao"]
+    assert "hạn 2026-12-20" in out["thong_bao"]
+    assert (out["so_lop_cho_xac_nhan"], out["han_xac_nhan"]) == (1, "2026-12-20")

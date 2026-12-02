@@ -1,6 +1,6 @@
 // Gợi ý câu hỏi ở màn hình chat trống: ưu tiên tình trạng của chính sinh viên (từ /api/my/overview),
 // thiếu thì bù bằng câu mặc định. Mỗi câu có một chủ đề để không gợi ý hai câu cùng ý.
-import type { Overview } from './overview'
+import { pendingConfirmation, type Overview } from './overview'
 
 export interface Suggestion {
   text: string
@@ -12,6 +12,7 @@ export const MAX_SUGGESTIONS = 4
 const SCHOLARSHIP_GPA = 3.6
 
 type Topic =
+  | 'xac_nhan'
   | 'canh_bao'
   | 'tot_nghiep'
   | 'hoc_phi'
@@ -47,6 +48,13 @@ function personalFor(o: Overview): { topic: Topic; text: string }[] {
   const out: { topic: Topic; text: string }[] = []
   const t = o.bang_diem
   const g = o.tot_nghiep
+  const pending = pendingConfirmation(o)
+  if (pending) {
+    out.push({
+      topic: 'xac_nhan',
+      text: `Xác nhận ${pending.ma_lop.length} lớp nhà trường xếp cho em giúp em`,
+    })
+  }
   if (t?.canh_bao_hoc_vu) {
     out.push({
       topic: 'canh_bao',
