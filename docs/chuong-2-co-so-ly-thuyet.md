@@ -431,6 +431,8 @@ Chương 3 trình bày cách các nền tảng này được hiện thực hóa 
 
 ## Tài liệu tham khảo Chương 2
 
+> Danh mục chung cho toàn khóa luận (gộp danh mục này và bổ sung nguồn của Chương 3, 4): `docs/tai-lieu-tham-khao.md`. Khi chuyển sang Word chỉ dùng danh mục chung, bỏ danh mục riêng này.
+
 1. Anthropic. (2024). *Introducing the Model Context Protocol*. https://www.anthropic.com/news/model-context-protocol
 2. Model Context Protocol. *Specification* (các phiên bản 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25). https://modelcontextprotocol.io/specification
 3. Brooke, J. (1996). SUS: A "quick and dirty" usability scale. In *Usability Evaluation in Industry*. Taylor & Francis.

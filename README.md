@@ -21,6 +21,10 @@ Bộ thiết kế này dùng để làm dự án bằng **VS Code + Claude Code 
 | `docs/08-giao-dien.md` | Thiết kế giao diện |
 | `docs/09-danh-gia.md` | 4 nhóm thực nghiệm cho Chương 4 |
 | `docs/10-ra-soat-bao-mat.md` | Rà soát 6 quy tắc bảo mật, hạn chế đã biết |
+| `docs/phan-dau-khoa-luan.md` | Bản nháp lời cam đoan, tóm tắt (Việt/Anh), danh mục từ viết tắt |
+| `docs/chuong-1-…` → `chuong-4-…` | Bản nháp Chương 1–4 của khóa luận |
+| `docs/ket-luan.md` | Bản nháp Kết luận và hướng phát triển |
+| `docs/tai-lieu-tham-khao.md` | Danh mục tài liệu tham khảo chung |
 | `database/*.sql` | Script T-SQL tạo 2 CSDL SQL Server + dữ liệu mẫu (chạy theo thứ tự số) |
 | `backend/` | Code Python (FastAPI, MCP, RAG) — sinh dần theo từng giai đoạn |
 | `.claude/commands/` | Lệnh tắt: `/giai-doan <số>`, `/kiem-tra-bao-mat` |
