@@ -56,7 +56,9 @@ def test_forged_csrf_cookie_does_not_help(client: TestClient, student: NguoiDung
 def test_old_token_without_csrf_claim_cannot_write_via_cookie(
     client: TestClient, student: NguoiDung
 ) -> None:
-    token, _ = create_access_token(student.id, student.vai_tro)  # không có claim csrf
+    token, _ = create_access_token(
+        student.id, student.vai_tro, password_hash=student.mat_khau_hash
+    )  # không có claim csrf
     client.cookies.set(SESSION_COOKIE, token, path="/api")
     assert client.get("/api/auth/me").status_code == 200
     r = client.post("/api/conversations", json={}, headers={CSRF_HEADER: ""})

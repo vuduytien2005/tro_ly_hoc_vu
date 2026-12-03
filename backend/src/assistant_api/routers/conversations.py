@@ -5,21 +5,31 @@ Mọi truy vấn đều lọc theo `nguoi_dung_id` của tài khoản đăng nh�
 """
 
 import json
-from collections.abc import AsyncIterator, Callable
-from typing import Any
+from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import aclosing
+from datetime import timedelta
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from src.assistant_api.agent.elicitation import public_form
+from src.assistant_api.agent.followups import followups, tool_names
 from src.assistant_api.agent.intent import public_warning
-from src.assistant_api.agent.loop import DEFAULT_TITLE, AgentEvent, AgentRunner
+from src.assistant_api.agent.loop import (
+    DEFAULT_TITLE,
+    INTERRUPTED_NOTE,
+    AgentEvent,
+    AgentRunner,
+    make_title,
+)
 from src.assistant_api.agent.prompts import tool_label
 from src.assistant_api.agent.registry import HIDDEN_PARAMS, ToolRegistry
 from src.assistant_api.deps import DbSession, Now, Student
-from src.assistant_api.errors import not_found
+from src.assistant_api.errors import conflict, not_found
+from src.assistant_api.message_search import matches, snippet
 from src.assistant_api.models import (
     DanhGiaCauTraLoi,
     HanhDongChoXacNhan,
@@ -28,6 +38,7 @@ from src.assistant_api.models import (
     NguoiDung,
     TinNhan,
 )
+from src.assistant_api.rate_limit import SlidingWindow, too_many, wait_text
 from src.assistant_api.schemas import (
     ConversationIn,
     ConversationOut,
@@ -38,6 +49,7 @@ from src.assistant_api.schemas import (
     MessageOut,
     MessagesOut,
     PendingActionOut,
+    SearchHitOut,
     TraceOut,
     TraceStepOut,
 )
@@ -45,6 +57,10 @@ from src.shared.config import get_settings
 from src.shared.time import to_db, wall_clock
 
 router = APIRouter(prefix="/api", tags=["Hội thoại"])
+
+ACTION_CLOCK_SLACK = timedelta(seconds=1)  # xem discard_last_turn
+SEARCH_SCAN_LIMIT = 200  # số tin khớp tối đa đọc lên (mới nhất trước)
+SEARCH_RESULT_LIMIT = 20  # số cuộc trò chuyện trả về
 
 
 def own_conversation(db: Session, user: NguoiDung, conversation_id: int) -> HoiThoai:
@@ -54,6 +70,96 @@ def own_conversation(db: Session, user: NguoiDung, conversation_id: int) -> HoiT
     if conversation is None:
         raise not_found("KHONG_TIM_THAY_HOI_THOAI", "Không tìm thấy cuộc trò chuyện.")
     return conversation
+
+
+def discard_last_turn(db: Session, conversation: HoiThoai, message_id: int) -> None:
+    """Sửa câu hỏi vừa gửi: xóa câu hỏi `message_id` và mọi tin sau nó (trả lời, bước công cụ).
+
+    Chỉ cho sửa câu hỏi CUỐI CÙNG, và chỉ khi lượt đó chưa tạo thao tác cần xác nhận (thẻ đã
+    hiện / đã thực thi ở qlsv thì không thể "coi như chưa hỏi"). Dòng `luot_goi_cong_cu` không
+    tham chiếu tin nhắn nên giữ nguyên: sửa câu hỏi không xóa được dấu vết gọi công cụ (quy tắc 3).
+    """
+    message = db.scalar(
+        select(TinNhan).where(
+            TinNhan.id == message_id,
+            TinNhan.hoi_thoai_id == conversation.id,
+            TinNhan.vai_tro == "user",
+        )
+    )
+    if message is None:
+        raise not_found("KHONG_TIM_THAY_TIN_NHAN", "Không tìm thấy câu hỏi cần sửa.")
+    later_question = db.scalar(
+        select(TinNhan.id).where(
+            TinNhan.hoi_thoai_id == conversation.id,
+            TinNhan.vai_tro == "user",
+            TinNhan.id > message.id,
+        )
+    )
+    if later_question is not None:
+        raise conflict("CHI_SUA_CAU_HOI_CUOI", "Chỉ sửa được câu hỏi gửi gần nhất.")
+    action = db.scalar(
+        select(HanhDongChoXacNhan.id).where(
+            HanhDongChoXacNhan.hoi_thoai_id == conversation.id,
+            # Lùi 1 giây: created_at của tin nhắn làm tròn tới mili-giây, SYSDATETIME trên Windows
+            # có độ phân giải thô -> thẻ tạo SAU câu hỏi vẫn có thể mang mốc bằng/nhỏ hơn. Lệch về
+            # phía an toàn (nghi thì từ chối); lượt trước luôn cách xa hơn 1 giây (người còn gõ).
+            HanhDongChoXacNhan.created_at >= message.created_at - ACTION_CLOCK_SLACK,
+        )
+    )
+    if action is not None:
+        raise conflict(
+            "LUOT_CO_THAO_TAC",
+            "Câu hỏi này đã tạo thao tác cần xác nhận nên không sửa được, em gửi câu hỏi mới nhé.",
+        )
+    first_question = (
+        db.scalar(
+            select(TinNhan.id).where(
+                TinNhan.hoi_thoai_id == conversation.id,
+                TinNhan.vai_tro == "user",
+                TinNhan.id < message.id,
+            )
+        )
+        is None
+    )
+    if first_question and conversation.tieu_de == make_title(message.noi_dung):
+        conversation.tieu_de = DEFAULT_TITLE  # tiêu đề tự đặt -> đặt lại theo câu đã sửa
+    # Đánh giá 👍/👎 của câu trả lời cũ xóa theo ON DELETE CASCADE
+    db.execute(
+        delete(TinNhan).where(TinNhan.hoi_thoai_id == conversation.id, TinNhan.id >= message.id)
+    )
+    db.commit()
+
+
+def check_chat_rate(request: Request, user: NguoiDung) -> None:
+    """Tối đa CHAT_MAX_PER_MINUTE tin mỗi sinh viên mỗi phút (bảo vệ hạn mức LLM của cả hệ
+    thống); vượt -> 429 trước khi mở luồng, tin nhắn KHÔNG được lưu."""
+    sends: SlidingWindow = request.app.state.chat_sends
+    key = str(user.id)
+    wait = sends.retry_after(key, get_settings().chat_max_per_minute, 60)
+    if wait is not None:
+        raise too_many(
+            "GUI_QUA_NHANH",
+            f"Em gửi hơi nhanh, vui lòng đợi {wait_text(wait)} rồi hỏi tiếp nhé.",
+            wait,
+        )
+    sends.add(key)
+
+
+def last_turn_followups(request: Request, db: Session, rows: Sequence[TinNhan]) -> list[str]:
+    """Gợi ý cho câu trả lời cuối: chỉ khi tin cuối là câu trả lời đầy đủ của trợ lý (không bị
+    dừng giữa chừng); chọn theo công cụ đã gọi từ câu hỏi cuối trở đi."""
+    last = rows[-1] if rows else None
+    if last is None or last.vai_tro != "assistant" or not (last.noi_dung or "").strip():
+        return []
+    if last.noi_dung.rstrip().endswith(INTERRUPTED_NOTE):
+        return []
+    start = max((i for i, r in enumerate(rows) if r.vai_tro == "user"), default=-1)
+    used = [name for r in rows[start + 1 :] for name in tool_names(r.tool_calls)]
+    if not used:
+        return []
+    registry: ToolRegistry = request.app.state.registry
+    available = {name for name, p in registry.policies(db).items() if p.available}
+    return followups(used, available)
 
 
 def sse(event: AgentEvent) -> str:
@@ -73,6 +179,55 @@ def list_conversations(user: Student, db: DbSession) -> list[HoiThoai]:
             .order_by(HoiThoai.updated_at.desc(), HoiThoai.id.desc())
         )
     )
+
+
+@router.get(
+    "/conversations/search",
+    response_model=list[SearchHitOut],
+    summary="Tìm trong nội dung tin nhắn (không phân biệt dấu), mỗi cuộc trò chuyện một kết quả",
+)
+def search_messages(
+    user: Student,
+    db: DbSession,
+    q: Annotated[str, Query(min_length=2, max_length=100, description="Câu cần tìm")],
+) -> list[SearchHitOut]:
+    """Chỉ trong hội thoại của tài khoản đăng nhập; bỏ tin `tool` (kết quả công cụ thô)."""
+    query = " ".join(q.split())
+    if len(query) < 2:
+        return []
+    rows = db.execute(
+        select(TinNhan, HoiThoai.tieu_de)
+        .join(HoiThoai, TinNhan.hoi_thoai_id == HoiThoai.id)
+        .where(
+            HoiThoai.nguoi_dung_id == user.id,
+            TinNhan.vai_tro.in_(("user", "assistant")),
+            matches(TinNhan.noi_dung, query),
+        )
+        .order_by(TinNhan.id.desc())
+        .limit(SEARCH_SCAN_LIMIT)
+    ).all()
+    hits: list[SearchHitOut] = []
+    seen: set[int] = set()
+    for message, title in rows:
+        if message.hoi_thoai_id in seen:
+            continue  # giữ tin mới nhất của mỗi cuộc trò chuyện
+        seen.add(message.hoi_thoai_id)
+        part = snippet(message.noi_dung, query)
+        hits.append(
+            SearchHitOut(
+                hoi_thoai_id=message.hoi_thoai_id,
+                tieu_de=title,
+                tin_nhan_id=message.id,
+                vai_tro=message.vai_tro,  # type: ignore[arg-type]
+                truoc=part.before,
+                khop=part.match,
+                sau=part.after,
+                created_at=message.created_at,
+            )
+        )
+        if len(hits) == SEARCH_RESULT_LIMIT:
+            break
+    return hits
 
 
 @router.post("/conversations", response_model=ConversationOut, status_code=201, summary="Tạo mới")
@@ -113,7 +268,9 @@ def delete_conversation(conversation_id: int, user: Student, db: DbSession) -> R
     response_model=MessagesOut,
     summary="Tin nhắn user/assistant (ẩn tool), kèm trích dẫn và hành động chờ xác nhận",
 )
-def list_messages(conversation_id: int, user: Student, db: DbSession) -> MessagesOut:
+def list_messages(
+    conversation_id: int, request: Request, user: Student, db: DbSession
+) -> MessagesOut:
     conversation = own_conversation(db, user, conversation_id)
     rows = db.scalars(
         select(TinNhan)
@@ -139,6 +296,7 @@ def list_messages(conversation_id: int, user: Student, db: DbSession) -> Message
         .order_by(HanhDongChoXacNhan.id)
     ).all()
     return MessagesOut(
+        goi_y=[] if pending else last_turn_followups(request, db, rows),
         tin_nhan=[
             MessageOut(
                 id=r.id,
@@ -168,13 +326,16 @@ def list_messages(conversation_id: int, user: Student, db: DbSession) -> Message
 
 @router.post(
     "/conversations/{conversation_id}/messages",
-    summary="Gửi tin nhắn -> SSE (token, tool_start, tool_end, citations, done, error)",
+    summary="Gửi tin nhắn (sua_tu: sửa câu hỏi cuối) -> SSE (token, tool_*, citations, done)",
     response_class=StreamingResponse,
 )
 def send_message(
     conversation_id: int, body: MessageIn, request: Request, user: Student, db: DbSession, now: Now
 ) -> StreamingResponse:
-    own_conversation(db, user, conversation_id)  # kiểm tra quyền TRƯỚC khi mở luồng (lỗi -> JSON)
+    conversation = own_conversation(db, user, conversation_id)  # kiểm tra quyền TRƯỚC khi mở luồng
+    check_chat_rate(request, user)
+    if body.sua_tu is not None:  # lỗi (404/409) trả JSON, luồng chưa mở
+        discard_last_turn(db, conversation, body.sua_tu)
     runner: AgentRunner = request.app.state.runner
     session_factory: Callable[[], Session] = request.app.state.session_factory
     user_id = user.id
@@ -187,8 +348,13 @@ def send_message(
             owner = session.get(NguoiDung, user_id)
             conversation = session.get(HoiThoai, conversation_id)
             assert owner is not None and conversation is not None
-            async for event in runner.run(session, owner, conversation, body.noi_dung, now):
-                yield sse(event)
+            # aclosing: luồng bị ngắt -> đóng vòng lặp Agent TRƯỚC khi đóng phiên CSDL
+            # (để nó kịp lưu phần câu trả lời đã hiện, xem AgentRunner._guarded)
+            async with aclosing(
+                runner.run(session, owner, conversation, body.noi_dung, now)
+            ) as stream:
+                async for event in stream:
+                    yield sse(event)
 
     return StreamingResponse(
         events(),

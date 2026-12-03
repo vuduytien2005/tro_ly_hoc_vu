@@ -2,6 +2,11 @@
 và API gọi trực tiếp (/api/my/requests).
 
 Quy tắc 3 (CLAUDE.md): MỌI lần gọi công cụ đều có một dòng `luot_goi_cong_cu`.
+
+Mất kết nối giữa chừng (sinh viên bấm "Dừng", đóng tab, rớt mạng): Starlette HỦY lượt trả lời
+đang chạy ngay tại điểm `await` hiện tại. Lời gọi MCP vì vậy chạy trong vùng không bị hủy
+(`anyio.CancelScope(shield=True)`, có giới hạn thời gian của MCP client): công cụ luôn chạy xong
+và người gọi ghi được KẾT QUẢ THẬT vào nhật ký — kể cả công cụ ghi dữ liệu đã thực thi ở qlsv.
 """
 
 import json
@@ -10,6 +15,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+import anyio
 from sqlalchemy.orm import Session
 
 from src.assistant_api.mcp_client.client import McpClient, McpUnavailableError
@@ -41,7 +47,9 @@ async def invoke(
     `interaction` (luồng thẻ xác nhận): `interactive`, `input_responses`, `request_state`; server
     cần bổ sung -> trạng thái 'cho_bo_sung', yêu cầu nằm ở `extra["input_required"]`."""
     try:
-        outcome = await client.call_tool(server, name, args, **interaction)
+        # Không bị hủy giữa chừng (xem đầu file); người gọi ghi nhật ký ngay sau khi trả về
+        with anyio.CancelScope(shield=True):
+            outcome = await client.call_tool(server, name, args, **interaction)
     except McpUnavailableError as exc:
         return Outcome(
             failure(

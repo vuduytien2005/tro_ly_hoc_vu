@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { api, hasSession } from './api'
+import { clearDrafts } from './drafts'
 import type { LoginResponse, Role, User } from './types'
 
 interface AuthState {
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined)
       .finally(() => {
         queryClient.clear()
+        clearDrafts() // máy dùng chung: người sau không thấy câu hỏi đang gõ dở
         window.location.assign('/login')
       })
   }, [queryClient])

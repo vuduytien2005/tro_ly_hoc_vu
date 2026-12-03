@@ -93,3 +93,29 @@ export function formatDecimal(value: number, digits: number): string {
     maximumFractionDigits: digits,
   })
 }
+
+/**
+ * Id câu hỏi được phép sửa: câu hỏi CUỐI CÙNG của sinh viên, không phải tin Xác nhận / Hủy, và
+ * cuộc trò chuyện không còn thẻ chờ xác nhận (backend cũng kiểm tra lại, xem `sua_tu`).
+ */
+export function editableQuestionId(messages: Message[], pendingCards: number): number | null {
+  if (pendingCards > 0) return null
+  const last = messages.findLast((m) => m.vai_tro === 'user')
+  if (!last) return null
+  if (last.noi_dung.startsWith(CONFIRM_PREFIX) || last.noi_dung.startsWith(CANCEL_PREFIX))
+    return null
+  return last.id
+}
+
+/** Tham số `?tin=<id>` (bấm kết quả tìm kiếm): id tin nhắn cần cuộn tới, sai định dạng -> null. */
+export function targetMessageId(search: string): number | null {
+  const raw = new URLSearchParams(search).get('tin')
+  if (!raw || !/^\d+$/.test(raw)) return null
+  const id = Number(raw)
+  return id > 0 && Number.isSafeInteger(id) ? id : null
+}
+
+/** Đường dẫn mở cuộc trò chuyện và cuộn tới một tin nhắn (kết quả tìm kiếm). */
+export function messageLink(conversationId: number, messageId: number): string {
+  return `/chat/${conversationId}?tin=${messageId}`
+}

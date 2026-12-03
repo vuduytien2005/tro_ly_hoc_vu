@@ -430,22 +430,24 @@ def main() -> int:
                         raise
                     row = None
                     print(f"    !! {q['id']}: {first_line(text)}", flush=True)
-                    if is_daily_quota(text):
+                    # Hết hạn mức ngày, hoặc thử lại lỗi tạm thời đủ số lần mà vẫn lỗi (03/12/2026:
+                    # Gemini Flash báo 503 "high demand" hàng chục phút) -> chờ dài (--tu-cho)
+                    long_wait = is_daily_quota(text) or attempt > TRANSIENT_RETRIES
+                    if long_wait:
                         wait_s = args.tu_cho * 60
                         if wait_s <= 0 or waited_quota_s + wait_s > args.tu_cho_toi_da * 3600:
                             break
                         # Tự chờ hạn mức (--tu-cho): không tính vào số lần thử lỗi tạm thời
+                        reason = "hết hạn mức ngày" if is_daily_quota(text) else "vẫn lỗi tạm thời"
                         print(
-                            f"    (hết hạn mức ngày, tự chờ {args.tu_cho} phút rồi thử lại "
+                            f"    ({reason}, tự chờ {args.tu_cho} phút rồi thử lại "
                             f"{q['id']}; đã chờ {waited_quota_s / 3600:.1f} giờ)",
                             flush=True,
                         )
                         time.sleep(wait_s)
                         waited_quota_s += wait_s
-                        attempts -= 1
+                        attempts = 0 if not is_daily_quota(text) else attempts - 1
                         continue
-                    if attempt > TRANSIENT_RETRIES:
-                        break
                     # Quá tải tạm thời / giới hạn theo phút: chờ rồi chạy lại CẢ câu này
                     print(
                         f"    (lỗi tạm thời, chờ {TRANSIENT_WAIT_S}s rồi thử lại "

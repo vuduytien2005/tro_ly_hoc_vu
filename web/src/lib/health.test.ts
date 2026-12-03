@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { healthNotice, isRetryable, serverLabel, type HealthResponse } from './health'
+import {
+  OFFLINE_NOTICE,
+  healthNotice,
+  isRetryable,
+  serverLabel,
+  type HealthResponse,
+} from './health'
 
 const ok: HealthResponse = {
   trang_thai: 'ok',
@@ -14,8 +20,17 @@ describe('healthNotice', () => {
     expect(healthNotice(ok)).toBeNull()
   })
 
+  it('mất mạng -> báo mất mạng, đứng trước mọi thông báo khác', () => {
+    expect(healthNotice(ok, false)).toBe(OFFLINE_NOTICE)
+    expect(healthNotice(null, false)).toBe(OFFLINE_NOTICE) // không đổ lỗi cho máy chủ
+    expect(healthNotice(null, true)?.title).toBe('Mất kết nối máy chủ trợ lý')
+  })
+
   it('không gọi được /health -> mất kết nối máy chủ', () => {
-    expect(healthNotice(null)).toMatchObject({ level: 'error', title: 'Mất kết nối máy chủ trợ lý' })
+    expect(healthNotice(null)).toMatchObject({
+      level: 'error',
+      title: 'Mất kết nối máy chủ trợ lý',
+    })
   })
 
   it('thiếu mô hình hoặc khóa API -> trợ lý chưa sẵn sàng', () => {
@@ -40,6 +55,7 @@ describe('isRetryable', () => {
   it('lỗi mô hình / hệ thống / mạng thì cho thử lại, lỗi quyền thì không', () => {
     expect(isRetryable('LOI_MO_HINH_NGON_NGU')).toBe(true)
     expect(isRetryable('MAT_KET_NOI')).toBe(true)
+    expect(isRetryable('GUI_QUA_NHANH', 429)).toBe(true) // gửi quá nhanh: đợi rồi thử lại
     expect(isRetryable('HTTP_502', 502)).toBe(true)
     expect(isRetryable('KHONG_DU_QUYEN', 403)).toBe(false)
   })

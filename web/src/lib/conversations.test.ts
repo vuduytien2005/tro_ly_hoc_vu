@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   answerCopyText,
   charCounter,
+  contentOnlyHits,
+  contentSearchQuery,
   conversationText,
   dayBreaks,
   dayLabel,
@@ -10,7 +12,7 @@ import {
   groupConversations,
   normalizeSearch,
 } from './conversations'
-import type { Citation, Conversation, Message } from './types'
+import type { Citation, Conversation, Message, SearchHit } from './types'
 
 const NOW = new Date('2026-11-26T15:00:00+07:00')
 const conv = (id: number, tieu_de: string, updated_at: string): Conversation => ({
@@ -163,5 +165,27 @@ describe('dayLabel / formatTime / dayBreaks', () => {
       at(3, '2026-11-26T08:00:00+07:00'),
     ])
     expect([...breaks]).toEqual([1, 3])
+  })
+})
+
+describe('contentSearchQuery / contentOnlyHits', () => {
+  it('gộp khoảng trắng; quá ngắn -> null; cắt ở 100 ký tự', () => {
+    expect(contentSearchQuery('  học   bổng ')).toBe('học bổng')
+    expect(contentSearchQuery(' a ')).toBeNull()
+    expect(contentSearchQuery('x'.repeat(150))).toHaveLength(100)
+  })
+
+  it('bỏ cuộc trò chuyện đã hiện vì khớp tiêu đề', () => {
+    const hit = (id: number): SearchHit => ({
+      hoi_thoai_id: id,
+      tieu_de: `Cuộc ${id}`,
+      tin_nhan_id: id * 10,
+      vai_tro: 'assistant',
+      truoc: '',
+      khop: 'học bổng',
+      sau: '',
+      created_at: '2026-12-03T09:00:00+07:00',
+    })
+    expect(contentOnlyHits([hit(1), hit(2)], new Set([1])).map((h) => h.hoi_thoai_id)).toEqual([2])
   })
 })

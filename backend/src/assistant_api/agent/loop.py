@@ -19,11 +19,13 @@ lượt trước — API Claude cho phép bỏ toàn bộ khối thinking cũ; t
 được gửi lại nguyên vẹn qua `LlmTurn.assistant_message`).
 """
 
+import asyncio
 import json
 import logging
 import re
 import time
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -179,6 +181,56 @@ def last_user_text(messages: list[dict[str, Any]]) -> str | None:
         if message.get("role") == "user" and isinstance(message.get("content"), str):
             return message["content"]
     return None
+
+
+INTERRUPTED_NOTE = "_(Câu trả lời đã dừng giữa chừng.)_"
+
+
+class TurnProgress:
+    """Theo dõi một lượt đang truyền: chữ của bước hiện tại, câu trả lời đã được lưu chưa."""
+
+    # Từ các sự kiện này trở đi câu trả lời cuối đã nằm trong CSDL (_finish lưu trước khi phát)
+    ANSWERED = frozenset({"citations", "verifying", "verification", "done", "error"})
+    # Chữ trước một lời gọi công cụ đã lưu cùng tin nhắn có tool_calls -> bắt đầu đếm lại
+    NEW_STEP = frozenset({"reset_text", "tool_start", "tool_end", "pending_action"})
+
+    def __init__(self) -> None:
+        self.parts: list[str] = []
+        self.answered = False
+
+    def see(self, event: AgentEvent) -> None:
+        if event.event == "token":
+            self.parts.append(event.data["text"])
+        elif event.event in self.NEW_STEP:
+            self.parts.clear()
+        elif event.event in self.ANSWERED:
+            self.answered = True
+
+    @property
+    def text(self) -> str:
+        return "".join(self.parts)
+
+
+def interrupted_text(partial: str) -> str:
+    partial = partial.strip()
+    return f"{partial}\n\n{INTERRUPTED_NOTE}" if partial else INTERRUPTED_NOTE
+
+
+def save_interrupted(db: Session, conversation: HoiThoai, partial: str) -> None:
+    """Lưu phần câu trả lời đã hiện khi luồng bị ngắt. Không được làm hỏng việc hủy luồng:
+    lỗi CSDL ở đây chỉ ghi log."""
+    try:
+        db.rollback()  # bỏ thay đổi dở dang (nếu có) của bước đang chạy
+        db.add(
+            TinNhan(
+                hoi_thoai_id=conversation.id,
+                vai_tro="assistant",
+                noi_dung=interrupted_text(partial),
+            )
+        )
+        db.commit()
+    except Exception:
+        logger.exception("Không lưu được câu trả lời bị dừng giữa chừng")
 
 
 def make_title(content: str) -> str:
@@ -361,8 +413,12 @@ class AgentRunner:
     ) -> AsyncIterator[AgentEvent]:
         """Một tin nhắn mới của sinh viên."""
         save_user_message(db, conversation, content, set_title=True)
-        async for event in self._guarded(db, self._loop(db, user, conversation, now)):
-            yield event
+        # aclosing: luồng bị đóng -> _guarded cũng được đóng để kịp lưu phần đã trả lời
+        async with aclosing(
+            self._guarded(db, conversation, self._loop(db, user, conversation, now))
+        ) as stream:
+            async for event in stream:
+                yield event
 
     async def confirm(
         self, db: Session, user: NguoiDung, action_id: int, now: datetime
@@ -374,10 +430,14 @@ class AgentRunner:
         conversation = db.get(HoiThoai, action.hoi_thoai_id)
         assert conversation is not None
         save_user_message(db, conversation, CONFIRM_PREFIX + action.mo_ta)
-        async for event in self._guarded(
-            db, self._confirm_steps(db, user, conversation, action, now)
-        ):
-            yield event
+        # aclosing: luồng bị đóng -> _guarded cũng được đóng để kịp lưu phần đã trả lời
+        async with aclosing(
+            self._guarded(
+                db, conversation, self._confirm_steps(db, user, conversation, action, now)
+            )
+        ) as stream:
+            async for event in stream:
+                yield event
 
     async def resume(
         self,
@@ -394,18 +454,34 @@ class AgentRunner:
         assert action.yeu_cau_bo_sung is not None
         conversation = db.get(HoiThoai, action.hoi_thoai_id)
         assert conversation is not None
-        async for event in self._guarded(
-            db, self._confirm_steps(db, user, conversation, action, now, answers)
-        ):
-            yield event
+        # aclosing: luồng bị đóng -> _guarded cũng được đóng để kịp lưu phần đã trả lời
+        async with aclosing(
+            self._guarded(
+                db, conversation, self._confirm_steps(db, user, conversation, action, now, answers)
+            )
+        ) as stream:
+            async for event in stream:
+                yield event
 
     # ----- nội bộ ----------------------------------------------------------------
     @staticmethod
-    async def _guarded(db: Session, events: AsyncIterator[AgentEvent]) -> AsyncIterator[AgentEvent]:
-        """Lỗi trong lượt -> sự kiện `error` (không làm đứt luồng SSE bằng exception)."""
+    async def _guarded(
+        db: Session, conversation: HoiThoai, events: AsyncIterator[AgentEvent]
+    ) -> AsyncIterator[AgentEvent]:
+        """Lỗi trong lượt -> sự kiện `error` (không làm đứt luồng SSE bằng exception).
+
+        Luồng bị ngắt (sinh viên bấm "Dừng", đóng tab, rớt mạng) trước khi câu trả lời được lưu
+        -> lưu phần chữ đã hiện kèm ghi chú đã dừng, để tải lại trang vẫn thấy đúng như lúc dừng."""
+        progress = TurnProgress()
         try:
             async for event in events:
+                progress.see(event)
                 yield event
+        except (asyncio.CancelledError, GeneratorExit):
+            # Bị hủy (Starlette hủy khi mất kết nối) hoặc bị đóng: chỉ việc đồng bộ, không await
+            if not progress.answered:
+                save_interrupted(db, conversation, progress.text)
+            raise
         except LlmError as exc:
             db.rollback()
             yield AgentEvent("error", {"detail": str(exc), "code": "LOI_MO_HINH_NGON_NGU"})
@@ -447,6 +523,10 @@ class AgentRunner:
                 interactive=True,  # có người + giao diện -> server được phép hỏi thêm
                 **resume,
             )
+            if outcome.status != "cho_bo_sung":
+                # Ghi kết quả NGAY (trước khi gửi sự kiện): luồng có thể bị ngắt ở lần gửi kế tiếp
+                update_log(action.luot_goi, outcome, started)
+                db.commit()
             yield AgentEvent("tool_end", {"ten": name, "trang_thai": outcome.status})
             if outcome.status == "cho_bo_sung":
                 rounds = (action.yeu_cau_bo_sung or {}).get("vong", 0)

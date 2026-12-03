@@ -63,10 +63,28 @@ class ConversationOut(BaseModel):
     _tz = field_validator("created_at", "updated_at", mode="after")(_aware)
 
 
+class SearchHitOut(BaseModel):
+    """Một cuộc trò chuyện có tin nhắn khớp câu tìm; đoạn trích = truoc + khop + sau."""
+
+    hoi_thoai_id: int
+    tieu_de: str
+    tin_nhan_id: int
+    vai_tro: Literal["user", "assistant"]
+    truoc: str
+    khop: str
+    sau: str
+    created_at: datetime
+
+    _tz = field_validator("created_at", mode="after")(_aware)
+
+
 class MessageIn(BaseModel):
     noi_dung: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
     ]
+    # Sửa câu hỏi vừa gửi: id tin nhắn user CUỐI CÙNG; lượt đó (câu hỏi + trả lời) bị thay bằng
+    # `noi_dung`. Nhật ký gọi công cụ của lượt cũ GIỮ NGUYÊN (quy tắc 3).
+    sua_tu: int | None = None
 
 
 class MessageOut(BaseModel):
@@ -108,6 +126,8 @@ class ActionInputIn(BaseModel):
 class MessagesOut(BaseModel):
     tin_nhan: list[MessageOut]
     hanh_dong_cho_xac_nhan: list[PendingActionOut] = Field(default_factory=list)
+    # Gợi ý câu hỏi tiếp theo cho câu trả lời CUỐI (agent/followups.py); rỗng = không gợi ý
+    goi_y: list[str] = Field(default_factory=list)
 
 
 class TraceStepOut(BaseModel):

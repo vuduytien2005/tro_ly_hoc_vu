@@ -11,7 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from src.assistant_api.auth.cookies import CSRF_HEADER, SESSION_COOKIE
-from src.assistant_api.auth.security import decode_access_token
+from src.assistant_api.auth.security import RevokedTokens, decode_access_token, password_stamp
 from src.assistant_api.errors import forbidden, unauthorized
 from src.assistant_api.models import NguoiDung
 from src.shared.db import assistant_session_factory
@@ -70,6 +70,15 @@ def get_current_user(
     user = db.get(NguoiDung, user_id)
     if user is None:
         raise unauthorized("TOKEN_KHONG_HOP_LE", "Token đăng nhập không hợp lệ.")
+    # Thu hồi phiên: mật khẩu đã đổi (dấu `pwd` khác, kể cả token cũ không có `pwd`) hoặc token đã
+    # đăng xuất (`jti` trong danh sách thu hồi) -> phải đăng nhập lại
+    revoked: RevokedTokens = request.app.state.revoked_tokens
+    if payload.get("pwd") != password_stamp(user.mat_khau_hash) or revoked.is_revoked(
+        payload.get("jti")
+    ):
+        raise unauthorized(
+            "PHIEN_DA_THU_HOI", "Phiên đăng nhập không còn hiệu lực, vui lòng đăng nhập lại."
+        )
     if not user.dang_hoat_dong:
         raise forbidden("TAI_KHOAN_BI_KHOA", "Tài khoản đã bị khóa, liên hệ quản trị viên.")
     return user

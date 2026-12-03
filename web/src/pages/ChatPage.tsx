@@ -5,15 +5,17 @@ import {
   CircleCheck,
   GraduationCap,
   Info,
+  Pencil,
   Presentation,
   RotateCcw,
   Sparkles,
+  X,
   XCircle,
 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { AnswerText, SourceList, VerificationBadge } from '../components/chat/Answer'
-import { Composer, type Draft } from '../components/chat/Composer'
+import { COMPOSER_INPUT_ID, Composer, type Draft } from '../components/chat/Composer'
 import { Feedback } from '../components/chat/Feedback'
 import { PendingActionCard, type CardState } from '../components/chat/PendingActionCard'
 import { StatusBanner } from '../components/chat/StatusBanner'
@@ -22,14 +24,26 @@ import { TracePanel } from '../components/chat/TracePanel'
 import { Tn7Bar } from '../components/chat/Tn7Bar'
 import { FontButtons } from '../components/FontButtons'
 import { ApiError, api } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import { DEMO_PROMPTS } from '../lib/demoPrompts'
+import { draftKey } from '../lib/drafts'
+import { OFFLINE_SEND_HINT, useOnline } from '../lib/online'
 import { ACTION_AFFECTED_KEYS, OVERVIEW_QUERY } from '../lib/overview'
 import { suggestionsFor } from '../lib/suggestions'
 import { answerCopyText, dayBreaks, dayLabel, formatTime } from '../lib/conversations'
-import { CANCEL_PREFIX, CONFIRM_PREFIX, isNearBottom, unansweredQuestion } from '../lib/format'
+import {
+  CANCEL_PREFIX,
+  CONFIRM_PREFIX,
+  editableQuestionId,
+  isNearBottom,
+  targetMessageId,
+  unansweredQuestion,
+} from '../lib/format'
 import { fetchHealth, isRetryable } from '../lib/health'
 import { readPrefill } from '../lib/reminders'
 import { traceKey, useFontScale, usePresentationMode, type FontScale } from '../lib/presentation'
+import { useShortcuts } from '../lib/shortcuts'
+import { notifyIfHidden } from '../lib/tabNotice'
 import { postSse } from '../lib/sse'
 import { countMessage, useTn7Enabled, useTn7Session } from '../lib/tn7'
 import type {
@@ -54,7 +68,11 @@ interface LiveTurn {
   breakNext: boolean // có tool chen giữa -> đoạn chữ tiếp theo xuống đoạn mới
   notice: string | null // vd đang dùng mô hình dự phòng (chậm hơn)
   finished: boolean
+  stopped?: boolean // sinh viên bấm "Dừng"
 }
+
+/** Chờ backend lưu phần câu trả lời đã dừng (nó nhận ra mất kết nối gần như ngay) rồi tải lại. */
+const STOP_REFRESH_MS = 1000
 
 /** Lỗi hiển thị dưới cuộc trò chuyện; `retryText` = tin nhắn gửi lại khi bấm "Thử lại". */
 interface ChatError {
@@ -72,6 +90,8 @@ export default function ChatPage() {
   const conversationId = id ? Number(id) : null
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const online = useOnline()
 
   const [live, setLive] = useState<LiveTurn | null>(null)
   const [error, setError] = useState<ChatError | null>(null)
@@ -79,6 +99,7 @@ export default function ChatPage() {
   const [liveCards, setLiveCards] = useState<PendingAction[]>([])
   const [overrides, setOverrides] = useState<Record<string, CardOverride>>({})
   const abortRef = useRef<AbortController | null>(null)
+  const stoppedRef = useRef(false)
   const justCreatedRef = useRef<number | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   // Chỉ tự cuộn theo chữ mới khi đang ở cuối; cuộn lên đọc lại thì giữ nguyên + hiện nút xuống cuối
@@ -92,6 +113,8 @@ export default function ChatPage() {
     bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
   }, [])
   const [draft, setDraft] = useState<Draft | null>(null)
+  // Đang sửa câu hỏi vừa gửi (gắn với hội thoại: chuyển hội thoại khác thì tự bỏ)
+  const [editing, setEditing] = useState<{ convId: number; id: number } | null>(null)
 
   // Chuông nhắc việc chuyển sang /chat kèm câu hỏi soạn sẵn: đặt vào ô nhập (không tự gửi),
   // rồi xóa state để tải lại trang không đặt lại lần nữa.
@@ -159,6 +182,30 @@ export default function ChatPage() {
   useEffect(() => {
     stickRef.current = true
   }, [conversationId])
+
+  // Mở từ kết quả tìm kiếm (?tin=<id>): cuộn tới tin đó + tô sáng, KHÔNG tự cuộn xuống cuối nữa.
+  // Effect này đặt SAU effect "về cuối" ở trên nên chạy sau nó trong cùng lần vẽ.
+  const target = targetMessageId(location.search)
+  const [highlightId, setHighlightId] = useState<number | null>(null)
+  // Cập nhật state ngay trong lúc render khi có ?tin mới (mẫu "điều chỉnh state theo prop")
+  const [seenTargetKey, setSeenTargetKey] = useState<string | null>(null)
+  if (target != null && messages.data && location.key !== seenTargetKey) {
+    setSeenTargetKey(location.key)
+    if (messages.data.tin_nhan.some((m) => m.id === target)) {
+      setHighlightId(target)
+      setJumpFor(conversationId) // hiện nút "Cuộn xuống cuối"
+    }
+  }
+  useEffect(() => {
+    if (target == null || !messages.data) return
+    const el = document.getElementById(`tin-${target}`)
+    if (el) {
+      stickRef.current = false
+      el.scrollIntoView({ block: 'center' })
+    }
+    // Bỏ ?tin khỏi địa chỉ: tải lại trang / tin mới về thì không nhảy lại
+    navigate(location.pathname, { replace: true })
+  }, [target, messages.data, navigate, location.pathname])
 
   const busy = live != null && !live.finished
   /** Nút "Hỏi cán bộ" dưới câu trả lời chưa đủ căn cứ: điền sẵn ô chat, sinh viên tự gửi. */
@@ -277,13 +324,31 @@ export default function ChatPage() {
         if (controller.signal.aborted) return
         throw err
       } finally {
-        if (!controller.signal.aborted) {
+        if (controller.signal.aborted && stoppedRef.current) {
+          // Bấm "Dừng": giữ phần chữ đã hiện, backend lưu nó kèm ghi chú "đã dừng" -> tải lại
+          stoppedRef.current = false
+          setLive((t) => t && { ...t, finished: true, stopped: true })
+          await new Promise((r) => setTimeout(r, STOP_REFRESH_MS))
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['messages', convId] }),
+            queryClient.invalidateQueries({ queryKey: ['conversations'] }),
+            refreshTrace(convId),
+          ])
+          if (abortRef.current === controller) {
+            // chưa có lượt mới -> bỏ bản tạm, hiện bản đã lưu
+            setLive(null)
+            setLiveCards([])
+          }
+        } else if (!controller.signal.aborted) {
           setLive((t) => t && { ...t, finished: true })
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: ['messages', convId] }),
             queryClient.invalidateQueries({ queryKey: ['conversations'] }),
             refreshTrace(convId),
           ])
+          // Em đang ở tab khác -> báo trên tiêu đề tab (thẻ xác nhận đang chờ thì báo cần xác nhận)
+          const saved = queryClient.getQueryData<MessagesResponse>(['messages', convId])
+          notifyIfHidden(saved?.hanh_dong_cho_xac_nhan?.length ? 'confirm' : 'answer')
           setLive(null)
           setLiveCards([])
         }
@@ -292,8 +357,32 @@ export default function ChatPage() {
     [onEvent, queryClient, refreshTrace],
   )
 
+  /** Dừng câu trả lời đang viết. Công cụ đang chạy dở vẫn chạy xong và được ghi nhật ký. */
+  function stop() {
+    stoppedRef.current = true
+    abortRef.current?.abort()
+  }
+
+  function startEdit(message: Message) {
+    if (conversationId == null) return
+    setEditing({ convId: conversationId, id: message.id })
+    setDraft((d) => ({ text: message.noi_dung, n: (d?.n ?? 0) + 1 }))
+  }
+
+  function cancelEdit() {
+    setEditing(null)
+    setDraft((d) => ({ text: '', n: (d?.n ?? 0) + 1 }))
+  }
+
   async function send(text: string) {
+    if (!online) {
+      // Nút gợi ý gọi thẳng send(): mất mạng thì chỉ điền câu vào ô nhập (nháp được giữ), không gửi
+      setDraft((d) => ({ text, n: (d?.n ?? 0) + 1 }))
+      return
+    }
     let convId = conversationId
+    const edit = editing && editing.convId === convId ? editing : null
+    setEditing(null)
     if (tn7On) updateTn7(countMessage)
     stickRef.current = true // vừa gửi câu hỏi -> theo dõi câu trả lời
     setJumpFor(undefined)
@@ -305,8 +394,22 @@ export default function ChatPage() {
         justCreatedRef.current = convId
         navigate(`/chat/${convId}`, { replace: true })
       }
-      await runStream(convId, `/api/conversations/${convId}/messages`, { noi_dung: text }, text)
+      if (edit) {
+        // Ẩn ngay lượt cũ (câu hỏi + trả lời); backend xóa nó trước khi chạy lượt mới
+        queryClient.setQueryData<MessagesResponse>(
+          ['messages', convId],
+          (old) => old && { ...old, tin_nhan: old.tin_nhan.filter((m) => m.id < edit.id) },
+        )
+      }
+      await runStream(
+        convId,
+        `/api/conversations/${convId}/messages`,
+        edit ? { noi_dung: text, sua_tu: edit.id } : { noi_dung: text },
+        text,
+      )
     } catch (err) {
+      // Sửa bị từ chối (vd lượt đã tạo thao tác cần xác nhận) -> hiện lại lượt cũ
+      if (edit) queryClient.invalidateQueries({ queryKey: ['messages', convId] })
       const apiError = err instanceof ApiError ? err : null
       setError({
         text: apiError?.message ?? 'Không gửi được tin nhắn, vui lòng thử lại.',
@@ -401,6 +504,13 @@ export default function ChatPage() {
   )
   const history = messages.data?.tin_nhan ?? []
   const newDays = dayBreaks(history)
+  const editableId = busy ? null : editableQuestionId(history, cards.length)
+  const editingId = editing?.convId === conversationId ? editing.id : null
+  // Phím tắt của trang chat (phím chung ở StudentLayout): "/" vào ô nhập, Esc dừng / hủy sửa
+  useShortcuts({
+    composer: () => document.getElementById(COMPOSER_INPUT_ID)?.focus(),
+    stop: busy ? stop : editingId != null ? cancelEdit : undefined,
+  })
   const empty = conversationId == null || (messages.isSuccess && history.length === 0 && !live)
   // Lượt trước bị lỗi (vd mô hình hết hạn mức) rồi tải lại trang -> câu hỏi cuối chưa có trả lời
   const unanswered =
@@ -462,9 +572,23 @@ export default function ChatPage() {
               {history.map((m) => (
                 <Fragment key={m.id}>
                   {newDays.has(m.id) && <DayDivider label={dayLabel(m.created_at)} />}
-                  <MessageView message={m} onAskStaff={askStaff} />
+                  <div
+                    id={`tin-${m.id}`}
+                    className={m.id === highlightId ? 'search-hit scroll-mt-4' : 'scroll-mt-4'}
+                  >
+                    <MessageView
+                      message={m}
+                      onAskStaff={askStaff}
+                      editing={m.id === editingId}
+                      onEdit={m.id === editableId ? () => startEdit(m) : undefined}
+                    />
+                  </div>
                 </Fragment>
               ))}
+
+              {!live && !busy && history.at(-1)?.vai_tro === 'assistant' && (
+                <FollowUps items={messages.data?.goi_y ?? []} onPick={send} />
+              )}
 
               {live && (
                 <>
@@ -484,6 +608,9 @@ export default function ChatPage() {
                       />
                     ) : (
                       !live.finished && <TypingDots />
+                    )}
+                    {live.stopped && (
+                      <p className="mt-2 text-xs italic text-slate-500">Đã dừng câu trả lời.</p>
                     )}
                     <SourceList citations={live.citations} />
                     <VerificationBadge
@@ -556,7 +683,37 @@ export default function ChatPage() {
               )}
             </div>
           </div>
-          <Composer disabled={busy} onSend={send} draft={draft} toolbar={presenterToolbar} />
+          <Composer
+            disabled={busy}
+            onSend={send}
+            onStop={busy ? stop : undefined}
+            draft={draft}
+            sendBlocked={online ? undefined : OFFLINE_SEND_HINT}
+            draftKey={user && editingId == null ? draftKey(user.id, conversationId) : undefined}
+            toolbar={
+              <>
+                {editingId != null && (
+                  <div className="mb-2 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
+                    <Pencil size={14} className="shrink-0" />
+                    <span className="flex-1">
+                      Đang sửa câu hỏi vừa gửi: gửi đi thì câu trả lời cũ được thay bằng câu trả lời
+                      mới.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={cancelEdit}
+                      aria-label="Hủy sửa câu hỏi"
+                      title="Hủy sửa"
+                      className="rounded p-0.5 hover:bg-page hover:text-primary"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+                {presenterToolbar}
+              </>
+            }
+          />
         </div>
         {presenting && <TracePanel conversationId={conversationId} />}
       </div>
@@ -597,6 +754,25 @@ function dedupe(actions: PendingAction[]): PendingAction[] {
   return actions.filter((a) => (seen.has(a.ma) ? false : (seen.add(a.ma), true)))
 }
 
+/** Gợi ý câu hỏi tiếp theo dưới câu trả lời cuối; bấm là gửi luôn (như gõ câu đó). */
+function FollowUps({ items, onPick }: { items: string[]; onPick: (text: string) => void }) {
+  if (items.length === 0) return null
+  return (
+    <div className="mb-3 ml-11 flex flex-wrap gap-1.5" aria-label="Gợi ý câu hỏi tiếp theo">
+      {items.map((text) => (
+        <button
+          key={text}
+          type="button"
+          onClick={() => onPick(text)}
+          className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3 py-1 text-xs text-slate-600 hover:border-primary hover:text-primary"
+        >
+          <Sparkles size={12} className="shrink-0" /> {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function DayDivider({ label }: { label: string }) {
   return (
     <div className="my-4 flex items-center gap-3 text-xs text-slate-400" role="separator">
@@ -607,9 +783,20 @@ function DayDivider({ label }: { label: string }) {
   )
 }
 
-function MessageView({ message, onAskStaff }: { message: Message; onAskStaff: () => void }) {
+function MessageView({
+  message,
+  onAskStaff,
+  editing,
+  onEdit,
+}: {
+  message: Message
+  onAskStaff: () => void
+  editing?: boolean
+  onEdit?: () => void
+}) {
   const time = formatTime(message.created_at)
-  if (message.vai_tro === 'user') return <UserBubble text={message.noi_dung} time={time} />
+  if (message.vai_tro === 'user')
+    return <UserBubble text={message.noi_dung} time={time} editing={editing} onEdit={onEdit} />
   return (
     <AssistantBubble>
       <p className="mb-1 text-[11px] text-slate-400">{time}</p>
@@ -629,7 +816,17 @@ function MessageView({ message, onAskStaff }: { message: Message; onAskStaff: ()
   )
 }
 
-function UserBubble({ text, time }: { text: string; time?: string }) {
+function UserBubble({
+  text,
+  time,
+  editing,
+  onEdit,
+}: {
+  text: string
+  time?: string
+  editing?: boolean
+  onEdit?: () => void
+}) {
   // Tin hệ thống lưu khi sinh viên bấm trên thẻ xác nhận -> hiển thị dạng trạng thái
   if (text.startsWith(CONFIRM_PREFIX) || text.startsWith(CANCEL_PREFIX)) {
     const confirmed = text.startsWith(CONFIRM_PREFIX)
@@ -656,10 +853,28 @@ function UserBubble({ text, time }: { text: string; time?: string }) {
   }
   return (
     <div className="my-3 flex flex-col items-end">
-      <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-white">
+      <div
+        className={`max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-white ${
+          editing ? 'opacity-60 ring-2 ring-primary ring-offset-2' : ''
+        }`}
+      >
         {text}
       </div>
-      {time && <span className="mt-1 text-[11px] text-slate-400">{time}</span>}
+      {(time || onEdit) && (
+        <span className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
+          {onEdit && !editing && (
+            <button
+              type="button"
+              onClick={onEdit}
+              title="Sửa câu hỏi rồi hỏi lại (câu trả lời cũ được thay)"
+              className="inline-flex items-center gap-1 rounded px-1 hover:text-primary"
+            >
+              <Pencil size={12} /> Sửa
+            </button>
+          )}
+          {time}
+        </span>
+      )}
     </div>
   )
 }

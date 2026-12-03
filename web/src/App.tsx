@@ -2,12 +2,14 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import StudentLayout from './components/StudentLayout'
 import { RequireRole, homeFor, useAuth } from './lib/auth'
-import ChatPage from './pages/ChatPage'
 import LoginPage from './pages/LoginPage'
-import ProceduresPage from './pages/ProceduresPage'
-import StudyPage from './pages/StudyPage'
 
-// Trang quản trị tải riêng (có thư viện biểu đồ) -> sinh viên không phải tải phần này
+// Mỗi trang tải riêng khi mở lần đầu: trang đăng nhập không phải tải trình hiển thị markdown của
+// chat, sinh viên không phải tải thư viện biểu đồ của quản trị. Layout bọc <Outlet> bằng Suspense
+// nên thanh bên vẫn hiện trong lúc tải.
+const ChatPage = lazy(() => import('./pages/ChatPage'))
+const StudyPage = lazy(() => import('./pages/StudyPage'))
+const ProceduresPage = lazy(() => import('./pages/ProceduresPage'))
 const AdminLayout = lazy(() => import('./components/AdminLayout'))
 const OverviewPage = lazy(() => import('./pages/admin/OverviewPage'))
 const DocumentsPage = lazy(() => import('./pages/admin/DocumentsPage'))

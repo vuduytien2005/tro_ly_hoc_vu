@@ -82,6 +82,8 @@ export interface PendingAction {
 export interface MessagesResponse {
   tin_nhan: Message[]
   hanh_dong_cho_xac_nhan: PendingAction[]
+  /** Gợi ý câu hỏi tiếp theo cho câu trả lời cuối (chọn theo công cụ vừa dùng). */
+  goi_y?: string[]
 }
 
 // ----- Sự kiện SSE (docs/02 mục 5) -----
@@ -164,4 +166,16 @@ export interface RemindersResponse {
   ngay: string
   nhac_viec: Reminder[]
   nguon_loi: string[]
+}
+
+/** Kết quả tìm trong nội dung tin nhắn (GET /api/conversations/search); trích = truoc+khop+sau. */
+export interface SearchHit {
+  hoi_thoai_id: number
+  tieu_de: string
+  tin_nhan_id: number
+  vai_tro: 'user' | 'assistant'
+  truoc: string
+  khop: string
+  sau: string
+  created_at: string
 }

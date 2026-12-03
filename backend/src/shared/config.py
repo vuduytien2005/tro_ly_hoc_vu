@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     # Cookie phiên đăng nhập của web (HttpOnly). True khi chạy HTTPS (cookie chỉ gửi qua HTTPS);
     # máy dev dùng http://localhost nên để False.
     auth_cookie_secure: bool = False
+    # Giới hạn tần suất (assistant_api/rate_limit.py); 0 = tắt.
+    # Đăng nhập sai LOGIN_MAX_FAILURES lần trong LOGIN_LOCK_MINUTES phút -> tạm khóa theo email
+    login_max_failures: int = 5
+    login_lock_minutes: int = 15
+    # Mỗi sinh viên gửi tối đa CHAT_MAX_PER_MINUTE tin nhắn mỗi phút (bảo vệ hạn mức LLM)
+    chat_max_per_minute: int = 10
     internal_api_token: str
 
     # ---------- Dịch vụ ----------

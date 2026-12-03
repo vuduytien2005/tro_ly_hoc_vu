@@ -87,3 +87,123 @@ body {
 .trace-fresh {
   animation: trace-fresh 1.2s ease-out;
 }
+
+/* Tin nhắn mở từ kết quả tìm kiếm (?tin=<id>): viền vàng nhạt dần ~2,5 giây */
+@keyframes search-hit {
+  from {
+    box-shadow: 0 0 0 3px rgb(245 158 11 / 0.8);
+  }
+  to {
+    box-shadow: 0 0 0 3px rgb(245 158 11 / 0);
+  }
+}
+.search-hit {
+  border-radius: 1rem;
+  animation: search-hit 2.5s ease-out;
+}
+
+/* ---------------------------------------------------------------------------
+ * Độ tương phản chữ theo WCAG 2 AA (rà soát bằng axe-core 03/12/2026), chỉ giao diện SÁNG
+ * (giao diện tối đã đạt). Chữ thường cần tỉ lệ >= 4,5:1.
+ * - slate-500 gốc (#62748e) trên nền trang #f5f7fb chỉ đạt 4,44 -> đậm hơn một chút (5,28).
+ * - slate-400 (#90a1b9) dùng cho chữ phụ cỡ nhỏ chỉ đạt ~2,5 trên nền trắng. Trên thanh bên
+ *   nền xanh đậm nó lại đạt chuẩn -> chỉ đổi trong vùng nội dung (<main>) và hộp thoại.
+ * ------------------------------------------------------------------------- */
+@media screen {
+  html:not(.dark) {
+    --color-slate-500: #586880;
+  }
+  html:not(.dark) main .text-slate-400,
+  html:not(.dark) [role='dialog'] .text-slate-400 {
+    color: var(--color-slate-500);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Giao diện tối (lib/theme.ts bật class `dark` trên <html>).
+ * Không sửa từng component: đổi giá trị các biến màu Tailwind (`--color-*`) mà mọi
+ * lớp tiện ích đang dùng. `--color-white` thành màu "mặt thẻ" nên bg-white tự tối theo;
+ * vài lớp cần giữ trắng thật (chữ trắng, lớp phủ trắng mờ trên thanh bên) đặt lại bên dưới.
+ * Chỉ áp dụng trên màn hình: In / Lưu PDF luôn ra bản sáng.
+ * ------------------------------------------------------------------------- */
+@media screen {
+  html.dark {
+    color-scheme: dark;
+    --color-page: #0b1120;
+    --color-line: #273449;
+    --color-white: #141d2f;
+    --color-primary: #2563eb;
+    --color-primary-dark: #1d4ed8;
+    --color-ok: #6ee7b7;
+    --color-ok-bg: #062a20;
+    --color-warn: #fdba74;
+    --color-warn-bg: #33190a;
+    --color-err: #fca5a5;
+    --color-err-bg: #3a1114;
+    /* Chữ xám trên nền tối: sáng dần lên (500 ≈ 400 sáng, 800 ≈ 100 sáng) */
+    --color-slate-50: #1b2539;
+    --color-slate-500: oklch(70.4% 0.04 256.788);
+    --color-slate-600: oklch(86.9% 0.022 252.894);
+    --color-slate-700: oklch(92.9% 0.013 255.508);
+    --color-slate-800: oklch(96.8% 0.007 247.896);
+  }
+
+  /* Phải giữ trắng thật */
+  .dark .text-white,
+  .dark .hover\:text-white:hover {
+    color: #fff;
+  }
+  .dark .bg-white\/10,
+  .dark .hover\:bg-white\/10:hover {
+    background-color: rgb(255 255 255 / 0.1);
+  }
+  .dark .bg-white\/15 {
+    background-color: rgb(255 255 255 / 0.15);
+  }
+  .dark .border-white\/10 {
+    border-color: rgb(255 255 255 / 0.1);
+  }
+  .dark .ring-white\/30,
+  .dark .focus-within\:ring-white\/30:focus-within {
+    --tw-ring-color: rgb(255 255 255 / 0.3);
+  }
+  .dark [role='switch'] > .bg-white {
+    background-color: #fff;
+  }
+
+  /* Xanh đậm (navy) vẫn là nền thanh bên; khi làm màu chữ tiêu đề thì đổi sang sáng */
+  .dark .text-navy,
+  .dark .hover\:text-navy:hover {
+    color: #dbe4f5;
+  }
+  .dark .bg-navy\/10 {
+    background-color: rgb(255 255 255 / 0.08);
+  }
+
+  /* Chữ xanh (liên kết, nút phụ) sáng hơn cho đủ tương phản trên nền tối */
+  .dark .text-primary,
+  .dark .hover\:text-primary:hover,
+  .dark .group:hover .group-hover\:text-primary,
+  .dark .prose-chat a:not(.cite) {
+    color: #7cb0ff;
+  }
+
+  /* bg-slate-100 dùng cho nhãn trạng thái, thanh tiến độ (slate-100 giữ sáng vì chữ trên nền tối dùng nó) */
+  .dark .bg-slate-100 {
+    background-color: #1f2a40;
+  }
+
+  .dark .trace-fresh {
+    animation-name: trace-fresh-dark;
+  }
+}
+
+@keyframes trace-fresh-dark {
+  from {
+    box-shadow: 0 0 0 3px rgb(245 158 11 / 0.7);
+    background-color: rgb(120 53 15);
+  }
+  to {
+    box-shadow: 0 0 0 0 rgb(245 158 11 / 0);
+  }
+}

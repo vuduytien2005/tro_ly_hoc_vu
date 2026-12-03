@@ -11,6 +11,14 @@
       rel="stylesheet"
     />
     <title>Trợ lý học vụ</title>
+    <script>
+      // Đặt giao diện sáng/tối trước khi React chạy, khỏi nháy trắng (xem src/lib/theme.ts)
+      try {
+        var t = localStorage.getItem('tlhv_giao_dien')
+        if (t === 'dark' || (t === null && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.classList.add('dark')
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

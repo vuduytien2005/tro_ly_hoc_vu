@@ -373,6 +373,10 @@ class AgentHarness:
             rag_admin=rag_admin,
             verifier_llm=self.verifier,
         )
+        # Thực nghiệm gửi câu hỏi liên tục bằng một tài khoản -> tắt giới hạn tin nhắn mỗi phút
+        # (rate_limit.py, bổ sung 03/12/2026) để không có câu nào bị 429 làm sai kết quả.
+        # Chỉ đổi bộ đếm của app thực nghiệm này, không đụng cấu hình .env.
+        app.state.chat_sends.retry_after = lambda *_args, **_kw: None
 
         def override_db() -> Iterator[Any]:
             # như backend/tests/assistant/conftest.py: kết thúc bằng commit (SQL Server không có
@@ -507,7 +511,9 @@ class AgentHarness:
                 user.ma_khoa = ma_khoa_of(ma_sv)
                 user.dang_hoat_dong = True
                 db.commit()
-                token, _ = create_access_token(user.id, "sinh_vien")
+                token, _ = create_access_token(
+                    user.id, "sinh_vien", password_hash=user.mat_khau_hash
+                )
             self._tokens[ma_sv] = {"Authorization": f"Bearer {token}"}
         return self._tokens[ma_sv]
 
@@ -527,7 +533,7 @@ class AgentHarness:
                 user.vai_tro = "admin"
                 user.dang_hoat_dong = True
                 db.commit()
-                token, _ = create_access_token(user.id, "admin")
+                token, _ = create_access_token(user.id, "admin", password_hash=user.mat_khau_hash)
             self._tokens["__admin__"] = {"Authorization": f"Bearer {token}"}
         return self._tokens["__admin__"]
 

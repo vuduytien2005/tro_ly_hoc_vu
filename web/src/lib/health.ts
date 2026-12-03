@@ -32,7 +32,19 @@ export function serverLabel(name: string): string {
  * `health` = null khi không gọi được /health (assistant_api tắt hoặc mất mạng).
  * Trả null khi mọi thứ bình thường -> không hiện banner.
  */
-export function healthNotice(health: HealthResponse | null): HealthNotice | null {
+/** Thiết bị mất mạng: đứng trước mọi thông báo khác (lúc này /health cũng lỗi, nhưng lỗi là ở
+ * mạng của em chứ không phải máy chủ trợ lý). */
+export const OFFLINE_NOTICE: HealthNotice = {
+  level: 'error',
+  title: 'Thiết bị đang mất mạng',
+  detail: 'Câu em đang gõ vẫn được giữ lại. Có mạng lại thì em bấm Gửi nhé.',
+}
+
+export function healthNotice(
+  health: HealthResponse | null,
+  online: boolean = true,
+): HealthNotice | null {
+  if (!online) return OFFLINE_NOTICE
   if (health == null) {
     return {
       level: 'error',
@@ -71,5 +83,8 @@ export async function fetchHealth(): Promise<HealthResponse | null> {
 /** Lỗi khiến sinh viên nên bấm "Thử lại" (không phải lỗi do yêu cầu sai / không có quyền). */
 export function isRetryable(code: string | undefined, status?: number): boolean {
   if (status != null && status >= 500) return true
-  return ['LOI_MO_HINH_NGON_NGU', 'LOI_HE_THONG', 'MAT_KET_NOI'].includes(code ?? '')
+  // GUI_QUA_NHANH (429, giới hạn tin nhắn mỗi phút): đợi chút rồi bấm "Thử lại" là gửi được
+  return ['LOI_MO_HINH_NGON_NGU', 'LOI_HE_THONG', 'MAT_KET_NOI', 'GUI_QUA_NHANH'].includes(
+    code ?? '',
+  )
 }

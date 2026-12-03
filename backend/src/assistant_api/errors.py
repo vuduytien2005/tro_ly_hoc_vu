@@ -9,6 +9,7 @@ class ApiError(Exception):
         self.code = code
         self.message = message
         self.status = int(status)
+        self.headers: dict[str, str] | None = None  # vd Retry-After của lỗi 429
 
 
 def unauthorized(code: str, message: str) -> ApiError:

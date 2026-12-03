@@ -84,13 +84,33 @@ Test: `tests/assistant/test_verifier.py`, `tests/assistant/test_agent_loop.py` (
   đường nội bộ có token như trước. Test: `tests/assistant/test_knowledge.py`,
   `tests/rag/test_knowledge.py`, `tests/rag/test_quy_che_server.py` (kho).
 
+## Bổ sung 03/12/2026 — lượt bị ngắt giữa chừng (quy tắc 3)
+- **Lỗ hổng tìm thấy:** khi trình duyệt ngắt kết nối (đóng tab, rớt mạng) đúng lúc đang chờ MCP trả kết quả, Starlette hủy lượt tại `await` → dòng `luot_goi_cong_cu` của lời gọi đó không được ghi (bước xác nhận: dòng nhật ký giữ trạng thái cũ dù công cụ ghi có thể đã thực thi ở qlsv).
+- **Đã sửa:** lời gọi MCP không bị hủy giữa chừng (`anyio.CancelScope(shield=True)` trong `agent/executor.py::invoke`), người gọi ghi nhật ký ngay sau khi có kết quả, trước điểm chờ kế tiếp; bước xác nhận ghi kết quả trước khi phát sự kiện. Đồng thời phần câu trả lời đã hiện được lưu kèm ghi chú "đã dừng" (nút "Dừng" ở giao diện). Test: `tests/assistant/test_interrupt.py::test_tool_call_survives_cancellation`, `test_stop_mid_answer_saves_partial_and_keeps_log`, `test_cancelled_while_waiting_for_llm_saves_partial`.
+
+## Bổ sung 03/12/2026 — giới hạn tần suất (chống dò mật khẩu, chống spam)
+- **Lỗ hổng tìm thấy:** API không giới hạn số lần đăng nhập sai (dò mật khẩu không giới hạn) và số tin nhắn gửi (một tài khoản có thể làm cạn hạn mức LLM của cả hệ thống).
+- **Đã sửa** (`assistant_api/rate_limit.py`, cửa sổ trượt trong bộ nhớ, ngưỡng đọc từ `.env`, 0 = tắt):
+  - Đăng nhập sai `LOGIN_MAX_FAILURES` (5) lần trong `LOGIN_LOCK_MINUTES` (15) phút → 429 `DANG_NHAP_SAI_QUA_NHIEU` + `Retry-After`; khi đang khóa thì đúng mật khẩu cũng phải chờ (chặn TRƯỚC khi kiểm tra mật khẩu). Khóa **theo email** (chữ thường), kể cả email không tồn tại → mã 429 không làm lộ email nào có thật. Đăng nhập đúng → xóa số lần sai.
+  - Gửi tin nhắn (kể cả sửa câu hỏi) quá `CHAT_MAX_PER_MINUTE` (10) tin/phút/sinh viên → 429 `GUI_QUA_NHANH` trước khi mở luồng; tin nhắn không được lưu, không gọi LLM, không gọi công cụ. Giao diện hiện thông báo kèm nút "Thử lại".
+  - Test: `tests/assistant/test_rate_limit.py`.
+
+## Bổ sung 03/12/2026 — thu hồi phiên đăng nhập
+- **Lỗ hổng tìm thấy:** đăng xuất chỉ xóa cookie; JWT bị lộ (chép cookie, lộ header) vẫn dùng được tới khi hết hạn (`JWT_EXPIRE_MINUTES`, 8 giờ). Đổi mật khẩu sau khi nghi bị lộ cũng KHÔNG đá được phiên của kẻ gian.
+- **Đã sửa** (không đổi CSDL, `auth/security.py`, `deps.py::get_current_user`):
+  - Token có `pwd` = dấu mật khẩu lúc đăng nhập (16 ký tự hex của SHA-256 trên chuỗi băm bcrypt; JWT chỉ ký, không mã hóa nên không đưa chuỗi băm vào). Mỗi request so với mật khẩu hiện tại trong CSDL → **đổi mật khẩu hoặc quản trị viên đặt lại mật khẩu làm MỌI phiên cũ mất hiệu lực** (401 `PHIEN_DA_THU_HOI`), kể cả sau khi khởi động lại server. Trình duyệt vừa đổi mật khẩu nhận cookie phiên mới nên không bị đăng xuất.
+  - Token có `jti`; `POST /api/auth/logout` ghi `jti` của token gửi kèm (header hoặc cookie) vào danh sách thu hồi (`RevokedTokens`, giữ tới khi token hết hạn) → token đã đăng xuất không dùng lại được dù bị chép.
+  - Token cấp trước bản nâng cấp (không có `pwd`) bị từ chối → người dùng đăng nhập lại một lần.
+  - Test: `tests/assistant/test_session_revocation.py`.
+
 ## Hạn chế đã biết (chấp nhận trong phạm vi khóa luận)
 - Chỉ dùng phần cấp/kiểm token của OAuth 2.1: assistant_api vừa là client vừa là authorization server, không có luồng ủy quyền người dùng (authorization code + PKCE) vì người dùng đã đăng nhập vào assistant_api. MCP server được thêm vẫn nhận được `X-Internal-Token` nếu quản trị viên tự cấu hình cho nó; token qlsv_api là bí mật riêng của các server do trường triển khai.
 - `readOnlyHint` do server tự khai báo, chỉ là gợi ý; mức rủi ro thật do quản trị viên đặt.
-- ~~JWT lưu trong `localStorage`~~ — đã khắc phục 23/11/2026 (xem mục cookie HttpOnly bên dưới). Còn lại: đăng xuất chỉ xóa cookie, JWT đã lộ (nếu có) vẫn dùng được tới khi hết hạn (không có danh sách thu hồi).
+- ~~JWT lưu trong `localStorage`~~ — đã khắc phục 23/11/2026 (xem mục cookie HttpOnly bên dưới). ~~Đăng xuất chỉ xóa cookie, JWT đã lộ vẫn dùng được tới khi hết hạn~~ — đã khắc phục 03/12/2026 (mục "thu hồi phiên"). Còn lại: danh sách thu hồi khi đăng xuất nằm trong bộ nhớ → khởi động lại assistant_api thì token đã đăng xuất mà chưa hết hạn dùng lại được (đổi mật khẩu thì vẫn chặn được vì dấu mật khẩu nằm ở CSDL).
 - ~~Thẻ xác nhận không ai bấm vẫn ở trạng thái `cho` sau khi hết hạn~~ — đã khắc phục 23/11/2026 bằng việc nền `expire_stale_actions` (test: `test_actions.py::test_sweeper_*`). Hạn vẫn được kiểm tra lúc bấm, nên việc nền tắt (`ACTION_SWEEP_SECONDS=0`) cũng không mở lỗ hổng.
 - Tên văn bản / số Điều (do quản trị viên nhập khi tải lên) nằm ngoài thẻ `<tai_lieu>`; quản trị viên là người tin cậy.
 - `docs` OpenAPI của qlsv_api và MCP chỉ mở ở `127.0.0.1`.
+- Bộ đếm giới hạn tần suất nằm trong bộ nhớ của một tiến trình: khởi động lại assistant_api là mất đếm; chạy nhiều tiến trình/máy cần kho dùng chung (vd Redis). Khóa theo email cho phép người khác cố tình làm khóa tạm một tài khoản (tối đa `LOGIN_LOCK_MINUTES` phút) — chọn đánh đổi này vì sau proxy mọi request đều từ `127.0.0.1` nên không khóa theo IP được.
 
 ## Bổ sung 23/11/2026 — Đăng nhập bằng cookie HttpOnly + chống CSRF
 Trước đây web giữ JWT trong `localStorage` -> một lỗi XSS là lấy được token. Nay:

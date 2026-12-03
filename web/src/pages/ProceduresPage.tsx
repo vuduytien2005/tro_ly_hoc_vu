@@ -150,8 +150,12 @@ export default function ProceduresPage() {
             </ul>
           )}
         </div>
-        {list.data?.thong_bao && (
-          <p className="mt-3 text-xs text-slate-400">{list.data.thong_bao}</p>
+        {/* Không hiện `thong_bao` của công cụ list_my_requests: câu đó viết cho trợ lý đọc
+            ("Sinh viên có ... đơn") và trùng với khung trống ở trên khi chưa có đơn */}
+        {list.data && list.data.don.length > 0 && (
+          <p className="mt-3 text-xs text-slate-400">
+            Em có {list.data.don.length} yêu cầu{filter ? ' ở trạng thái này' : ''}.
+          </p>
         )}
       </div>
 

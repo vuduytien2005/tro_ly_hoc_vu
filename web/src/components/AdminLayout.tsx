@@ -17,15 +17,17 @@ import {
   X,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { countBadge } from '../lib/admin'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import ChangePasswordDialog from './ChangePasswordDialog'
 import ErrorBoundary from './ErrorBoundary'
+import { PageLoading } from './PageLoading'
 import { useFontScale } from '../lib/presentation'
 import { FontButtons } from './FontButtons'
+import { ThemeButton } from './ThemeButton'
 
 /** Đơn mới chưa xử lý (khóa nằm dưới ['admin','requests'] -> xử lý đơn xong là tự cập nhật). */
 function usePendingRequests(): number | undefined {
@@ -77,6 +79,7 @@ export default function AdminLayout() {
             <ShieldCheck size={20} />
           </div>
           <span className="flex-1 font-semibold text-white">Quản trị</span>
+          <ThemeButton />
           <button
             onClick={() => setOpenOn(null)}
             aria-label="Đóng menu"
@@ -154,7 +157,9 @@ export default function AdminLayout() {
               <FontButtons scale={fontScale} onScale={setFontScale} />
             </div>
             <ErrorBoundary resetKey={location.pathname}>
-              <Outlet />
+              <Suspense fallback={<PageLoading />}>
+                <Outlet />
+              </Suspense>
             </ErrorBoundary>
           </div>
         </main>

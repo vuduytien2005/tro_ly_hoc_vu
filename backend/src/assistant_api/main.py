@@ -21,10 +21,12 @@ from src.assistant_api.agent.actions import expire_stale_actions
 from src.assistant_api.agent.llm import LLM, LiteLlm, llm_key_present
 from src.assistant_api.agent.loop import AgentRunner
 from src.assistant_api.agent.registry import ToolRegistry
+from src.assistant_api.auth.security import RevokedTokens
 from src.assistant_api.errors import ApiError
 from src.assistant_api.mcp_client.client import McpClient
 from src.assistant_api.qlsv_directory import QlsvDirectory
 from src.assistant_api.rag_admin import RagAdminClient
+from src.assistant_api.rate_limit import SlidingWindow
 from src.assistant_api.routers import (
     actions,
     admin,
@@ -64,8 +66,12 @@ async def sweep_expired_actions(session_factory: Callable[[], Session], interval
         await asyncio.sleep(interval)
 
 
-def error_response(status: int, detail: str, code: str) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"detail": detail, "code": code})
+def error_response(
+    status: int, detail: str, code: str, headers: dict[str, str] | None = None
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status, content={"detail": detail, "code": code}, headers=headers
+    )
 
 
 def default_verifier(llm: LLM | None) -> LLM | None:
@@ -126,6 +132,10 @@ def create_app(
         version="0.8.0",
         lifespan=lifespan,
     )
+    # Bộ đếm giới hạn tần suất (rate_limit.py): gắn với app -> mỗi app (mỗi test) một bộ riêng
+    app.state.login_failures = SlidingWindow()
+    app.state.chat_sends = SlidingWindow()
+    app.state.revoked_tokens = RevokedTokens()  # jti đã đăng xuất (auth/security.py)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],
@@ -135,7 +145,7 @@ def create_app(
 
     @app.exception_handler(ApiError)
     async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
-        return error_response(exc.status, exc.message, exc.code)
+        return error_response(exc.status, exc.message, exc.code, exc.headers)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:

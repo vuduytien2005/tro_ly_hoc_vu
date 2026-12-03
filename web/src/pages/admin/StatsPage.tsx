@@ -29,6 +29,7 @@ import type { SafetyStats, Stats } from '../../lib/adminTypes'
 import { ApiError, api } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { downloadStatsCsv } from '../../lib/statsCsv'
+import { useTheme } from '../../lib/theme'
 import {
   ACTION_SEGMENTS,
   CALL_SEGMENTS,
@@ -40,9 +41,15 @@ import {
 
 const PRIMARY = '#1D4ED8'
 const ERROR = '#B91C1C'
+/** Màu lưới / chữ trục biểu đồ theo giao diện sáng / tối (Recharts nhận màu cụ thể). */
+const CHART = {
+  light: { grid: '#E3E8F0', tick: '#64748B' },
+  dark: { grid: '#273449', tick: '#94A3B8' },
+} as const
 
 export default function StatsPage() {
   const [range, setRange] = useState({ tu: '', den: '' })
+  const chart = CHART[useTheme()[0]]
   const stats = useQuery({
     queryKey: ['admin', 'stats', range],
     queryFn: () => api<Stats>(`/api/admin/stats${toQuery(range)}`),
@@ -120,14 +127,14 @@ export default function StatsPage() {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={s.theo_ngay} margin={{ left: -20, right: 8 }}>
-                    <CartesianGrid stroke="#E3E8F0" vertical={false} />
+                    <CartesianGrid stroke={chart.grid} vertical={false} />
                     <XAxis
                       dataKey="ngay"
                       tickFormatter={(v: string) => v.slice(8, 10) + '/' + v.slice(5, 7)}
-                      tick={{ fontSize: 12 }}
+                      tick={{ fontSize: 12, fill: chart.tick }}
                       minTickGap={16}
                     />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: chart.tick }} />
                     <Tooltip
                       labelFormatter={(v) => formatDate(String(v))}
                       formatter={(v) => [v, 'Câu hỏi']}
@@ -156,13 +163,17 @@ export default function StatsPage() {
                       layout="vertical"
                       margin={{ left: 10, right: 16 }}
                     >
-                      <CartesianGrid stroke="#E3E8F0" horizontal={false} />
-                      <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} />
+                      <CartesianGrid stroke={chart.grid} horizontal={false} />
+                      <XAxis
+                        type="number"
+                        allowDecimals={false}
+                        tick={{ fontSize: 12, fill: chart.tick }}
+                      />
                       <YAxis
                         type="category"
                         dataKey="ten_cong_cu"
                         width={170}
-                        tick={{ fontSize: 12 }}
+                        tick={{ fontSize: 12, fill: chart.tick }}
                       />
                       <Tooltip
                         formatter={(v, name) => [v, name === 'so_loi' ? 'Lỗi/từ chối' : 'Số lượt']}

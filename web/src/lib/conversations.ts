@@ -1,5 +1,5 @@
 import { citationLocation, formatDateTime } from './format'
-import type { Citation, Conversation, Message } from './types'
+import type { Citation, Conversation, Message, SearchHit } from './types'
 
 /** Chuẩn hóa để tìm kiếm: bỏ dấu tiếng Việt (đ -> d), chữ thường, gộp khoảng trắng. */
 export function normalizeSearch(text: string): string {
@@ -146,4 +146,18 @@ export function dayBreaks(messages: { id: number; created_at: string }[]): Set<n
     previous = day
   }
   return out
+}
+
+/** Độ dài tối thiểu để tìm trong nội dung tin nhắn (khớp `min_length` của backend). */
+export const CONTENT_SEARCH_MIN = 2
+
+/** Câu tìm gửi backend, hoặc null khi quá ngắn (gộp khoảng trắng như backend). */
+export function contentSearchQuery(query: string): string | null {
+  const q = query.split(/\s+/).filter(Boolean).join(' ')
+  return q.length >= CONTENT_SEARCH_MIN ? q.slice(0, 100) : null
+}
+
+/** Bỏ các cuộc trò chuyện đã hiện vì khớp tiêu đề (tránh hiện hai lần). */
+export function contentOnlyHits(hits: SearchHit[], shownIds: Set<number>): SearchHit[] {
+  return hits.filter((h) => !shownIds.has(h.hoi_thoai_id))
 }

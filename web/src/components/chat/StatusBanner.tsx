@@ -1,17 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
 import { fetchHealth, healthNotice } from '../../lib/health'
+import { useOnline } from '../../lib/online'
 
-/** Banner trạng thái hệ thống trên trang chat: đọc /health mỗi 30 giây. */
+/** Banner trạng thái hệ thống trên trang chat: đọc /health mỗi 30 giây; mất mạng thì báo ngay. */
 export function StatusBanner() {
+  const online = useOnline()
   const health = useQuery({
     queryKey: ['health'],
     queryFn: fetchHealth,
     refetchInterval: 30_000,
     retry: false,
   })
-  if (health.isPending) return null
-  const notice = healthNotice(health.data ?? null)
+  if (health.isPending && online) return null
+  const notice = healthNotice(health.data ?? null, online)
   if (!notice) return null
 
   const isError = notice.level === 'error'

@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   citationLocation,
   citationNumber,
+  editableQuestionId,
   formatRemaining,
   isNearBottom,
+  messageLink,
+  targetMessageId,
   linkCitations,
   unansweredQuestion,
 } from './format'
@@ -79,6 +82,49 @@ describe('unansweredQuestion', () => {
     expect(unansweredQuestion([msg('user', 'Hỏi'), msg('assistant', 'Đáp')])).toBeNull()
     expect(unansweredQuestion([msg('user', 'Xác nhận: Nộp đơn')])).toBeNull()
     expect(unansweredQuestion([msg('user', 'Hủy: Nộp đơn')])).toBeNull()
+  })
+})
+
+describe('editableQuestionId', () => {
+  const msg = (id: number, vai_tro: Message['vai_tro'], noi_dung: string): Message => ({
+    id,
+    vai_tro,
+    noi_dung,
+    trich_dan: null,
+    danh_gia: null,
+    created_at: '2026-12-03T09:00:00+07:00',
+  })
+
+  it('câu hỏi cuối của sinh viên (kể cả chưa có trả lời) -> id của nó', () => {
+    const history = [msg(1, 'user', 'A'), msg(2, 'assistant', 'a'), msg(3, 'user', 'B')]
+    expect(editableQuestionId(history, 0)).toBe(3)
+    expect(editableQuestionId([...history, msg(4, 'assistant', 'b')], 0)).toBe(3)
+  })
+
+  it('còn thẻ chờ xác nhận, tin Xác nhận / Hủy, hoặc chưa có câu hỏi -> null', () => {
+    expect(
+      editableQuestionId([msg(1, 'user', 'Đăng ký'), msg(2, 'assistant', 'Thẻ')], 1),
+    ).toBeNull()
+    expect(editableQuestionId([msg(1, 'user', 'Xác nhận: Nộp đơn')], 0)).toBeNull()
+    expect(editableQuestionId([msg(1, 'user', 'Hủy: Nộp đơn')], 0)).toBeNull()
+    expect(editableQuestionId([], 0)).toBeNull()
+  })
+})
+
+describe('targetMessageId / messageLink', () => {
+  it('đọc ?tin=<id> hợp lệ; thiếu, sai, số 0, số âm -> null', () => {
+    expect(targetMessageId(messageLink(5, 42).split('?')[1])).toBe(42)
+    expect(targetMessageId('?tin=42&x=1')).toBe(42)
+    for (const bad of [
+      '',
+      '?tin=',
+      '?tin=abc',
+      '?tin=0',
+      '?tin=-3',
+      '?tin=1.5',
+      '?tin=99999999999999999',
+    ])
+      expect(targetMessageId(bad)).toBeNull()
   })
 })
 

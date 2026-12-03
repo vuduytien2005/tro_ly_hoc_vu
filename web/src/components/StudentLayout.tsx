@@ -14,17 +14,24 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { api } from '../lib/api'
 import { conversationText, exportFileName, groupConversations } from '../lib/conversations'
 import { useAuth } from '../lib/auth'
 import { countBadge } from '../lib/admin'
 import { useRequestUpdates } from '../lib/requestUpdates'
+import { useShortcuts } from '../lib/shortcuts'
 import ChangePasswordDialog from './ChangePasswordDialog'
 import ErrorBoundary from './ErrorBoundary'
+import { PageLoading } from './PageLoading'
 import { RemindersBell } from './RemindersBell'
+import { MessageSearchResults } from './MessageSearchResults'
+import { ShortcutsDialog } from './ShortcutsDialog'
+import { ThemeButton } from './ThemeButton'
 import type { Conversation, MessagesResponse } from '../lib/types'
+
+const SEARCH_INPUT_ID = 'sidebar-search'
 
 export default function StudentLayout() {
   // Menu trượt (màn hình nhỏ) gắn với trang đang mở -> chuyển trang là tự đóng
@@ -32,9 +39,21 @@ export default function StudentLayout() {
   const [openOn, setOpenOn] = useState<string | null>(null)
   const open = openOn === location.pathname
   const setOpen = (value: boolean) => setOpenOn(value ? location.pathname : null)
+  const navigate = useNavigate()
+  const [showShortcuts, setShowShortcuts] = useState(false)
+  // Phím tắt chung (Esc và "/" do trang chat xử lý); xem lib/shortcuts.ts
+  useShortcuts({
+    search: () => {
+      setOpen(true) // màn hình nhỏ: mở menu trượt để thấy ô tìm
+      requestAnimationFrame(() => document.getElementById(SEARCH_INPUT_ID)?.focus())
+    },
+    newChat: () => navigate('/chat'),
+    help: () => setShowShortcuts(true),
+  })
 
   return (
     <div className="flex h-full print:block print:h-auto">
+      {showShortcuts && <ShortcutsDialog onClose={() => setShowShortcuts(false)} />}
       {/* Màn hình nhỏ: sidebar thành menu trượt */}
       {open && (
         <div
@@ -63,7 +82,9 @@ export default function StudentLayout() {
         </header>
         <main className="min-h-0 flex-1 print:overflow-visible">
           <ErrorBoundary resetKey={location.pathname}>
-            <Outlet />
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
           </ErrorBoundary>
         </main>
       </div>
@@ -85,11 +106,15 @@ function Sidebar({ onClose }: { onClose: () => void }) {
   return (
     <div className="flex h-full flex-col bg-navy text-slate-200">
       <div className="flex h-16 items-center gap-3 px-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-accent">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-accent">
           <GraduationCap size={20} />
         </div>
-        <span className="flex-1 font-semibold text-white">Trợ lý học vụ</span>
-        <RemindersBell onNavigate={onClose} />
+        <span className="flex-1 whitespace-nowrap font-semibold text-white">Trợ lý học vụ</span>
+        {/* Hai nút sát nhau (không cách gap-3) để tiêu đề không bị xuống dòng */}
+        <div className="-mr-2 flex">
+          <ThemeButton />
+          <RemindersBell onNavigate={onClose} />
+        </div>
         <button
           onClick={onClose}
           aria-label="Đóng menu"
@@ -113,10 +138,11 @@ function Sidebar({ onClose }: { onClose: () => void }) {
           <label className="mb-3 flex h-10 items-center gap-2 rounded-[10px] bg-white/10 px-3 text-sm focus-within:ring-2 focus-within:ring-white/30">
             <Search size={16} className="shrink-0 opacity-70" />
             <input
+              id={SEARCH_INPUT_ID}
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm cuộc trò chuyện"
+              placeholder="Tìm tiêu đề, nội dung tin nhắn"
               aria-label="Tìm cuộc trò chuyện"
               className="min-w-0 flex-1 bg-transparent text-white placeholder:text-slate-400 outline-none"
             />
@@ -127,7 +153,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
           <p className="px-2 text-sm text-slate-400">Chưa có cuộc trò chuyện nào.</p>
         )}
         {search && groups.length === 0 && (
-          <p className="px-2 text-sm text-slate-400">Không tìm thấy cuộc trò chuyện nào.</p>
+          <p className="mb-3 px-2 text-sm text-slate-400">Không có tiêu đề nào khớp.</p>
         )}
         {groups.map((g) => (
           <div key={g.label} className="mb-3">
@@ -141,6 +167,13 @@ function Sidebar({ onClose }: { onClose: () => void }) {
             </ul>
           </div>
         ))}
+        {search && (
+          <MessageSearchResults
+            query={search}
+            shownIds={new Set(groups.flatMap((g) => g.items.map((c) => c.id)))}
+            onPick={onClose}
+          />
+        )}
       </nav>
 
       <div className="space-y-1 border-t border-white/10 p-3">

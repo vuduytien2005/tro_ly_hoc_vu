@@ -13,6 +13,7 @@ Hủy nhận cả thẻ 'cho' và 'cho_bo_sung'.
 """
 
 from collections.abc import AsyncIterator, Callable
+from contextlib import aclosing
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
@@ -92,8 +93,11 @@ def _stream(
         with session_factory() as session:
             owner = session.get(NguoiDung, user_id)
             assert owner is not None
-            async for event in run(session, owner):
-                yield sse(event)
+            # aclosing: luồng bị ngắt -> đóng vòng lặp Agent TRƯỚC khi đóng phiên CSDL
+            # (để nó kịp lưu phần câu trả lời đã hiện, xem AgentRunner._guarded)
+            async with aclosing(run(session, owner)) as stream:
+                async for event in stream:
+                    yield sse(event)
 
     return StreamingResponse(
         events(),
