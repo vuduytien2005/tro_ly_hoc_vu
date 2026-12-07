@@ -103,8 +103,9 @@ class Reranker(Protocol):
 
 
 class CrossEncoderReranker:
-    def __init__(self, model_name: str) -> None:
+    def __init__(self, model_name: str, max_length: int = 512) -> None:
         self.name = model_name
+        self.max_length = max_length
         self._model: Any = None
 
     def score(self, query: str, passages: list[str]) -> list[float]:
@@ -114,7 +115,7 @@ class CrossEncoderReranker:
             from sentence_transformers import CrossEncoder
 
             logger.info("Nạp mô hình rerank %s (lần đầu sẽ tải về máy)...", self.name)
-            self._model = CrossEncoder(self.name, device="cpu", max_length=512)
+            self._model = CrossEncoder(self.name, device="cpu", max_length=self.max_length)
         return [float(s) for s in self._model.predict([(query, p) for p in passages])]
 
 
@@ -125,4 +126,5 @@ def get_embedder() -> Embedder:
 
 @lru_cache
 def get_reranker() -> Reranker:
-    return CrossEncoderReranker(get_settings().reranker_model)
+    settings = get_settings()
+    return CrossEncoderReranker(settings.reranker_model, settings.rerank_max_length)

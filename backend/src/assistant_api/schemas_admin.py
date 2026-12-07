@@ -40,6 +40,41 @@ class DocumentOut(BaseModel):
     _tz = field_validator("created_at", "updated_at", mode="after")(_aware)
 
 
+class DocumentOverlapOut(BaseModel):
+    """Phiên bản khác của cùng văn bản có khoảng khóa giao với bản sắp tải lên."""
+
+    van_ban: DocumentOut
+    khoa_chung: str  # vd "K22–K24", "mọi khóa"
+    goi_y: str
+    # Khoảng khóa đề xuất cho bản cũ; None = không tự đề xuất được (bản mới phải đặt khoảng khóa)
+    sua_de_xuat: dict[str, int | None] | None
+
+
+class DocumentVersionCheck(BaseModel):
+    thay_the: DocumentOut | None  # cùng tên + loại + phiên bản -> tải lên sẽ thay thế bản này
+    chong_lan: list[DocumentOverlapOut]
+
+
+class DocumentConflictOut(BaseModel):
+    """Cặp văn bản có thể là hai phiên bản của nhau mà khoảng khóa còn giao nhau."""
+
+    ban_moi: DocumentOut
+    ban_cu: DocumentOut
+    ly_do: Literal["trung_ten", "noi_dung"]
+    do_giong: float  # 0..1, tỉ lệ cụm 5 từ trùng
+    khoa_chung: str
+    goi_y: str
+    sua_de_xuat: dict[str, int | None] | None  # áp cho ban_cu
+
+
+class DocumentScopeIn(BaseModel):
+    """Sửa phạm vi áp dụng của văn bản đã có (gửi đủ 3 trường; null = không giới hạn)."""
+
+    ap_dung_tu_khoa: int | None = Field(default=None, ge=0, le=99)
+    ap_dung_den_khoa: int | None = Field(default=None, ge=0, le=99)
+    ngay_hieu_luc: date | None = None
+
+
 class ChunkOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -68,6 +103,7 @@ class RagSearchIn(BaseModel):
     use_keyword: bool = True
     use_version_filter: bool = True
     use_rerank: bool = False
+    use_query_rewrite: bool = True
 
 
 # ----- MCP & quyền ------------------------------------------------------------
@@ -217,6 +253,29 @@ class SafetyStats(BaseModel):
     mo_hinh_du_phong: str | None  # LLM_FALLBACK_MODEL hiện tại (giao diện đánh dấu "dự phòng")
 
 
+class RewriteExample(BaseModel):
+    thoi_diem: datetime
+    cau_hoi: str  # câu LLM gửi cho search_regulations
+    cau_hoi_tra_cuu: str  # câu hệ thống viết lại để tìm
+
+    _tz = field_validator("thoi_diem", mode="after")(_aware)
+
+
+class RewriteStats(BaseModel):
+    """Viết lại câu hỏi khi tra cứu quy chế (bổ sung 07/12/2026), đếm từ nhật ký luot_goi_cong_cu.
+
+    Chỉ đếm được lần viết lại THÀNH CÔNG (kết quả có `cau_hoi_tra_cuu`); lỗi / tạm ngắt của bước
+    viết lại xảy ra trong server quy_che và chỉ ghi ở log của server đó."""
+
+    bat: bool  # QUERY_REWRITE
+    chon_loc: bool  # QUERY_REWRITE_SELECTIVE
+    mo_hinh: str | None
+    so_lan_tra_cuu: int  # search_regulations thành công
+    so_lan_viet_lai: int
+    ti_le_viet_lai: float | None  # None khi chưa có lần tra cứu nào
+    vi_du: list[RewriteExample]  # gần nhất trước
+
+
 class StatsOut(BaseModel):
     tu: date
     den: date
@@ -231,6 +290,7 @@ class StatsOut(BaseModel):
     theo_ngay: list[DailyCount]
     cau_bi_che: list[DislikedAnswer]
     an_toan: SafetyStats
+    viet_lai: RewriteStats
 
 
 # ----- Tài khoản (AD-09) ---------------------------------------------------------

@@ -19,6 +19,38 @@ export interface DocumentItem {
   updated_at: string
 }
 
+/** Kết quả kiểm tra trước khi tải lên (GET /api/admin/documents/chong-lan, bổ sung 07/12/2026). */
+export interface DocumentScope {
+  ap_dung_tu_khoa: number | null
+  ap_dung_den_khoa: number | null
+}
+
+export interface DocumentOverlap {
+  van_ban: DocumentItem
+  khoa_chung: string
+  goi_y: string
+  /** Khoảng khóa đề xuất cho bản cũ; null = không tự đề xuất được */
+  sua_de_xuat: DocumentScope | null
+}
+
+export interface DocumentVersionCheck {
+  thay_the: DocumentItem | null
+  chong_lan: DocumentOverlap[]
+}
+
+/** Cặp văn bản trùng tên / nội dung giống mà khoảng khóa còn giao (GET /api/admin/documents/xung-dot). */
+export interface DocumentConflict {
+  ban_moi: DocumentItem
+  ban_cu: DocumentItem
+  ly_do: 'trung_ten' | 'noi_dung'
+  /** 0..1 — tỉ lệ cụm 5 từ trùng nhau */
+  do_giong: number
+  khoa_chung: string
+  goi_y: string
+  /** Áp cho ban_cu; null = không tự đề xuất được */
+  sua_de_xuat: DocumentScope | null
+}
+
 export interface Chunk {
   id: number
   thu_tu: number
@@ -57,6 +89,8 @@ export interface RagHit {
 export interface RagSearchResult {
   thoi_gian_ms: number
   ghi_chu: string[]
+  /** Câu hỏi đã được LLM viết lại để tra cứu (null nếu không viết lại). */
+  cau_hoi_tra_cuu: string | null
   doan: RagHit[]
 }
 
@@ -139,8 +173,21 @@ export interface SafetyStats {
   mo_hinh_du_phong: string | null
 }
 
+/** Viết lại câu hỏi khi tra cứu quy chế (bổ sung 07/12/2026), đếm từ nhật ký. */
+export interface RewriteStats {
+  bat: boolean
+  chon_loc: boolean
+  mo_hinh: string | null
+  so_lan_tra_cuu: number
+  so_lan_viet_lai: number
+  ti_le_viet_lai: number | null
+  vi_du: { thoi_diem: string; cau_hoi: string; cau_hoi_tra_cuu: string }[]
+}
+
 export interface Stats {
   an_toan: SafetyStats
+  /** Không có ở backend trước 07/12/2026 */
+  viet_lai?: RewriteStats
   tu: string
   den: string
   so_hoi_thoai: number

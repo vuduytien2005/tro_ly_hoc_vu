@@ -5,10 +5,11 @@ from collections.abc import Callable
 import pytest
 import respx
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from src.assistant_api.agent.llm import FakeLLM, FakeResponse
-from src.assistant_api.models import NguoiDung
-from src.assistant_api.routers.conversations import system_filled
+from src.assistant_api.models import LuotGoiCongCu, NguoiDung
+from src.assistant_api.routers.conversations import rewritten_query, system_filled
 from src.shared.config import get_settings
 from tests.assistant.conftest import login
 from tests.assistant.test_actions import REGISTERED, confirm, start_register
@@ -73,6 +74,44 @@ def test_trace_shows_override(
     (step,) = llm_steps(trace(client, headers, cid), "register_course")
     assert step["tham_so_llm"]["ma_sv"] == "SV99999"
     assert step["tham_so_he_thong_dien"]["ma_sv"] == student.ma_sv
+
+
+def test_trace_shows_rewritten_query_only(
+    presentation: None, client: TestClient, student: NguoiDung, db: Session
+) -> None:
+    headers = login(client, student.email)
+    cid = client.post("/api/conversations", json={}, headers=headers).json()["id"]
+    for result in (
+        {
+            "doan": [{"noi_dung": "<tai_lieu>...</tai_lieu>"}],
+            "cau_hoi_tra_cuu": "học phần không đạt",
+        },
+        {"doan": []},
+    ):
+        db.add(
+            LuotGoiCongCu(
+                hoi_thoai_id=cid,
+                nguoi_dung_id=student.id,
+                mcp_server="quy_che",
+                ten_cong_cu="search_regulations",
+                tham_so={"ma_khoa": "K22", "cau_hoi": "rớt môn"},
+                tham_so_llm={"cau_hoi": "rớt môn"},
+                trang_thai="thanh_cong",
+                ket_qua=result,
+            )
+        )
+    db.commit()
+    first, second = trace(client, headers, cid)
+    assert first["cau_hoi_tra_cuu"] == "học phần không đạt"
+    assert second["cau_hoi_tra_cuu"] is None
+    assert "doan" not in first and "ket_qua" not in first  # không lộ nội dung đoạn
+
+
+def test_rewritten_query_helper() -> None:
+    assert rewritten_query({"cau_hoi_tra_cuu": "x"}) == "x"
+    assert rewritten_query({"cau_hoi_tra_cuu": " "}) is None
+    assert rewritten_query([{"cau_hoi_tra_cuu": "x"}]) is None
+    assert rewritten_query(None) is None
 
 
 def test_trace_system_call_has_null_llm_args() -> None:

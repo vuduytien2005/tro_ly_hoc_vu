@@ -70,10 +70,81 @@ Văn bản không có cấu trúc Điều (thông báo, hướng dẫn) → tự
    - **Vì sao không dùng Full-Text Search của SQL Server:** bản Express mặc định không cài thành phần này, và bộ tách từ
      của nó không xử lý tốt âm tiết tiếng Việt. BM25 tự cài đặt thì độc lập với hệ quản trị CSDL, kiểm soát được cách tách từ,
      và là phương pháp chuẩn để so sánh trong các nghiên cứu về RAG.
-4. **Hợp nhất RRF:** `score(d) = Σ 1 / (60 + rank_i(d))` trên 2 danh sách.
-5. **Rerank (tuỳ chọn, `RERANK_ENABLED=true`):** cross-encoder `BAAI/bge-reranker-v2-m3` trên top 15.
+4. **Hợp nhất RRF:** `score(d) = Σ 1 / (60 + rank_i(d))` trên 2 danh sách (4 danh sách khi có câu viết lại, xem 3a).
+5. **Rerank (tuỳ chọn, `RERANK_ENABLED=true`):** cross-encoder `BAAI/bge-reranker-v2-m3` trên top 15 (chấm bằng câu
+   viết lại nếu có, vì câu đó dùng đúng thuật ngữ văn bản).
 6. Trả `top_k` đoạn, đánh số `so` = 1..top_k.
-7. Cờ cấu hình cho thực nghiệm: `use_vector`, `use_keyword`, `use_version_filter`, `use_rerank`.
+7. Cờ cấu hình cho thực nghiệm: `use_vector`, `use_keyword`, `use_version_filter`, `use_rerank`, `use_query_rewrite`.
+
+### 3a. Viết lại câu hỏi bằng LLM (bổ sung 07/12/2026, `src/rag/rewriter.py`)
+- **Vì sao:** TN1 ngày 30/11/2026 (R4) cho nhóm `dien_dat_khac` Hit@1 chỉ 40% (nhóm `truc_tiep` 82,5%): sinh viên dùng
+  văn nói / viết tắt khác văn bản ("rớt môn", "nghỉ học 1 năm", "đkhp", "tc"), cả vector lẫn BM25 đều trượt.
+- **Cách làm:** trước bước 2, một lượt LLM (LiteLLM, không stream, `reasoning_effort="low"`) đổi câu hỏi sang thuật
+  ngữ văn bản quy chế, mở viết tắt, thêm dấu; trả JSON `{"cau_hoi": "..."}`. Retriever chạy vector + BM25 cho
+  **cả câu gốc lẫn câu viết lại** rồi RRF gộp 4 danh sách (multi-query). Chọn gộp thay vì thay thế để LLM viết sai
+  không làm mất kết quả của câu gốc. Câu viết lại trùng câu gốc / sai định dạng / dài quá 300 ký tự → bỏ qua.
+- **Cấu hình:** `QUERY_REWRITE=true` (mặc định bật), `QUERY_REWRITE_MODEL` (trống = `LLM_MODEL`; máy dev dùng
+  `gemini/gemini-3.5-flash` vì có hạn mức riêng với mô hình trợ lý flash-lite), `QUERY_REWRITE_TIMEOUT_SECONDS=5`.
+- **Khi LLM lỗi:** dùng câu gốc, và **tạm ngắt** bước viết lại 120 giây để mỗi lần tra cứu không phải chờ hết thời hạn
+  khi nhà cung cấp quá tải (Gemini 503). Kết quả viết lại được cache trong bộ nhớ (512 câu); lỗi không cache.
+  Không dùng `LLM_FALLBACK_MODEL` (Ollama chậm hơn cả việc bỏ qua bước này).
+- **An toàn:** chỉ gửi câu hỏi (không `ma_sv`, không `ma_khoa`); prompt nói rõ câu hỏi là dữ liệu cần viết lại, không
+  phải mệnh lệnh; câu viết lại chỉ làm truy vấn tìm kiếm. Kết quả `search_regulations` có thêm `cau_hoi_tra_cuu`
+  (câu đã viết lại) để nhật ký / bảng "Bên trong Agent" thấy hệ thống đã tìm bằng câu nào. Trang quản trị
+  "Thử truy xuất" có công tắc "Viết lại câu hỏi (LLM)" và hiện câu đã viết lại.
+- **Theo dõi (bổ sung 07/12/2026):** bảng "Bên trong Agent" (chế độ trình bày) và trang Nhật ký hiện câu đã viết lại
+  (API trace chỉ trả đúng trường `cau_hoi_tra_cuu`, không trả nội dung đoạn). Trang Thống kê có mục "Viết lại câu
+  hỏi khi tra cứu quy chế" (`/api/admin/stats` → `viet_lai`): số lần `search_regulations` thành công, số lần có câu
+  viết lại, tỉ lệ, 5 ví dụ gần nhất, cấu hình đang bật; có trong tệp CSV xuất ra. Chỉ đếm được lần viết lại thành
+  công — lỗi / tạm ngắt nằm trong log của server `quy_che`. Dùng để kiểm chứng tỉ lệ ~20% của TN1 trên câu hỏi thật (TN7).
+- **Thực nghiệm:** cấu hình TN1 `R7` (= R4 + viết lại) và `R8` (= R6 + viết lại). Script dùng chế độ `strict`
+  (lỗi LLM → chờ rồi thử lại, không lặng lẽ dùng câu gốc) và lưu câu viết lại vào
+  `evaluation/datasets/viet_lai_<mô hình>.json` để chạy lại cho cùng kết quả, không tốn hạn mức. Thời gian truy xuất
+  TN1 không gồm lượt gọi LLM; thời gian viết lại ghi riêng (cột `viet_lai_ms`).
+- **Viết lại có chọn lọc (mặc định, `QUERY_REWRITE_SELECTIVE=true`):** chỉ gọi LLM khi `needs_rewrite(câu)` thấy dấu
+  hiệu văn nói: gõ không dấu (≥ 3 từ chữ, không từ nào có dấu), từ viết tắt đứng riêng (`ko`, `đc`, `bn`, `GPA`, `TN`,
+  `đkhp`, `kì`…) hoặc cụm văn nói (`rớt`, `trượt`, `môn`, `ra trường`, `thể dục`, `ạ`…). Câu chuẩn tìm như R4, không
+  tốn lượt LLM. Có thêm `SearchOptions.rewrite_weight` (trọng số RRF cho danh sách của câu viết lại, mặc định 1,0) để
+  thực nghiệm. Kết quả so sánh R7/R7b/R7c/R7d: `docs/chuong-4-thuc-nghiem.md` Bảng 4.3f.
+- **Giới hạn cần nêu:** khi chat, Agent LLM đã tự soạn tham số `cau_hoi` của `search_regulations` (thường đã "chuẩn
+  hóa" một phần), còn TN1 đưa nguyên câu sinh viên gõ → mức cải thiện ở hội thoại thật có thể nhỏ hơn TN1. Mỗi lần tra
+  cứu thêm ~1–2 giây khi Gemini bình thường; ngày 07/12/2026 Gemini Flash quá tải, có câu mất 18–28 giây (khi đó hệ
+  thống thật hết 5 giây → dùng câu gốc).
+
+**Câu xưng ngôi thứ nhất (bổ sung 07/12/2026).** Ở chế độ chọn lọc, `QUERY_REWRITE_PERSONAL=true` (mặc định) coi thêm câu có
+đại từ *em, mình, tôi, tớ, tui, cháu* (từ đứng riêng; không gồm "con" vì "con dấu") là cần viết lại. TN1 (Bảng 4.3h): Hit@1
+76% (R7c) → 78% (R7e), nhóm phụ thuộc khóa 80% → 90%, hỏi trực tiếp giữ 82,5%; đổi lại ~48% số câu thực nghiệm gọi LLM
+(R7c ~20%). Thực nghiệm: khóa `viet_lai_ca_nhan` (mặc định false để R7c/R7d tái lập được).
+
+### 3b. Chống chồng lấn phiên bản khi nạp văn bản (bổ sung 07/12/2026)
+Lọc phiên bản (bước 2–3) chỉ đúng khi khoảng khóa của các phiên bản **không giao nhau**. Trước đây tải "Quy chế đào tạo"
+bản 2025 mà quên đặt khoảng khóa thì cả bản 2021 lẫn 2025 cùng áp dụng cho mọi khóa và trợ lý có thể trích dẫn quy định
+cũ. Nay trang Tài liệu kiểm tra trước khi tải lên (`assistant_api/document_versions.py`, `GET /api/admin/documents/chong-lan`):
+cùng tên (chuẩn hóa) + cùng loại + khác phiên bản + khoảng khóa giao nhau → cảnh báo và gợi ý: bản mới từ K25 thì bản cũ
+đến K24; bản mới (cũ hơn) đến K26 thì bản đang có từ K27; bản mới không ghi khoảng khóa → không tự đề xuất, yêu cầu đặt
+khoảng khóa. Áp dụng gợi ý = `PATCH /api/admin/documents/{id}` + lập chỉ mục lại (khoảng khóa nằm trong metadata vector
+Chroma). Ngày hiệu lực chỉ nhắc trong gợi ý, không xét chồng lấn.
+
+**So khớp nội dung** (cùng ngày) để nhận ra văn bản **đổi tên** hoặc đã nạp từ trước: ghép các đoạn của mỗi văn bản, tách
+thành tập cụm 5 từ liên tiếp (chữ thường, NFC), độ giống = |A ∩ B| / min(|A|, |B|) (tính trên văn bản ngắn hơn để bản sửa
+đổi thêm/bớt vài Điều vẫn cao). Không dùng embedding/LLM: nhanh, tất định, giải thích được. Ngưỡng 0,6 chọn theo số đo trên
+CSDL dev:
+
+| Cặp văn bản | Độ giống |
+|---|---|
+| Quy chế đào tạo 2021 – 2023 (hai phiên bản của nhau) | 0,86 |
+| Quy định đào tạo HUNRE 2025 – Thông tư 08/2021 (liên quan, không thay thế) | 0,31 |
+| Các cặp còn lại | ≤ 0,19 |
+
+`GET /api/admin/documents/xung-dot` trả các cặp trùng tên hoặc giống ≥ 0,6 mà khoảng khóa giao nhau; trang Tài liệu hiện
+khung "Xung đột phiên bản" với nút "Áp dụng gợi ý". Giới hạn: văn bản viết lại gần như toàn bộ (giống < 0,6) không bị phát
+hiện; ngưỡng mới đo trên ít văn bản.
+
+### 3c. Tham số rerank (bổ sung 07/12/2026)
+`RERANK_TOP` (mặc định 15): số đoạn đầu sau RRF đưa vào cross-encoder; `RERANK_MAX_LENGTH` (mặc định 512): số token tối
+đa mỗi cặp (câu hỏi, đoạn). Thực nghiệm cấu hình bằng `so_doan_rerank`, `do_dai_rerank`. Kết quả (Bảng 4.3g): mô hình rerank
+nhỏ (mmarco-mMiniLMv2-L12, bge-reranker-base) kém hơn không rerank; rút gọn bge-reranker-v2-m3 xuống 8 đoạn × 256 token
+còn 5,4 giây mà Hit@1 chỉ bằng không rerank. Vì vậy rerank vẫn **tắt mặc định** trên CPU.
 
 ## 4. Sinh câu trả lời
 Nằm trong vòng lặp Agent (LLM nhận kết quả tool `search_regulations`). System prompt bắt buộc trích dẫn `[so]`. Backend hậu kiểm: số trích dẫn trong câu trả lời phải nằm trong danh sách đoạn đã trả về; số lạ bị loại khỏi `citations` và ghi cảnh báo vào log (phục vụ đo "trích dẫn sai").

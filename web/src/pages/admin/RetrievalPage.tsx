@@ -12,6 +12,7 @@ const TOGGLES = [
   { key: 'use_keyword', label: 'Từ khóa (BM25)' },
   { key: 'use_version_filter', label: 'Lọc phiên bản theo khóa' },
   { key: 'use_rerank', label: 'Rerank (cross-encoder)' },
+  { key: 'use_query_rewrite', label: 'Viết lại câu hỏi (LLM)' },
 ] as const
 
 type ToggleKey = (typeof TOGGLES)[number]['key']
@@ -26,6 +27,7 @@ export default function RetrievalPage() {
     use_keyword: true,
     use_version_filter: true,
     use_rerank: false,
+    use_query_rewrite: true,
   })
 
   const search = useMutation({
@@ -114,6 +116,12 @@ export default function RetrievalPage() {
 
       {result && (
         <>
+          {result.cau_hoi_tra_cuu && (
+            <p className="mb-2 text-sm text-slate-600">
+              Câu đã viết lại để tra cứu:{' '}
+              <span className="font-medium text-navy">“{result.cau_hoi_tra_cuu}”</span>
+            </p>
+          )}
           <p className="mb-3 text-sm text-slate-500">
             {result.doan.length} đoạn · {result.thoi_gian_ms} ms
             {result.ghi_chu.map((n) => (

@@ -7,6 +7,8 @@ search(cau_hoi, ma_khoa, top_k):
 3. BM25: top `candidates` trên các đoạn thuộc văn bản `da_lap_chi_muc` áp dụng cho khóa k và
    đã có hiệu lực (ngay_hieu_luc NULL hoặc <= hôm nay; hôm nay theo DEMO_NOW nếu có).
 4. RRF: score(d) = Σ 1 / (rrf_k + rank_i(d)), rank tính từ 1.
+4b. (07/12/2026, tuỳ chọn) Viết lại câu hỏi bằng LLM (rewriter.py): chạy thêm vector + BM25 với câu
+   viết lại; RRF gộp cả bốn danh sách (multi-query) -> câu gốc vẫn giữ phiếu nếu LLM viết sai.
 5. Rerank cross-encoder trên top `rerank_top` (nếu bật).
 6. Lấy chi tiết đoạn từ CSDL (chỉ đoạn của văn bản `da_lap_chi_muc` -> bỏ vector "mồ côi"),
    đánh số so = 1..top_k.
@@ -29,6 +31,7 @@ from sqlalchemy.orm import Session
 from src.assistant_api.models import DoanVanBan, VanBan
 from src.rag.embedder import Embedder, Reranker
 from src.rag.keyword import KeywordIndex
+from src.rag.rewriter import LiteLlmRewriter, QueryRewriter, needs_rewrite
 from src.rag.store import VectorStore
 from src.shared.time import now
 
@@ -58,6 +61,15 @@ class SearchOptions:
     use_keyword: bool = True
     use_version_filter: bool = True
     use_rerank: bool = False
+    use_query_rewrite: bool = False
+    # (07/12/2026) Trọng số RRF cho các danh sách của câu viết lại (1.0 = ngang câu gốc). Nhỏ hơn 1
+    # -> câu gốc có tiếng nói lớn hơn, bớt làm hỏng câu vốn đã đúng thuật ngữ.
+    rewrite_weight: float = 1.0
+    # True -> chỉ viết lại câu có dấu hiệu văn nói / viết tắt / không dấu (rewriter.needs_rewrite);
+    # câu "chuẩn" không gọi LLM (tiết kiệm hạn mức và ~0,5 giây).
+    rewrite_selective: bool = False
+    # Chế độ chọn lọc: coi câu xưng "em"/"mình"/"tôi"... là cần viết lại (bổ sung 07/12/2026)
+    rewrite_personal: bool = False
     candidates: int = 20
     rrf_k: int = 60
     rerank_top: int = 15
@@ -111,12 +123,16 @@ def _indexed_chunks(khoa: int | None, today: date) -> Select[Any]:
     return stmt.where(_applies_to(khoa, today)) if khoa is not None else stmt
 
 
-def rrf_fuse(rankings: list[list[int]], rrf_k: int = 60) -> list[tuple[int, float]]:
-    """Reciprocal Rank Fusion; mỗi ranking là danh sách id theo thứ tự tốt -> kém."""
+def rrf_fuse(
+    rankings: list[list[int]], rrf_k: int = 60, weights: list[float] | None = None
+) -> list[tuple[int, float]]:
+    """Reciprocal Rank Fusion (có trọng số); mỗi ranking là danh sách id theo thứ tự tốt -> kém.
+    score(d) = Σ w_i / (rrf_k + rank_i(d)); weights None = mọi danh sách trọng số 1."""
     scores: dict[int, float] = {}
-    for ranking in rankings:
+    for i, ranking in enumerate(rankings):
+        weight = 1.0 if weights is None else weights[i]
         for rank, doc_id in enumerate(ranking, start=1):
-            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (rrf_k + rank)
+            scores[doc_id] = scores.get(doc_id, 0.0) + weight / (rrf_k + rank)
     return sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
 
 
@@ -128,11 +144,13 @@ class Retriever:
         embedder: Embedder,
         reranker: Reranker | None = None,
         default_options: SearchOptions | None = None,
+        rewriter: QueryRewriter | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._store = store
         self._embedder = embedder
         self._reranker = reranker
+        self._rewriter = rewriter
         self.default_options = default_options or SearchOptions()
         self._lock = threading.Lock()
         self._stamp: tuple[Any, ...] | None = None
@@ -150,6 +168,10 @@ class Retriever:
     @property
     def has_reranker(self) -> bool:
         return self._reranker is not None
+
+    @property
+    def has_rewriter(self) -> bool:
+        return self._rewriter is not None
 
     # ----- BM25 cache --------------------------------------------------------
     @staticmethod
@@ -186,6 +208,16 @@ class Retriever:
         top_k: int = 5,
         options: SearchOptions | None = None,
     ) -> list[RetrievedChunk]:
+        return self.search_with_query(cau_hoi, ma_khoa, top_k, options)[0]
+
+    def search_with_query(
+        self,
+        cau_hoi: str,
+        ma_khoa: str | None,
+        top_k: int = 5,
+        options: SearchOptions | None = None,
+    ) -> tuple[list[RetrievedChunk], str | None]:
+        """Như `search`, kèm câu truy vấn đã viết lại (None nếu không viết lại)."""
         opts = options or self.default_options
         if not (opts.use_vector or opts.use_keyword):
             raise ValueError("Cần bật ít nhất một trong use_vector / use_keyword.")
@@ -193,33 +225,53 @@ class Retriever:
         today = _today()
         query = cau_hoi.strip()
         if not query:
-            return []
+            return [], None
+        # Viết lại TRƯỚC khi mở phiên CSDL: lượt gọi LLM có thể mất vài giây
+        rewritten: str | None = None
+        if opts.use_query_rewrite and (
+            not opts.rewrite_selective or needs_rewrite(query, personal=opts.rewrite_personal)
+        ):
+            if self._rewriter is not None:
+                rewritten = self._rewriter.rewrite(query)
+            else:
+                logger.warning("use_query_rewrite=True nhưng chưa cấu hình rewriter -> bỏ qua.")
+        queries = [query] + ([rewritten] if rewritten else [])
 
         with self._session_factory() as db:
-            vector_ids: list[int] = []
+            rankings: list[list[int]] = []
+            weights: list[float] = []
+            # Hạng hiển thị (vector_rank / keyword_rank) = hạng tốt nhất trong các câu truy vấn
             vector_rank: dict[int, int] = {}
-            if opts.use_vector:
-                hits = self._store.query(self._embedder.embed_query(query), opts.candidates, khoa)
-                by_vid = self._chunk_ids_for_vectors(db, [h.vector_id for h in hits], khoa, today)
-                vector_ids = [by_vid[h.vector_id] for h in hits if h.vector_id in by_vid]
-                vector_rank = {doc_id: i for i, doc_id in enumerate(vector_ids, start=1)}
-
-            keyword_ids: list[int] = []
             keyword_rank: dict[int, int] = {}
-            if opts.use_keyword:
-                hits_kw = self._keyword_index(db, khoa, today).search(query, opts.candidates)
-                keyword_ids = [doc_id for doc_id, _ in hits_kw]
-                keyword_rank = {doc_id: i for i, doc_id in enumerate(keyword_ids, start=1)}
+            for n, q in enumerate(queries):
+                weight = 1.0 if n == 0 else opts.rewrite_weight
+                if opts.use_vector:
+                    hits = self._store.query(self._embedder.embed_query(q), opts.candidates, khoa)
+                    vids = [h.vector_id for h in hits]
+                    by_vid = self._chunk_ids_for_vectors(db, vids, khoa, today)
+                    ids = [by_vid[v] for v in vids if v in by_vid]
+                    rankings.append(ids)
+                    weights.append(weight)
+                    for i, doc_id in enumerate(ids, start=1):
+                        vector_rank[doc_id] = min(i, vector_rank.get(doc_id, i))
+                if opts.use_keyword:
+                    hits_kw = self._keyword_index(db, khoa, today).search(q, opts.candidates)
+                    ids = [doc_id for doc_id, _ in hits_kw]
+                    rankings.append(ids)
+                    weights.append(weight)
+                    for i, doc_id in enumerate(ids, start=1):
+                        keyword_rank[doc_id] = min(i, keyword_rank.get(doc_id, i))
 
-            fused = rrf_fuse([r for r in (vector_ids, keyword_ids) if r], opts.rrf_k)
+            fused = rrf_fuse(rankings, opts.rrf_k, weights)
             if not fused:
-                return []
+                return [], rewritten
 
             rerank_scores: dict[int, float] = {}
             if opts.use_rerank and self._reranker is not None:
                 head = [doc_id for doc_id, _ in fused[: opts.rerank_top]]
                 texts = self._texts(db, head)
-                scores = self._reranker.score(query, [texts[i] for i in head])
+                # Câu viết lại dùng đúng thuật ngữ văn bản -> cross-encoder chấm sát hơn
+                scores = self._reranker.score(rewritten or query, [texts[i] for i in head])
                 rerank_scores = dict(zip(head, scores, strict=True))
                 fused = sorted(
                     ((i, rerank_scores[i]) for i in head), key=lambda kv: kv[1], reverse=True
@@ -245,7 +297,7 @@ class Retriever:
                     rerank_score=rerank_scores.get(doc_id),
                 )
             )
-        return results
+        return results, rewritten
 
     # ----- Truy vấn CSDL -----------------------------------------------------
     @staticmethod
@@ -312,11 +364,24 @@ def get_retriever() -> Retriever:
 
             settings = get_settings()
             embedder = get_embedder()
+            rewriter = None
+            if settings.query_rewrite:
+                rewriter = LiteLlmRewriter(
+                    settings.query_rewrite_model or settings.llm_model,
+                    timeout=settings.query_rewrite_timeout_seconds,
+                )
             _default = Retriever(
                 session_factory=assistant_session_factory(),
                 store=VectorStore(settings.chroma_dir, embedder.name),
                 embedder=embedder,
                 reranker=get_reranker() if settings.rerank_enabled else None,
-                default_options=SearchOptions(use_rerank=settings.rerank_enabled),
+                default_options=SearchOptions(
+                    use_rerank=settings.rerank_enabled,
+                    rerank_top=settings.rerank_top,
+                    use_query_rewrite=rewriter is not None,
+                    rewrite_selective=settings.query_rewrite_selective,
+                    rewrite_personal=settings.query_rewrite_personal,
+                ),
+                rewriter=rewriter,
             )
         return _default

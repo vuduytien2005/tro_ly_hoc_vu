@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Lock, Workflow } from 'lucide-react'
+import { Lock, Sparkles, Workflow } from 'lucide-react'
 import { CALL_STATUS } from '../../lib/adminTypes'
 import { api } from '../../lib/api'
 import { traceKey, traceLines, useFreshIds } from '../../lib/presentation'
@@ -83,6 +83,14 @@ function StepCard({ index, step, fresh }: { index: number; step: TraceStep; fres
             </span>
           </div>
         ))}
+        {step.cau_hoi_tra_cuu && (
+          <div className="flex items-start gap-1 rounded-md bg-primary/10 px-2 py-1 text-primary">
+            <Sparkles size={12} className="mt-0.5 shrink-0" />
+            <span className="break-words">
+              Hệ thống viết lại để tra cứu: <b>“{step.cau_hoi_tra_cuu}”</b>
+            </span>
+          </div>
+        )}
         {step.ly_do && step.trang_thai !== 'thanh_cong' && (
           <div className={step.trang_thai === 'bi_tu_choi' || step.trang_thai === 'loi' ? 'text-err' : 'text-slate-500'}>
             {step.ly_do}

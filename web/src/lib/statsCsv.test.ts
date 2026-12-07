@@ -67,6 +67,27 @@ describe('statsToCsv', () => {
   })
 })
 
+describe('statsToCsv — viết lại câu hỏi', () => {
+  it('có nhóm viết lại khi backend trả viet_lai, bỏ qua khi không có', () => {
+    const withRewrite = statsToCsv({
+      ...stats,
+      viet_lai: {
+        bat: true,
+        chon_loc: true,
+        mo_hinh: 'gemini/gemini-3.5-flash-lite',
+        so_lan_tra_cuu: 10,
+        so_lan_viet_lai: 2,
+        ti_le_viet_lai: 0.2,
+        vi_du: [],
+      },
+    }).split('\r\n')
+    expect(withRewrite).toContain('Lần tra cứu quy chế thành công,10')
+    expect(withRewrite).toContain('Lần có câu viết lại,2')
+    expect(withRewrite).toContain('Tỉ lệ viết lại (%),20')
+    expect(statsToCsv(stats)).not.toContain('Viết lại câu hỏi')
+  })
+})
+
 describe('statsFileName', () => {
   it('ghi khoảng ngày vào tên tệp', () => {
     expect(statsFileName(stats)).toBe('thong-ke_2026-11-01_2026-11-02.csv')

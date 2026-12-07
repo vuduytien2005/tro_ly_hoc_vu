@@ -1,5 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileUp, Layers, LoaderCircle, RefreshCw, Trash2, Upload } from 'lucide-react'
+import {
+  CalendarRange,
+  FileUp,
+  Layers,
+  LoaderCircle,
+  RefreshCw,
+  Trash2,
+  TriangleAlert,
+  Upload,
+} from 'lucide-react'
 import { useRef, useState, type DragEvent, type FormEvent } from 'react'
 import {
   Badge,
@@ -10,12 +19,15 @@ import {
   primaryButton,
   secondaryButton,
 } from '../../components/admin/ui'
-import { cohortRange } from '../../lib/admin'
+import { cohortRange, parseCohort, toQuery } from '../../lib/admin'
 import {
   CHUNK_STRATEGIES,
   DOC_TYPES,
   type ChunkPage,
+  type DocumentConflict,
   type DocumentItem,
+  type DocumentScope,
+  type DocumentVersionCheck,
 } from '../../lib/adminTypes'
 import { ApiError, api } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
@@ -35,6 +47,7 @@ function errorText(err: unknown): string {
 export default function DocumentsPage() {
   const queryClient = useQueryClient()
   const [viewing, setViewing] = useState<DocumentItem | null>(null)
+  const [editing, setEditing] = useState<DocumentItem | null>(null)
   const docs = useQuery({
     queryKey: ['admin', 'documents'],
     queryFn: () => api<DocumentItem[]>('/api/admin/documents'),
@@ -58,6 +71,12 @@ export default function DocumentsPage() {
     <>
       <PageHeader title="Tài liệu" />
       <UploadForm onUploaded={refresh} />
+      <ConflictsPanel
+        enabled={docs.isSuccess}
+        version={docs.dataUpdatedAt}
+        onEdit={setEditing}
+        onFixed={refresh}
+      />
 
       {actionError && (
         <p role="alert" className="mb-3 rounded-xl bg-err-bg px-4 py-2 text-sm text-err">
@@ -135,6 +154,17 @@ export default function DocumentsPage() {
                       <Layers size={16} />
                     </IconButton>
                     <IconButton
+                      label={
+                        d.loai === 'hoi_dap'
+                          ? 'Kho hỏi đáp áp dụng cho mọi khóa'
+                          : 'Sửa phạm vi áp dụng (khóa, ngày hiệu lực)'
+                      }
+                      disabled={d.loai === 'hoi_dap' || d.trang_thai === 'dang_xu_ly'}
+                      onClick={() => setEditing(d)}
+                    >
+                      <CalendarRange size={16} />
+                    </IconButton>
+                    <IconButton
                       label="Lập chỉ mục lại"
                       disabled={d.trang_thai === 'dang_xu_ly' || reindex.isPending}
                       onClick={() => reindex.mutate(d.id)}
@@ -162,6 +192,16 @@ export default function DocumentsPage() {
       </Card>
 
       {viewing && <ChunksDrawer doc={viewing} onClose={() => setViewing(null)} />}
+      {editing && (
+        <ScopeDrawer
+          doc={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null)
+            refresh()
+          }}
+        />
+      )}
     </>
   )
 }
@@ -203,22 +243,66 @@ function UploadForm({ onUploaded }: { onUploaded: () => void }) {
     ngay_hieu_luc: '',
     chien_luoc_chunk: 'theo_dieu',
   })
-  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }))
+  const set = (key: keyof typeof form) => (value: string) => {
+    setForm((f) => ({ ...f, [key]: value }))
+    setReview(null) // đổi thông tin -> kiểm tra lại khi bấm tải lên
+  }
+  // Kết quả kiểm tra phiên bản (bổ sung 07/12/2026): có bản bị thay thế / chồng lấn khoảng khóa
+  // -> hiện cảnh báo, chờ quản trị viên chọn trước khi tải lên.
+  const [review, setReview] = useState<DocumentVersionCheck | null>(null)
+  const [applyFix, setApplyFix] = useState<Record<number, boolean>>({})
+
+  const check = useMutation({
+    mutationFn: () =>
+      api<DocumentVersionCheck>(
+        `/api/admin/documents/chong-lan${toQuery({
+          ten: form.ten.trim(),
+          loai: form.loai,
+          phien_ban: form.phien_ban.trim(),
+          ap_dung_tu_khoa: form.ap_dung_tu_khoa,
+          ap_dung_den_khoa: form.ap_dung_den_khoa,
+        })}`,
+      ),
+    onSuccess: (result) => {
+      if (!result.thay_the && result.chong_lan.length === 0) {
+        upload.mutate()
+        return
+      }
+      setReview(result)
+      setApplyFix(
+        Object.fromEntries(
+          result.chong_lan.filter((o) => o.sua_de_xuat).map((o) => [o.van_ban.id, true]),
+        ),
+      )
+    },
+  })
 
   const upload = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const body = new FormData()
       body.append('tep', file!)
       for (const [key, value] of Object.entries(form)) body.append(key, value)
-      return api<DocumentItem>('/api/admin/documents', { method: 'POST', body })
+      const created = await api<DocumentItem>('/api/admin/documents', { method: 'POST', body })
+      // Tải lên thành công rồi mới sửa bản cũ: tải lỗi thì bản cũ giữ nguyên
+      for (const o of review?.chong_lan ?? []) {
+        if (o.sua_de_xuat && applyFix[o.van_ban.id]) {
+          await api(`/api/admin/documents/${o.van_ban.id}`, {
+            method: 'PATCH',
+            json: { ...o.sua_de_xuat, ngay_hieu_luc: o.van_ban.ngay_hieu_luc },
+          })
+        }
+      }
+      return created
     },
     onSuccess: () => {
       setFile(null)
       setForm((f) => ({ ...f, ten: '', phien_ban: '', ngay_hieu_luc: '' }))
+      setReview(null)
       if (inputRef.current) inputRef.current.value = ''
     },
     onSettled: onUploaded,
   })
+  const busy = check.isPending || upload.isPending
 
   function pick(f: File | undefined) {
     if (!f) return
@@ -235,7 +319,9 @@ function UploadForm({ onUploaded }: { onUploaded: () => void }) {
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (file) upload.mutate()
+    if (!file) return
+    if (review) upload.mutate() // đã xem cảnh báo và bấm "Vẫn tải lên"
+    else check.mutate()
   }
 
   return (
@@ -344,18 +430,22 @@ function UploadForm({ onUploaded }: { onUploaded: () => void }) {
             </select>
           </Field>
           <div className="flex items-end">
-            <button type="submit" disabled={!file || upload.isPending} className={primaryButton}>
-              {upload.isPending ? (
-                <LoaderCircle size={16} className="animate-spin" />
-              ) : (
-                <Upload size={16} />
-              )}
-              Tải lên & lập chỉ mục
+            <button type="submit" disabled={!file || busy} className={primaryButton}>
+              {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Upload size={16} />}
+              {review ? 'Vẫn tải lên' : 'Tải lên & lập chỉ mục'}
             </button>
           </div>
-          {upload.isError && (
+          {review && (
+            <VersionWarning
+              review={review}
+              applyFix={applyFix}
+              onToggle={(id, on) => setApplyFix((a) => ({ ...a, [id]: on }))}
+              onCancel={() => setReview(null)}
+            />
+          )}
+          {(check.isError || upload.isError) && (
             <p role="alert" className="text-sm text-err sm:col-span-2 xl:col-span-3">
-              {errorText(upload.error)}
+              {errorText(check.error ?? upload.error)}
             </p>
           )}
           {upload.isSuccess && (
@@ -366,6 +456,242 @@ function UploadForm({ onUploaded }: { onUploaded: () => void }) {
         </div>
       </form>
     </Card>
+  )
+}
+
+/** Văn bản có thể là hai phiên bản của nhau (trùng tên hoặc nội dung giống) mà khoảng khóa còn giao
+ *  nhau -> trợ lý có thể trích dẫn nhầm bản cũ. Bắt được cả văn bản đổi tên, đã nạp từ trước. */
+function ConflictsPanel({
+  enabled,
+  version,
+  onEdit,
+  onFixed,
+}: {
+  enabled: boolean
+  version: number
+  onEdit: (doc: DocumentItem) => void
+  onFixed: () => void
+}) {
+  const conflicts = useQuery({
+    // version đổi (danh sách văn bản vừa tải lại) -> kiểm tra lại
+    queryKey: ['admin', 'documents', 'xung-dot', version],
+    queryFn: () => api<DocumentConflict[]>('/api/admin/documents/xung-dot'),
+    enabled,
+  })
+  const fix = useMutation({
+    mutationFn: (c: DocumentConflict) =>
+      api(`/api/admin/documents/${c.ban_cu.id}`, {
+        method: 'PATCH',
+        json: { ...c.sua_de_xuat, ngay_hieu_luc: c.ban_cu.ngay_hieu_luc },
+      }),
+    onSettled: onFixed,
+  })
+  if (!conflicts.data?.length) return null
+  return (
+    <Card className="mb-5 border-warn/40 bg-warn-bg p-4 text-sm">
+      <p className="mb-2 flex items-center gap-2 font-medium text-warn">
+        <TriangleAlert size={16} /> Xung đột phiên bản ({conflicts.data.length})
+      </p>
+      <p className="mb-3 text-slate-600">
+        Các cặp dưới đây có thể là hai phiên bản của cùng một văn bản nhưng cùng áp dụng cho một số
+        khóa — trợ lý có thể trích dẫn nhầm bản cũ.
+      </p>
+      <ul className="space-y-2">
+        {conflicts.data.map((c) => (
+          <li key={`${c.ban_moi.id}-${c.ban_cu.id}`} className="rounded-lg bg-white/70 p-3">
+            <p className="text-slate-700">
+              <b>{c.ban_moi.ten}</b> ({c.ban_moi.phien_ban},{' '}
+              {cohortRange(c.ban_moi.ap_dung_tu_khoa, c.ban_moi.ap_dung_den_khoa)}) và{' '}
+              <b>{c.ban_cu.ten}</b> ({c.ban_cu.phien_ban},{' '}
+              {cohortRange(c.ban_cu.ap_dung_tu_khoa, c.ban_cu.ap_dung_den_khoa)}) —{' '}
+              {c.ly_do === 'trung_ten'
+                ? 'trùng tên'
+                : `nội dung giống ${Math.round(c.do_giong * 100)}%`}
+              , cùng áp dụng cho <b>{c.khoa_chung}</b>.
+            </p>
+            <p className="mt-1 text-slate-600">{c.goi_y}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {c.sua_de_xuat && (
+                <button
+                  type="button"
+                  disabled={fix.isPending}
+                  onClick={() => fix.mutate(c)}
+                  className={primaryButton}
+                >
+                  Áp dụng gợi ý: bản {c.ban_cu.phien_ban} →{' '}
+                  {cohortRange(c.sua_de_xuat.ap_dung_tu_khoa, c.sua_de_xuat.ap_dung_den_khoa)}
+                </button>
+              )}
+              <button type="button" onClick={() => onEdit(c.ban_cu)} className={secondaryButton}>
+                Sửa bản {c.ban_cu.phien_ban}
+              </button>
+              <button type="button" onClick={() => onEdit(c.ban_moi)} className={secondaryButton}>
+                Sửa bản {c.ban_moi.phien_ban}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {fix.isError && (
+        <p role="alert" className="mt-2 text-err">
+          {errorText(fix.error)}
+        </p>
+      )}
+    </Card>
+  )
+}
+
+/** Cảnh báo trước khi tải lên: bản sẽ bị thay thế, các phiên bản có khoảng khóa chồng lấn. */
+function VersionWarning({
+  review,
+  applyFix,
+  onToggle,
+  onCancel,
+}: {
+  review: DocumentVersionCheck
+  applyFix: Record<number, boolean>
+  onToggle: (id: number, on: boolean) => void
+  onCancel: () => void
+}) {
+  return (
+    <div
+      role="alert"
+      className="space-y-3 rounded-xl border border-warn/40 bg-warn-bg p-3 text-sm sm:col-span-2 xl:col-span-3"
+    >
+      <p className="flex items-center gap-2 font-medium text-warn">
+        <TriangleAlert size={16} /> Kiểm tra phiên bản trước khi tải lên
+      </p>
+      {review.thay_the && (
+        <p className="text-slate-700">
+          Đã có <b>{review.thay_the.ten}</b> phiên bản <b>{review.thay_the.phien_ban}</b> (
+          {cohortRange(review.thay_the.ap_dung_tu_khoa, review.thay_the.ap_dung_den_khoa)}). Tải
+          lên sẽ <b>thay thế</b> tệp và các đoạn của bản này.
+        </p>
+      )}
+      {review.chong_lan.map((o) => (
+        <div key={o.van_ban.id} className="rounded-lg bg-white/70 p-2 text-slate-700">
+          <p>
+            Phiên bản <b>{o.van_ban.phien_ban}</b> (
+            {cohortRange(o.van_ban.ap_dung_tu_khoa, o.van_ban.ap_dung_den_khoa)}) cùng áp dụng cho{' '}
+            <b>{o.khoa_chung}</b>.
+          </p>
+          <p className="text-slate-600">{o.goi_y}</p>
+          {o.sua_de_xuat && (
+            <label className="mt-1 flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={applyFix[o.van_ban.id] ?? false}
+                onChange={(e) => onToggle(o.van_ban.id, e.target.checked)}
+              />
+              Sau khi tải lên, đổi bản {o.van_ban.phien_ban} thành{' '}
+              <b>{cohortRange(o.sua_de_xuat.ap_dung_tu_khoa, o.sua_de_xuat.ap_dung_den_khoa)}</b>{' '}
+              (lập chỉ mục lại)
+            </label>
+          )}
+        </div>
+      ))}
+      <div className="flex gap-2">
+        <button type="submit" className={primaryButton}>
+          <Upload size={16} /> Vẫn tải lên
+        </button>
+        <button type="button" onClick={onCancel} className={secondaryButton}>
+          Sửa lại thông tin
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Sửa phạm vi áp dụng của văn bản đã có -> backend lập chỉ mục lại (khoảng khóa nằm trong vector). */
+function ScopeDrawer({
+  doc,
+  onClose,
+  onSaved,
+}: {
+  doc: DocumentItem
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const k = (n: number | null) => (n == null ? '' : `K${n}`)
+  const [tu, setTu] = useState(k(doc.ap_dung_tu_khoa))
+  const [den, setDen] = useState(k(doc.ap_dung_den_khoa))
+  const [ngay, setNgay] = useState(doc.ngay_hieu_luc ?? '')
+  const scope: DocumentScope | null = (() => {
+    const a = parseCohort(tu)
+    const b = parseCohort(den)
+    if (a === undefined || b === undefined) return null
+    return { ap_dung_tu_khoa: a, ap_dung_den_khoa: b }
+  })()
+  const invalid =
+    scope == null
+      ? 'Khóa phải có dạng K22 hoặc 22 (để trống = không giới hạn).'
+      : scope.ap_dung_tu_khoa != null &&
+          scope.ap_dung_den_khoa != null &&
+          scope.ap_dung_tu_khoa > scope.ap_dung_den_khoa
+        ? 'Khóa bắt đầu phải nhỏ hơn hoặc bằng khóa kết thúc.'
+        : null
+  const save = useMutation({
+    mutationFn: () =>
+      api<DocumentItem>(`/api/admin/documents/${doc.id}`, {
+        method: 'PATCH',
+        json: { ...scope, ngay_hieu_luc: ngay || null },
+      }),
+    onSuccess: onSaved,
+  })
+  return (
+    <Drawer title={`Phạm vi áp dụng — ${doc.ten} (${doc.phien_ban})`} onClose={onClose}>
+      <form
+        className="space-y-4 text-sm"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!invalid) save.mutate()
+        }}
+      >
+        <p className="text-slate-600">
+          Văn bản chỉ được trích dẫn cho sinh viên thuộc khoảng khóa này và từ ngày hiệu lực. Lưu
+          xong hệ thống lập chỉ mục lại văn bản.
+        </p>
+        <Field label="Áp dụng từ khóa">
+          <input
+            value={tu}
+            onChange={(e) => setTu(e.target.value)}
+            className={`${inputClass} w-full`}
+            placeholder="K22 (trống = không giới hạn)"
+          />
+        </Field>
+        <Field label="Áp dụng đến khóa">
+          <input
+            value={den}
+            onChange={(e) => setDen(e.target.value)}
+            className={`${inputClass} w-full`}
+            placeholder="trống = không giới hạn"
+          />
+        </Field>
+        <Field label="Ngày hiệu lực">
+          <input
+            type="date"
+            value={ngay}
+            onChange={(e) => setNgay(e.target.value)}
+            className={`${inputClass} w-full`}
+          />
+        </Field>
+        {invalid && <p className="text-err">{invalid}</p>}
+        {save.isError && (
+          <p role="alert" className="text-err">
+            {errorText(save.error)}
+          </p>
+        )}
+        <div className="flex gap-2">
+          <button type="submit" disabled={!!invalid || save.isPending} className={primaryButton}>
+            {save.isPending && <LoaderCircle size={16} className="animate-spin" />}
+            Lưu và lập chỉ mục lại
+          </button>
+          <button type="button" onClick={onClose} className={secondaryButton}>
+            Hủy
+          </button>
+        </div>
+      </form>
+    </Drawer>
   )
 }
 

@@ -9,6 +9,7 @@ import {
   MessagesSquare,
   MousePointerClick,
   ShieldCheck,
+  Sparkles,
   ThumbsUp,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -25,7 +26,7 @@ import {
 } from 'recharts'
 import { Card, PageHeader, inputClass, secondaryButton } from '../../components/admin/ui'
 import { formatMs, formatPercent, toQuery } from '../../lib/admin'
-import type { SafetyStats, Stats } from '../../lib/adminTypes'
+import type { RewriteStats, SafetyStats, Stats } from '../../lib/adminTypes'
 import { ApiError, api } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { downloadStatsCsv } from '../../lib/statsCsv'
@@ -120,6 +121,7 @@ export default function StatsPage() {
           </div>
 
           <SafetySection safety={s.an_toan} />
+          {s.viet_lai && <RewriteSection rewrite={s.viet_lai} />}
 
           <div className="grid gap-5 xl:grid-cols-2">
             <Card className="p-4">
@@ -352,6 +354,70 @@ function ModelUsage({
         </ul>
       )}
     </div>
+  )
+}
+
+/** Viết lại câu hỏi khi tra cứu quy chế: bao nhiêu lần, tỉ lệ, ví dụ gần đây (bổ sung 07/12/2026). */
+function RewriteSection({ rewrite }: { rewrite: RewriteStats }) {
+  const mode = !rewrite.bat
+    ? 'Đang tắt (QUERY_REWRITE=false)'
+    : rewrite.chon_loc
+      ? 'Chọn lọc: chỉ câu văn nói, viết tắt, không dấu'
+      : 'Viết lại mọi câu'
+  return (
+    <Card className="p-4">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Sparkles size={20} className="text-primary" />
+        <h2 className="flex-1 font-semibold text-navy">Viết lại câu hỏi khi tra cứu quy chế</h2>
+        <span className="text-xs text-slate-500">
+          {mode}
+          {rewrite.mo_hinh && (
+            <>
+              {' '}
+              · <span className="font-mono">{rewrite.mo_hinh}</span>
+            </>
+          )}
+        </span>
+      </div>
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <MiniStat
+          icon={<FileCheck2 size={18} />}
+          label="Lần tra cứu quy chế"
+          value={rewrite.so_lan_tra_cuu}
+          hint="search_regulations thành công"
+        />
+        <MiniStat
+          icon={<Sparkles size={18} />}
+          label="Lần có câu viết lại"
+          value={rewrite.so_lan_viet_lai}
+          hint="Mỗi lần tốn 1 lượt gọi LLM"
+        />
+        <MiniStat
+          icon={<Cpu size={18} />}
+          label="Tỉ lệ viết lại"
+          value={formatPercent(rewrite.ti_le_viet_lai)}
+          hint="Thực nghiệm TN1: khoảng 20% ở chế độ chọn lọc"
+        />
+      </div>
+      <h3 className="mb-2 text-sm font-medium text-navy">Ví dụ gần đây</h3>
+      {rewrite.vi_du.length === 0 ? (
+        <p className="text-sm text-slate-500">Chưa có câu nào được viết lại trong khoảng này.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {rewrite.vi_du.map((e) => (
+            <li key={e.thoi_diem + e.cau_hoi} className="py-2 text-sm">
+              <p className="text-xs text-slate-500">{formatDateTime(e.thoi_diem)}</p>
+              <p className="text-slate-600">{e.cau_hoi || '—'}</p>
+              <p className="font-medium text-primary">→ {e.cau_hoi_tra_cuu}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-slate-400">
+        Chỉ đếm lần viết lại thành công; lần lỗi hoặc tạm ngắt (dùng câu gốc) ghi trong log của
+        server quy_che.
+      </p>
+    </Card>
   )
 }
 

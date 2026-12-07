@@ -7,16 +7,19 @@ import {
   Info,
   Pencil,
   Presentation,
+  Printer,
   RotateCcw,
   Sparkles,
   X,
   XCircle,
 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { AnswerText, SourceList, VerificationBadge } from '../components/chat/Answer'
 import { COMPOSER_INPUT_ID, Composer, type Draft } from '../components/chat/Composer'
 import { Feedback } from '../components/chat/Feedback'
+import { PrintableConversation } from '../components/chat/PrintableConversation'
 import { PendingActionCard, type CardState } from '../components/chat/PendingActionCard'
 import { StatusBanner } from '../components/chat/StatusBanner'
 import { ToolChips, toolLabel, type ToolChip } from '../components/chat/ToolChips'
@@ -42,6 +45,7 @@ import {
 import { fetchHealth, isRetryable } from '../lib/health'
 import { readPrefill } from '../lib/reminders'
 import { traceKey, useFontScale, usePresentationMode, type FontScale } from '../lib/presentation'
+import { printTitle } from '../lib/printConversation'
 import { useShortcuts } from '../lib/shortcuts'
 import { notifyIfHidden } from '../lib/tabNotice'
 import { postSse } from '../lib/sse'
@@ -113,6 +117,7 @@ export default function ChatPage() {
     bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
   }, [])
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [printedAt, setPrintedAt] = useState(() => new Date())
   // Đang sửa câu hỏi vừa gửi (gắn với hội thoại: chuyển hội thoại khác thì tự bỏ)
   const [editing, setEditing] = useState<{ convId: number; id: number } | null>(null)
 
@@ -544,184 +549,222 @@ export default function ChatPage() {
     </div>
   )
 
+  const conversationTitle = queryClient
+    .getQueryData<Conversation[]>(['conversations'])
+    ?.find((c) => c.id === conversationId)?.tieu_de
+
   return (
-    <div className="flex h-full flex-col">
-      <StatusBanner />
-      {tn7On && <Tn7Bar state={tn7} update={updateTn7} />}
-      {presentationAllowed && (
-        <PresenterBar
-          on={presentationOn}
-          onToggle={setPresentationOn}
-          scale={fontScale}
-          onScale={setFontScale}
-        />
-      )}
-      <div className="flex min-h-0 flex-1 max-lg:flex-col">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div
-            className="min-h-0 flex-1 overflow-y-auto"
-            onScroll={(e) => {
-              const near = isNearBottom(e.currentTarget)
-              stickRef.current = near
-              setJumpFor(near ? undefined : conversationId)
-            }}
-          >
-            <div className="mx-auto max-w-3xl px-3 py-6 sm:px-6">
-              {empty && !live && <Welcome onPick={send} disabled={busy} />}
+    <>
+      <div className="flex h-full flex-col print:hidden">
+        <StatusBanner />
+        {tn7On && <Tn7Bar state={tn7} update={updateTn7} />}
+        {presentationAllowed && (
+          <PresenterBar
+            on={presentationOn}
+            onToggle={setPresentationOn}
+            scale={fontScale}
+            onScale={setFontScale}
+          />
+        )}
+        <div className="flex min-h-0 flex-1 max-lg:flex-col">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div
+              className="min-h-0 flex-1 overflow-y-auto"
+              onScroll={(e) => {
+                const near = isNearBottom(e.currentTarget)
+                stickRef.current = near
+                setJumpFor(near ? undefined : conversationId)
+              }}
+            >
+              <div className="mx-auto max-w-3xl px-3 py-6 sm:px-6">
+                {empty && !live && <Welcome onPick={send} disabled={busy} />}
 
-              {history.map((m) => (
-                <Fragment key={m.id}>
-                  {newDays.has(m.id) && <DayDivider label={dayLabel(m.created_at)} />}
-                  <div
-                    id={`tin-${m.id}`}
-                    className={m.id === highlightId ? 'search-hit scroll-mt-4' : 'scroll-mt-4'}
-                  >
-                    <MessageView
-                      message={m}
-                      onAskStaff={askStaff}
-                      editing={m.id === editingId}
-                      onEdit={m.id === editableId ? () => startEdit(m) : undefined}
-                    />
-                  </div>
-                </Fragment>
-              ))}
-
-              {!live && !busy && history.at(-1)?.vai_tro === 'assistant' && (
-                <FollowUps items={messages.data?.goi_y ?? []} onPick={send} />
-              )}
-
-              {live && (
-                <>
-                  <UserBubble text={live.userText} />
-                  <AssistantBubble>
-                    {live.notice && (
-                      <p className="mb-2 flex items-center gap-1.5 text-xs text-slate-500">
-                        <Info size={14} className="shrink-0" /> {live.notice}
-                      </p>
-                    )}
-                    <ToolChips chips={live.chips} />
-                    {live.text ? (
-                      <AnswerText
-                        text={live.text}
-                        citations={live.citations}
-                        verification={live.verification}
-                      />
-                    ) : (
-                      !live.finished && <TypingDots />
-                    )}
-                    {live.stopped && (
-                      <p className="mt-2 text-xs italic text-slate-500">Đã dừng câu trả lời.</p>
-                    )}
-                    <SourceList citations={live.citations} />
-                    <VerificationBadge
-                      verification={live.verification}
-                      verifying={live.verifying && !live.finished}
-                      onAskStaff={busy ? undefined : askStaff}
-                    />
-                  </AssistantBubble>
-                </>
-              )}
-
-              {cards.map((action) => (
-                <PendingActionCard
-                  key={action.ma}
-                  action={action}
-                  state={(overrides[action.ma]?.state as CardState | undefined) ?? 'cho'}
-                  error={overrides[action.ma]?.error}
-                  onConfirm={() => confirm(action)}
-                  onCancel={() => cancel(action)}
-                  onSubmitInput={(data) => submitInput(action, data)}
-                />
-              ))}
-
-              {unanswered && (
-                <div className="my-3 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                  <CircleAlert size={18} className="mt-0.5 shrink-0" />
-                  <span className="flex-1">
-                    Câu hỏi này chưa được trả lời (lượt trước bị gián đoạn). Em gửi lại nhé.
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => send(unanswered)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-medium hover:bg-amber-100 disabled:opacity-50"
-                  >
-                    <RotateCcw size={14} /> Gửi lại câu hỏi
-                  </button>
-                </div>
-              )}
-              {error && (
-                <div
-                  role="alert"
-                  className="my-3 flex items-start gap-2 rounded-xl bg-err-bg px-4 py-3 text-sm text-err"
-                >
-                  <CircleAlert size={18} className="mt-0.5 shrink-0" />
-                  <span className="flex-1">{error.text}</span>
-                  {error.retryText && (
+                {history.length > 0 && (
+                  <div className="mb-3 flex justify-end">
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => error.retryText && send(error.retryText)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-err/30 bg-white px-2.5 py-1 font-medium hover:bg-err-bg disabled:opacity-50"
+                      onClick={() => printConversation(conversationTitle, setPrintedAt)}
+                      title="In hoặc lưu hội thoại kèm nguồn trích dẫn thành tệp PDF"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-medium text-primary hover:border-primary disabled:opacity-50"
                     >
-                      <RotateCcw size={14} /> Thử lại
-                    </button>
-                  )}
-                </div>
-              )}
-              <div ref={bottomRef} />
-              {showJump && (
-                <div className="pointer-events-none sticky bottom-3 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={jumpToBottom}
-                    className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-sm text-slate-700 shadow-md hover:bg-page"
-                  >
-                    <ArrowDown size={16} /> Cuộn xuống cuối
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-          <Composer
-            disabled={busy}
-            onSend={send}
-            onStop={busy ? stop : undefined}
-            draft={draft}
-            sendBlocked={online ? undefined : OFFLINE_SEND_HINT}
-            draftKey={user && editingId == null ? draftKey(user.id, conversationId) : undefined}
-            toolbar={
-              <>
-                {editingId != null && (
-                  <div className="mb-2 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
-                    <Pencil size={14} className="shrink-0" />
-                    <span className="flex-1">
-                      Đang sửa câu hỏi vừa gửi: gửi đi thì câu trả lời cũ được thay bằng câu trả lời
-                      mới.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={cancelEdit}
-                      aria-label="Hủy sửa câu hỏi"
-                      title="Hủy sửa"
-                      className="rounded p-0.5 hover:bg-page hover:text-primary"
-                    >
-                      <X size={14} />
+                      <Printer size={14} /> In / Lưu PDF
                     </button>
                   </div>
                 )}
-                {presenterToolbar}
-              </>
-            }
-          />
+
+                {history.map((m) => (
+                  <Fragment key={m.id}>
+                    {newDays.has(m.id) && <DayDivider label={dayLabel(m.created_at)} />}
+                    <div
+                      id={`tin-${m.id}`}
+                      className={m.id === highlightId ? 'search-hit scroll-mt-4' : 'scroll-mt-4'}
+                    >
+                      <MessageView
+                        message={m}
+                        onAskStaff={askStaff}
+                        editing={m.id === editingId}
+                        onEdit={m.id === editableId ? () => startEdit(m) : undefined}
+                      />
+                    </div>
+                  </Fragment>
+                ))}
+
+                {!live && !busy && history.at(-1)?.vai_tro === 'assistant' && (
+                  <FollowUps items={messages.data?.goi_y ?? []} onPick={send} />
+                )}
+
+                {live && (
+                  <>
+                    <UserBubble text={live.userText} />
+                    <AssistantBubble>
+                      {live.notice && (
+                        <p className="mb-2 flex items-center gap-1.5 text-xs text-slate-500">
+                          <Info size={14} className="shrink-0" /> {live.notice}
+                        </p>
+                      )}
+                      <ToolChips chips={live.chips} />
+                      {live.text ? (
+                        <AnswerText
+                          text={live.text}
+                          citations={live.citations}
+                          verification={live.verification}
+                        />
+                      ) : (
+                        !live.finished && <TypingDots />
+                      )}
+                      {live.stopped && (
+                        <p className="mt-2 text-xs italic text-slate-500">Đã dừng câu trả lời.</p>
+                      )}
+                      <SourceList citations={live.citations} />
+                      <VerificationBadge
+                        verification={live.verification}
+                        verifying={live.verifying && !live.finished}
+                        onAskStaff={busy ? undefined : askStaff}
+                      />
+                    </AssistantBubble>
+                  </>
+                )}
+
+                {cards.map((action) => (
+                  <PendingActionCard
+                    key={action.ma}
+                    action={action}
+                    state={(overrides[action.ma]?.state as CardState | undefined) ?? 'cho'}
+                    error={overrides[action.ma]?.error}
+                    onConfirm={() => confirm(action)}
+                    onCancel={() => cancel(action)}
+                    onSubmitInput={(data) => submitInput(action, data)}
+                  />
+                ))}
+
+                {unanswered && (
+                  <div className="my-3 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    <CircleAlert size={18} className="mt-0.5 shrink-0" />
+                    <span className="flex-1">
+                      Câu hỏi này chưa được trả lời (lượt trước bị gián đoạn). Em gửi lại nhé.
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => send(unanswered)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-medium hover:bg-amber-100 disabled:opacity-50"
+                    >
+                      <RotateCcw size={14} /> Gửi lại câu hỏi
+                    </button>
+                  </div>
+                )}
+                {error && (
+                  <div
+                    role="alert"
+                    className="my-3 flex items-start gap-2 rounded-xl bg-err-bg px-4 py-3 text-sm text-err"
+                  >
+                    <CircleAlert size={18} className="mt-0.5 shrink-0" />
+                    <span className="flex-1">{error.text}</span>
+                    {error.retryText && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => error.retryText && send(error.retryText)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-err/30 bg-white px-2.5 py-1 font-medium hover:bg-err-bg disabled:opacity-50"
+                      >
+                        <RotateCcw size={14} /> Thử lại
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div ref={bottomRef} />
+                {showJump && (
+                  <div className="pointer-events-none sticky bottom-3 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={jumpToBottom}
+                      className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-sm text-slate-700 shadow-md hover:bg-page"
+                    >
+                      <ArrowDown size={16} /> Cuộn xuống cuối
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+            <Composer
+              disabled={busy}
+              onSend={send}
+              onStop={busy ? stop : undefined}
+              draft={draft}
+              sendBlocked={online ? undefined : OFFLINE_SEND_HINT}
+              draftKey={user && editingId == null ? draftKey(user.id, conversationId) : undefined}
+              toolbar={
+                <>
+                  {editingId != null && (
+                    <div className="mb-2 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
+                      <Pencil size={14} className="shrink-0" />
+                      <span className="flex-1">
+                        Đang sửa câu hỏi vừa gửi: gửi đi thì câu trả lời cũ được thay bằng câu trả
+                        lời mới.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={cancelEdit}
+                        aria-label="Hủy sửa câu hỏi"
+                        title="Hủy sửa"
+                        className="rounded p-0.5 hover:bg-page hover:text-primary"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  )}
+                  {presenterToolbar}
+                </>
+              }
+            />
+          </div>
+          {presenting && <TracePanel conversationId={conversationId} />}
         </div>
-        {presenting && <TracePanel conversationId={conversationId} />}
       </div>
-    </div>
+      <PrintableConversation
+        title={conversationTitle}
+        user={user}
+        messages={history}
+        printedAt={printedAt}
+      />
+    </>
   )
 }
 
 /** Công tắc chế độ trình bày + cỡ chữ (chỉ hiện khi backend bật CHE_DO_TRINH_BAY). */
+/** Đặt thời điểm in + tên tệp gợi ý (document.title) rồi mở hộp thoại in; in xong trả lại tiêu đề. */
+function printConversation(title: string | undefined, setPrintedAt: (d: Date) => void): void {
+  const now = new Date()
+  const previous = document.title
+  flushSync(() => setPrintedAt(now))
+  document.title = printTitle(title, now)
+  window.addEventListener('afterprint', () => (document.title = previous), {
+    once: true,
+  })
+  window.print()
+}
+
 function PresenterBar({
   on,
   onToggle,

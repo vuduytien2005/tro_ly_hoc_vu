@@ -9,6 +9,21 @@ export function cohortRange(from: number | null, to: number | null): string {
   return from != null ? `Từ ${k(from)}` : `Đến ${k(to!)}`
 }
 
+/** Ô nhập khóa ("K22", "22", trống) -> số khóa; trống = null; sai định dạng = undefined. */
+export function parseCohort(text: string): number | null | undefined {
+  const t = text.trim().toUpperCase().replace(/^K/, '')
+  if (!t) return null
+  if (!/^\d{1,2}$/.test(t)) return undefined
+  return Number(t)
+}
+
+/** Câu hệ thống đã viết lại để tra cứu (trường `cau_hoi_tra_cuu` trong kết quả search_regulations). */
+export function rewrittenQuery(result: unknown): string | null {
+  if (result == null || typeof result !== 'object' || Array.isArray(result)) return null
+  const value = (result as Record<string, unknown>).cau_hoi_tra_cuu
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
 /** Tập khóa tham số có giá trị khác nhau giữa bản LLM gửi và bản thực thi (sau tiêm ngữ cảnh). */
 export function injectedKeys(
   llm: Record<string, unknown> | null,

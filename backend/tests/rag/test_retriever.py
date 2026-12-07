@@ -253,3 +253,43 @@ def test_rerank_reorders(
     results = retriever.search("học lại môn bị F", "K22", 3, SearchOptions(use_rerank=True))
     assert results[0].dieu == "Điều 7. Điều kiện tốt nghiệp"
     assert results[0].rerank_score == 1.0
+
+
+class CountingReranker(FakeReranker):
+    def __init__(self) -> None:
+        self.sizes: list[int] = []
+
+    def score(self, query: str, passages: list[str]) -> list[float]:
+        self.sizes.append(len(passages))
+        return super().score(query, passages)
+
+
+def test_rerank_top_limits_passages(
+    two_versions: dict[str, int],
+    session_factory: Callable[[], Session],
+    store: VectorStore,
+    embedder: HashingEmbedder,
+) -> None:
+    """RERANK_TOP: chỉ `rerank_top` đoạn đầu sau RRF đi qua cross-encoder (rerank nhanh hơn)."""
+    reranker = CountingReranker()
+    retriever = Retriever(session_factory, store, embedder, reranker=reranker)
+    retriever.search("học lại", "K22", 3, SearchOptions(use_rerank=True, rerank_top=2))
+    retriever.search("học lại", "K22", 3, SearchOptions(use_rerank=True))
+    assert reranker.sizes[0] == 2 and reranker.sizes[1] > 2
+
+
+def test_reranker_max_length_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.rag import embedder as embedder_module
+    from src.shared.config import get_settings
+
+    monkeypatch.setenv("RERANKER_MODEL", "cross-encoder/x")
+    monkeypatch.setenv("RERANK_MAX_LENGTH", "256")
+    get_settings.cache_clear()
+    embedder_module.get_reranker.cache_clear()
+    try:
+        reranker = embedder_module.get_reranker()
+        assert isinstance(reranker, embedder_module.CrossEncoderReranker)
+        assert (reranker.name, reranker.max_length) == ("cross-encoder/x", 256)
+    finally:
+        get_settings.cache_clear()
+        embedder_module.get_reranker.cache_clear()

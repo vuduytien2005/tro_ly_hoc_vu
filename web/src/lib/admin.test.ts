@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  parseCohort,
+  rewrittenQuery,
   countBadge,
   changedFields,
   cohortRange,
@@ -124,5 +126,31 @@ describe('replyTemplates / insertTemplate', () => {
     expect(insertTemplate('', 'Mẫu')).toBe('Mẫu')
     expect(insertTemplate('  ', 'Mẫu')).toBe('Mẫu')
     expect(insertTemplate('Chào em.', 'Mẫu')).toBe('Chào em.\nMẫu')
+  })
+})
+
+describe('rewrittenQuery', () => {
+  it('lấy câu viết lại từ kết quả search_regulations', () => {
+    expect(rewrittenQuery({ doan: [], cau_hoi_tra_cuu: 'học phần không đạt' })).toBe('học phần không đạt')
+  })
+  it('null khi không có, rỗng hoặc sai kiểu', () => {
+    expect(rewrittenQuery({ doan: [] })).toBeNull()
+    expect(rewrittenQuery({ cau_hoi_tra_cuu: '  ' })).toBeNull()
+    expect(rewrittenQuery({ cau_hoi_tra_cuu: 5 })).toBeNull()
+    expect(rewrittenQuery([1, 2])).toBeNull()
+    expect(rewrittenQuery(null)).toBeNull()
+  })
+})
+
+describe('parseCohort', () => {
+  it('nhận K22, k22, 22 và ô trống', () => {
+    expect(parseCohort('K22')).toBe(22)
+    expect(parseCohort(' k07 ')).toBe(7)
+    expect(parseCohort('25')).toBe(25)
+    expect(parseCohort('  ')).toBeNull()
+  })
+  it('sai định dạng -> undefined', () => {
+    expect(parseCohort('abc')).toBeUndefined()
+    expect(parseCohort('K222')).toBeUndefined()
   })
 })

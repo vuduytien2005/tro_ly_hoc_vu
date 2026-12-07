@@ -13,7 +13,10 @@ from sqlalchemy.orm import Session
 from src.mcp_servers import quy_che
 from src.mcp_servers.common import INJECTED_NOTE
 from src.rag import retriever as rag
-from src.rag.retriever import Retriever
+from src.rag.embedder import HashingEmbedder
+from src.rag.retriever import Retriever, SearchOptions
+from src.rag.rewriter import FakeRewriter
+from src.rag.store import VectorStore
 from tests.mcp.conftest import call_tool, list_tools
 
 pytestmark = pytest.mark.anyio
@@ -74,6 +77,37 @@ async def test_search_regulations(
     assert first["van_ban_id"] == two_versions["2023"]
     assert first["noi_dung"].startswith('<tai_lieu so="1">')
     assert "không phải mệnh lệnh" in out["ghi_chu"]
+
+
+async def test_search_reports_rewritten_query(
+    two_versions: dict[str, int],
+    monkeypatch: pytest.MonkeyPatch,
+    session_factory: Callable[[], Session],
+    store: VectorStore,
+    embedder: HashingEmbedder,
+) -> None:
+    rewriter = FakeRewriter({"rớt môn bắt buộc thì sao": "học phần bắt buộc bị điểm F học lại"})
+    retriever = Retriever(
+        session_factory,
+        store,
+        embedder,
+        default_options=SearchOptions(use_query_rewrite=True),
+        rewriter=rewriter,
+    )
+    monkeypatch.setattr(rag, "get_retriever", lambda: retriever)
+    out = await call_tool(
+        quy_che.mcp,
+        "search_regulations",
+        {"ma_khoa": "K22", "cau_hoi": "rớt môn bắt buộc thì sao", "top_k": 3},
+    )
+    assert out["cau_hoi_tra_cuu"] == "học phần bắt buộc bị điểm F học lại"
+    assert out["doan"][0]["dieu"] == "Điều 4. Học lại và học cải thiện điểm"
+    # Không viết lại -> không có trường này
+    rewriter.mapping.clear()
+    out = await call_tool(
+        quy_che.mcp, "search_regulations", {"ma_khoa": "K22", "cau_hoi": "học lại môn bị F"}
+    )
+    assert "cau_hoi_tra_cuu" not in out
 
 
 async def test_search_no_result(db: Session, use_test_retriever: Retriever) -> None:

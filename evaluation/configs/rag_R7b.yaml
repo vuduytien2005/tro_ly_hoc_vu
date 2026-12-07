@@ -1,0 +1,17 @@
+# TN1 — truy xuất. Chạy: python evaluation/run_rag_retrieval.py --configs R7b
+ma: R7b
+ten: "R7, câu viết lại trọng số 0,5"
+du_lieu: evaluation/datasets/rag_questions.jsonl
+corpus: data/van_ban                # văn bản thật: Quy định HUNRE 2025 + Thông tư 08/2021
+chien_luoc_chunk: theo_dieu
+embedding: intfloat/multilingual-e5-base
+reranker: null
+use_vector: true
+use_keyword: true
+use_version_filter: true
+use_rerank: false
+top_k: 5
+use_query_rewrite: true
+mo_hinh_viet_lai: gemini/gemini-3.5-flash-lite   # Flash miễn phí chỉ 20 lượt/ngày (07/12/2026)
+thoi_gian_cho_viet_lai: 30                   # giây; thực nghiệm chờ lâu hơn hệ thống thật (5 s)
+trong_so_viet_lai: 0.5             # trọng số RRF cho danh sách của câu viết lại

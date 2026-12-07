@@ -131,11 +131,84 @@ Mỗi lượt chạy lưu cấu hình, kết quả chi tiết (`chi_tiet.csv`) v
 - Trên bộ KD, 3 câu vẫn trượt top 5: "rut bot mon da dang ky lam the nao", "chuyen truong ve hunre can dieu kien gi" và "Nợ môn thể dục có đc xét TN ko ạ". Lỗi còn lại không do dấu mà do viết tắt và từ đồng nghĩa ("TN" = tốt nghiệp, "thể dục" = giáo dục thể chất, "rút bớt" = rút học phần) — đúng phần việc của query rewriting.
 - Chưa đo lại R5 (có rerank) sau thay đổi này; bộ KD chỉ 20 câu và do cùng một người viết, nên con số mang tính chỉ báo.
 
+**Cải tiến sau TN1: viết lại câu hỏi bằng LLM (07/12/2026).** Trước khi tìm, một lượt LLM (Gemini 3.5 Flash-Lite) đổi câu hỏi sang thuật ngữ văn bản quy chế, mở chữ viết tắt và thêm dấu; truy xuất chạy cho **cả câu gốc lẫn câu viết lại** rồi gộp bằng RRF (multi-query), để LLM viết sai không làm mất kết quả của câu gốc (`backend/src/rag/rewriter.py`, `docs/06-rag.md` mục 3a). Cấu hình R7 = R4 + viết lại. Câu viết lại được lưu vào `evaluation/datasets/viet_lai_gemini_gemini-3.5-flash-lite.json` nên chạy lại cho cùng kết quả. Ban đầu định dùng Gemini 3.5 Flash nhưng gói miễn phí của mô hình này chỉ cho 20 lượt/ngày, hết sau 18 câu.
+
+**Bảng 4.3d.** R4 so với R7 (viết lại câu hỏi)
+
+| Bộ câu | Cấu hình | Hit@1 | Hit@3 | Hit@5 | MRR |
+|---|---|---|---|---|---|
+| 100 câu chính (`20261207-1304`) | R4 | 71,0% | 90,0% | 96,0% | 0,815 |
+| | R7 | **77,0%** | **92,0%** | 96,0% | **0,851** |
+| 20 câu KD (`20261207-1308`) | R4 | 60,0% | 80,0% | 85,0% | 0,685 |
+| | R7 | 60,0% | **95,0%** | **95,0%** | **0,758** |
+
+**Bảng 4.3e.** Hit@1 theo nhóm câu, R4 so với R7 (100 câu chính)
+
+| Nhóm (số câu) | R4 | R7 |
+|---|---|---|
+| Hỏi trực tiếp (40) | **82,5%** | 77,5% |
+| Diễn đạt khác (15) | 40,0% | **73,3%** |
+| Cần nhiều Điều (15) | 60,0% | **66,7%** |
+| Tình huống (10) | 70,0% | 70,0% |
+| Phụ thuộc khóa (20) | 80,0% | **90,0%** |
+
+- **Cải thiện đúng chỗ yếu nhất:** nhóm diễn đạt khác Hit@1 40% → 73,3%, gần bằng mức của rerank trên nhóm câu hỏi trực tiếp. Ví dụ: "GPA bao nhiêu thì được bằng giỏi ạ?" → "Điểm trung bình tích lũy bao nhiêu thì được xếp loại tốt nghiệp hạng giỏi?" (hạng 2 → 1); "Em muốn đổi sang ngành khác có được ko ạ?" → "…chuyển sang chương trình đào tạo ngành khác…" (3 → 1); "dieu kien tot nghiep la gi" được thêm dấu (3 → 1).
+- **Trên bộ KD độc lập**, Hit@1 không đổi nhưng Hit@5 85% → 95%: ba câu trước đây trượt top 5 nay vào hạng 2–3, đúng ba câu mà mục trên đã chỉ ra là lỗi do viết tắt và đồng nghĩa: "rut bot mon da dang ky…" → "Rút bớt học phần đã đăng ký…", "chuyen truong ve hunre…" → "…Trường Đại học Tài nguyên và Môi trường Hà Nội…", "Nợ môn thể dục có đc xét TN ko ạ" → "Nợ học phần giáo dục thể chất có được xét tốt nghiệp không?".
+- **Cái giá:** nhóm hỏi trực tiếp giảm 82,5% → 77,5% (Q012 hạng 1 → 3, Q032 1 → 2): câu vốn đã đúng thuật ngữ, viết lại chỉ thêm "nhiễu" vào RRF. Trên bộ KD có một câu tụt khỏi top 5 ("co duoc hoc vuot de ra truong som ko", hạng 2 → ngoài 5): câu viết lại chỉ thêm dấu nhưng đẩy lên các Điều khác. Có một câu viết lại **làm mất con số** ("Em tích lũy được 30 tín chỉ…" → "…bao nhiêu tín chỉ…") dù prompt yêu cầu giữ nguyên số; truy xuất không bị ảnh hưởng (vẫn hạng 1) vì câu gốc vẫn được dùng, và câu viết lại không đi vào câu trả lời, nhưng đây là lý do không nên **thay** câu gốc bằng câu viết lại.
+- **Độ trễ:** viết lại mất trung vị 0,52 giây, p90 0,78 giây, lớn nhất 2,3 giây (110 lượt gọi thật); phần truy xuất tăng từ ~79 ms lên ~119 ms vì chạy hai lượt vector + BM25. Hệ thống thật đặt thời hạn 5 giây, quá hạn hoặc lỗi thì dùng câu gốc. Viết lại **chỉ áp dụng cho câu cần**: 78/120 câu được viết lại, 42 câu LLM trả lại nguyên văn nên không tìm lần hai.
+- **Giới hạn của phép đo:** TN1 đưa nguyên câu sinh viên gõ vào bộ truy xuất. Khi chat thật, Agent LLM đã tự soạn tham số `cau_hoi` cho `search_regulations` (thường đã chuẩn hóa một phần), nên mức cải thiện trong hội thoại có thể nhỏ hơn bảng trên. Bộ KD chỉ 20 câu do cùng một người viết.
+- **Kết hợp với rerank** (R8 = R6 + viết lại, `20261207-1309`): Hit@1 79% → **80%**, Hit@5 98% → **100%**, MRR 0,879 → **0,889**; nhóm diễn đạt khác Hit@1 60% → **86,7%**, Hit@5 86,7% → 100%. Đổi lại nhóm hỏi trực tiếp 97,5% → 92,5% và phụ thuộc khóa 80% → 70%. R8 là cấu hình tốt nhất đo được (mọi câu có nguồn đều lọt top 5) nhưng vẫn vướng độ trễ rerank trên CPU (15–17 giây mỗi truy vấn trong lượt này, chạy cùng lúc các service khác), nên chưa dùng mặc định.
+- **Viết lại có chọn lọc.** Để lấy lại điểm của nhóm hỏi trực tiếp, thử hai cách (dùng lại các câu viết lại đã lưu, không gọi thêm LLM): (a) giảm trọng số RRF của danh sách câu viết lại xuống 0,5; (b) chỉ viết lại khi câu có dấu hiệu văn nói — gõ không dấu, từ viết tắt (`ko`, `đc`, `bn`, `GPA`, `TN`…) hoặc từ văn nói (`rớt`, `môn`, `ra trường`…), hàm `needs_rewrite`. Bộ lọc (b) chọn 15/15 câu diễn đạt khác, 20/20 câu KD và 0/40 câu hỏi trực tiếp; con số này đẹp một phần vì các nhóm câu được chia theo chính những dấu hiệu đó.
+
+**Bảng 4.3f.** Các cách viết lại (bộ chính `20261207-1438`, bộ KD `20261207-1442`)
+
+| Cấu hình | Hit@1 | MRR | Hỏi trực tiếp | Diễn đạt khác | Phụ thuộc khóa | KD Hit@3 | KD MRR | Câu gọi LLM |
+|---|---|---|---|---|---|---|---|---|
+| R4 — không viết lại | 71% | 0,815 | 82,5% | 40,0% | 80% | 80% | 0,685 | 0% |
+| R7 — viết lại mọi câu | 77% | 0,851 | 77,5% | 73,3% | **90%** | **95%** | **0,758** | 100% |
+| R7b — R7, trọng số 0,5 | **78%** | **0,858** | 80,0% | 73,3% | **90%** | 85% | 0,743 | 100% |
+| R7c — chỉ câu văn nói | 76% | 0,843 | **82,5%** | 73,3% | 80% | **95%** | **0,758** | ~20% |
+| R7d — R7c, trọng số 0,5 | 76% | 0,843 | 82,5% | 73,3% | 80% | 85% | 0,743 | ~20% |
+
+- R7c lấy lại trọn nhóm hỏi trực tiếp và giữ nguyên mức tăng ở nhóm diễn đạt khác và bộ KD. Đổi lại nó mất phần tăng **ngoài dự kiến** ở nhóm phụ thuộc khóa (90% → 80%): câu như "Thời gian tối đa để em hoàn thành chương trình là bao lâu?" không có dấu hiệu văn nói nhưng vẫn được lợi khi viết lại thành "…sinh viên hoàn thành chương trình đào tạo…". Viết lại vì vậy giúp cả câu xưng "em" — hướng mở rộng bộ lọc.
+- Chênh lệch giữa R7, R7b, R7c chỉ 1–2 câu trên 100, có thể là nhiễu; không cấu hình nào thắng rõ ở mọi chỉ số. Vì chất lượng gần ngang nhau, **chọn R7c làm mặc định** (`QUERY_REWRITE_SELECTIVE=true`) do chỉ khoảng 1/5 số câu phải gọi LLM — tiết kiệm hạn mức (mô hình viết lại dùng chung hạn mức 500 lượt/ngày với trợ lý) và 0,5 giây cho câu viết chuẩn. Tỉ lệ ~20% tính trên bộ câu thực nghiệm; câu hỏi thật của sinh viên có thể nhiều văn nói hơn.
+- **Bổ sung dấu hiệu "xưng ngôi thứ nhất" (R7e, 07/12/2026).** Để lấy lại phần tăng ở nhóm phụ thuộc khóa, bộ lọc coi thêm câu có đại từ *em, mình, tôi, tớ, tui, cháu* (từ đứng riêng) là cần viết lại: câu kể tình huống riêng được viết lại thành câu hỏi về quy định chung, khớp văn bản tốt hơn. Chạy lại cùng lượt với R4/R7/R7c, dùng các câu viết lại đã lưu (không gọi thêm LLM):
+
+**Bảng 4.3h.** Viết lại có chọn lọc, có và không có dấu hiệu xưng ngôi thứ nhất (`20261207-1637`)
+
+| Cấu hình | Hit@1 | Hit@3 | MRR | Hỏi trực tiếp | Diễn đạt khác | Phụ thuộc khóa | Câu gọi LLM (120 câu) |
+|---|---|---|---|---|---|---|---|
+| R4 — không viết lại | 71% | 90% | 0,815 | **82,5%** | 40,0% | 80% | 0% |
+| R7 — viết lại mọi câu | 77% | **92%** | 0,851 | 77,5% | **73,3%** | **90%** | 100% |
+| R7c — chỉ câu văn nói | 76% | 90% | 0,843 | **82,5%** | **73,3%** | 80% | 20% (24 câu) |
+| R7e — R7c + câu xưng ngôi thứ nhất | **78%** | **92%** | **0,858** | **82,5%** | **73,3%** | **90%** | 48% (58 câu) |
+
+  R7e là cấu hình không rerank tốt nhất: lấy được cả phần tăng của R7 ở nhóm phụ thuộc khóa lẫn sự ổn định của R7c ở nhóm hỏi trực tiếp (không câu hỏi trực tiếp nào có đại từ ngôi thứ nhất nên không bị viết lại). **Chọn R7e làm mặc định** (`QUERY_REWRITE_PERSONAL=true`). Hạn chế: (1) chênh lệch so với R7c chỉ 2 câu trên 100; (2) bộ câu phụ thuộc khóa được viết theo kiểu "em là K22…" nên dấu hiệu này khớp gần như hoàn toàn với cách chia nhóm — trên câu hỏi thật, nơi sinh viên rất hay xưng "em", tỉ lệ gọi LLM sẽ cao hơn 48% (tốn thêm ~0,5 giây và hạn mức mỗi câu). Nếu hạn mức là vấn đề, đặt `QUERY_REWRITE_PERSONAL=false` để quay về R7c.
+
 **Độ trễ.** Không rerank: 33–42 ms mỗi truy vấn. Có rerank: lượt này đo được 16–17 giây mỗi truy vấn, nhưng con số này **bị thổi phồng** vì TN1 chạy cùng lúc với TN3/TN4 trên cùng máy (tranh CPU); lượt đo riêng trước đây là thêm khoảng 2,5–3,5 giây mỗi truy vấn trên CPU. Dù lấy số nào, rerank trên CPU vẫn làm hỏng yêu cầu NF-01 (chữ đầu tiên < 5 giây), nên hệ thống **mặc định tắt rerank** và chấp nhận Hit@1 70–71% (R4, trước/sau khi thêm bỏ dấu) thay vì 79%. Có GPU thì nên bật.
+
+**Rerank nhanh hơn trên CPU (07/12/2026).** Đo riêng bước rerank 15 đoạn HUNRE thật (CPU 14 luồng, trung vị 3 lần): bge-reranker-v2-m3 (568 triệu tham số) mất 13,7 giây với 15 đoạn × 512 token, còn 5,9 giây khi rút xuống 8 đoạn × 256 token. Hai biến mới `RERANK_TOP` (số đoạn đầu đưa vào rerank) và `RERANK_MAX_LENGTH` (token tối đa mỗi cặp) cho phép đánh đổi này; TN1 thử thêm hai mô hình rerank nhỏ, đa ngôn ngữ, giấy phép mở.
+
+**Bảng 4.3g.** Độ chính xác và độ trễ của các cách rerank (`20261207-1555`; TB = thời gian truy xuất trung bình mỗi câu, cả lập chỉ mục chạy trong cùng lượt)
+
+| Cấu hình | Mô hình rerank | Số đoạn × token | Hit@1 | Hit@3 | MRR | Diễn đạt khác | TB |
+|---|---|---|---|---|---|---|---|
+| R4 — không rerank | — | — | 71% | 90% | 0,815 | 40,0% | ~0,04 s |
+| R6 — rerank đầy đủ | bge-reranker-v2-m3 | 15 × 512 | **79%** | **96%** | **0,876** | 60,0% | 16,1 s* |
+| R6b | bge-reranker-v2-m3 | 8 × 256 | 71% | **96%** | 0,825 | **73,3%** | 5,4 s |
+| R9 | mmarco-mMiniLMv2-L12 (118 triệu) | 15 × 512 | 66% | 94% | 0,802 | 46,7% | 1,7 s |
+| R9b | mmarco-mMiniLMv2-L12 | 8 × 256 | 64% | 91% | 0,766 | 66,7% | 0,7 s |
+| R9c | bge-reranker-base (278 triệu) | 15 × 512 | 65% | 85% | 0,767 | 33,3% | 6,3 s |
+
+\* lượt 30/11, chạy cùng TN3/TN4.
+
+- **Kết quả âm:** hai mô hình nhỏ đều **kém hơn không rerank** ở Hit@1 (64–66% so với 71%). mmarco-mMiniLM được huấn luyện trên MS MARCO dịch máy (câu hỏi tìm kiếm web ngắn), không quen văn bản quy chế dài; bge-reranker-base chủ yếu học tiếng Anh/Trung. Chúng chỉ giúp Hit@3 (đưa đoạn đúng vào top 3) chứ đẩy sai đoạn lên đầu.
+- Rút gọn chính bge-reranker-v2-m3 (R6b) giữ Hit@3 96% nhưng Hit@1 rơi về 71% — bằng R4 mà chậm hơn hàng trăm lần: cắt đoạn còn 256 token làm mất phần cuối Điều, nơi thường có câu trả lời.
+- **Kết luận:** chất lượng rerank đến từ chính mô hình lớn đa ngôn ngữ; trên CPU không có cách rẻ nào giữ được 79%. Hệ thống **giữ mặc định tắt rerank**; cách tăng Hit@1 rẻ nhất đo được là viết lại câu hỏi có chọn lọc (R7c, 76%, ~0,5 giây cho ~20% số câu — Bảng 4.3f). `RERANK_TOP` / `RERANK_MAX_LENGTH` giữ mặc định 15 / 512 cho máy có GPU.
 
 ## 4.3. TN2 — Chất lượng câu trả lời
 
-> **[Chờ chạy — 30/11/2026]** Bộ 120 câu trên văn bản thật (mục 4.2) đã sẵn sàng; lượt chạy với Gemini 3.5 Flash-Lite dừng vì hết hạn mức miễn phí 500 lượt/ngày (TN3, TN4 cùng ngày đã dùng hết), sẽ chạy lại khi hạn mức được cấp lại. Lượt chạy lại ngày 02/12/2026 tiếp tục hết hạn mức giữa chừng: 120 câu cần hơn 500 lượt gọi (trợ lý 2–3 lượt và giám khảo 2 lượt mỗi câu). Do đó (1) giám khảo chuyển sang **Gemini 3.5 Flash** (API trả về tên phiên bản `gemini-3.6-flash`), có hạn mức riêng; trợ lý vẫn dùng Flash-Lite như TN3/TN4; (2) script lưu từng câu và chạy tiếp được (`--chay-tiep`); (3) harness tắt mô hình dự phòng (`LLM_FALLBACK_MODEL`) để khi hết hạn mức, câu trả lời không bị lặng lẽ thay bằng Ollama. Chỉ số dự kiến: độ trung thành với tài liệu (faithfulness — điểm tổng thể 1–5 và **tỉ lệ mệnh đề có căn cứ**), độ liên quan, tỉ lệ trích dẫn đúng nguồn, tỉ lệ từ chối đúng với câu ngoài phạm vi, kèm chấm tay 30 câu đối chiếu với giám khảo LLM (`evaluation\doi_chieu_cham_tay.py`). Chạy `python evaluation\run_rag_answer.py` sau khi có bộ câu hỏi thật.
+> **[Chờ chạy — 30/11/2026]** Bộ 120 câu trên văn bản thật (mục 4.2) đã sẵn sàng; lượt chạy với Gemini 3.5 Flash-Lite dừng vì hết hạn mức miễn phí 500 lượt/ngày (TN3, TN4 cùng ngày đã dùng hết), sẽ chạy lại khi hạn mức được cấp lại. Lượt chạy lại ngày 02/12/2026 tiếp tục hết hạn mức giữa chừng: 120 câu cần hơn 500 lượt gọi (trợ lý 2–3 lượt và giám khảo 2 lượt mỗi câu). Do đó (1) giám khảo chuyển sang một mô hình khác có hạn mức riêng: ban đầu là Gemini 3.5 Flash, nhưng ngày 07/12/2026 phát hiện gói miễn phí của mô hình này chỉ cho **20 lượt/ngày**, không đủ chấm 120 câu, nên đổi sang **Gemini 3.1 Flash-Lite** và chạy lại từ đầu (bỏ 12 câu đã chấm bằng Flash để mọi câu cùng một giám khảo); trợ lý vẫn dùng Flash-Lite như TN3/TN4; (2) script lưu từng câu và chạy tiếp được (`--chay-tiep`); (3) harness tắt mô hình dự phòng (`LLM_FALLBACK_MODEL`) để khi hết hạn mức, câu trả lời không bị lặng lẽ thay bằng Ollama. Chỉ số dự kiến: độ trung thành với tài liệu (faithfulness — điểm tổng thể 1–5 và **tỉ lệ mệnh đề có căn cứ**), độ liên quan, tỉ lệ trích dẫn đúng nguồn, tỉ lệ từ chối đúng với câu ngoài phạm vi, kèm chấm tay 30 câu đối chiếu với giám khảo LLM (`evaluation\doi_chieu_cham_tay.py`). Chạy `python evaluation\run_rag_answer.py` sau khi có bộ câu hỏi thật.
 
 **Kết quả sơ bộ trên bộ văn bản giả lập** (13 câu, giám khảo Gemini 3.5 Flash-Lite; chỉ để tham khảo,
 chưa thay cho kết quả chính thức):

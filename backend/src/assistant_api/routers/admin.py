@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from src.assistant_api.agent.registry import ToolRegistry, strip_injected
 from src.assistant_api.deps import DbSession, require_admin
+from src.assistant_api.document_versions import find_conflicts, find_versions
 from src.assistant_api.errors import ApiError, conflict, not_found
 from src.assistant_api.mcp_client.client import McpUnavailableError, ToolSpec
 from src.assistant_api.models import (
@@ -48,7 +49,11 @@ from src.assistant_api.schemas_admin import (
     ChunkPage,
     DailyCount,
     DislikedAnswer,
+    DocumentConflictOut,
     DocumentOut,
+    DocumentOverlapOut,
+    DocumentScopeIn,
+    DocumentVersionCheck,
     LoaiVanBan,
     McpCheckIn,
     McpCheckOut,
@@ -56,6 +61,8 @@ from src.assistant_api.schemas_admin import (
     McpServerOut,
     McpServerPatch,
     RagSearchIn,
+    RewriteExample,
+    RewriteStats,
     SafetyStats,
     SkippedTool,
     StatsOut,
@@ -190,6 +197,118 @@ async def _start_indexing(db: Session, client: RagAdminClient, van_ban: VanBan) 
 @router.get("/documents", response_model=list[DocumentOut], summary="Danh sách văn bản")
 def list_documents(db: DbSession) -> list[VanBan]:
     return list(db.scalars(select(VanBan).order_by(VanBan.updated_at.desc(), VanBan.id.desc())))
+
+
+@router.get(
+    "/documents/chong-lan",
+    response_model=DocumentVersionCheck,
+    summary="Trước khi tải lên: bản sẽ bị thay thế + phiên bản khác có khoảng khóa chồng lấn",
+)
+def check_document_versions(
+    db: DbSession,
+    ten: Annotated[str, Query(min_length=1, max_length=255)],
+    loai: Annotated[LoaiVanBan, Query()],
+    phien_ban: Annotated[str, Query(min_length=1, max_length=50)],
+    ap_dung_tu_khoa: str | None = None,
+    ap_dung_den_khoa: str | None = None,
+) -> DocumentVersionCheck:
+    tu = _optional_int(ap_dung_tu_khoa, "Áp dụng từ khóa")
+    den = _optional_int(ap_dung_den_khoa, "Áp dụng đến khóa")
+    docs = list(db.scalars(select(VanBan).where(VanBan.loai == loai).order_by(VanBan.id)))
+    replaced, overlaps = find_versions(
+        docs, ten=ten, loai=loai, phien_ban=phien_ban, tu=tu, den=den
+    )
+    return DocumentVersionCheck(
+        thay_the=DocumentOut.model_validate(replaced) if replaced is not None else None,
+        chong_lan=[
+            DocumentOverlapOut(
+                van_ban=DocumentOut.model_validate(o.document),
+                khoa_chung=o.khoa_chung,
+                goi_y=o.goi_y,
+                sua_de_xuat=o.sua_de_xuat,
+            )
+            for o in overlaps
+        ],
+    )
+
+
+@router.get(
+    "/documents/xung-dot",
+    response_model=list[DocumentConflictOut],
+    summary="Cặp văn bản trùng tên hoặc nội dung giống nhau mà khoảng khóa còn giao nhau",
+)
+def list_document_conflicts(db: DbSession) -> list[DocumentConflictOut]:
+    docs = list(
+        db.scalars(
+            select(VanBan)
+            .where(VanBan.loai != "hoi_dap", VanBan.trang_thai == "da_lap_chi_muc")
+            .order_by(VanBan.id)
+        )
+    )
+    parts: dict[int, list[str]] = {}
+    if docs:
+        rows = db.execute(
+            select(DoanVanBan.van_ban_id, DoanVanBan.noi_dung)
+            .where(DoanVanBan.van_ban_id.in_([d.id for d in docs]))
+            .order_by(DoanVanBan.van_ban_id, DoanVanBan.thu_tu)
+        )
+        for van_ban_id, noi_dung in rows:
+            parts.setdefault(van_ban_id, []).append(noi_dung)
+    texts = {k: " ".join(v) for k, v in parts.items()}
+    return [
+        DocumentConflictOut(
+            ban_moi=DocumentOut.model_validate(c.newer),
+            ban_cu=DocumentOut.model_validate(c.older),
+            ly_do=c.reason,  # type: ignore[arg-type]
+            do_giong=c.similarity,
+            khoa_chung=c.overlap.khoa_chung,
+            goi_y=c.overlap.goi_y,
+            sua_de_xuat=c.overlap.sua_de_xuat,
+        )
+        for c in find_conflicts(docs, texts)
+    ]
+
+
+@router.patch(
+    "/documents/{van_ban_id}",
+    response_model=DocumentOut,
+    status_code=202,
+    summary="Sửa phạm vi áp dụng (khoảng khóa, ngày hiệu lực) -> lập chỉ mục lại",
+)
+async def update_document_scope(
+    van_ban_id: int,
+    body: DocumentScopeIn,
+    db: DbSession,
+    client: Annotated[RagAdminClient, Depends(rag_admin)],
+) -> VanBan:
+    """Khoảng khóa nằm cả trong metadata vector (Chroma lọc theo khóa) -> phải lập chỉ mục lại."""
+    van_ban = _get_document(db, van_ban_id)
+    if van_ban.loai == "hoi_dap":
+        raise conflict(
+            "VAN_BAN_KHO_HOI_DAP", "Kho hỏi đáp cán bộ áp dụng cho mọi khóa, không sửa ở đây."
+        )
+    if van_ban.trang_thai == "dang_xu_ly":
+        raise conflict("VAN_BAN_DANG_XU_LY", "Văn bản này đang được lập chỉ mục, thử lại sau.")
+    tu, den = body.ap_dung_tu_khoa, body.ap_dung_den_khoa
+    if tu is not None and den is not None and tu > den:
+        raise ApiError(
+            "DU_LIEU_KHONG_HOP_LE",
+            "Khóa bắt đầu áp dụng phải nhỏ hơn hoặc bằng khóa kết thúc.",
+            422,
+        )
+    if not Path(van_ban.duong_dan_tep).is_file():
+        raise conflict(
+            "TEP_GOC_KHONG_CON", "Không còn tệp gốc trên máy chủ, hãy tải văn bản lên lại."
+        )
+    van_ban.ap_dung_tu_khoa = tu
+    van_ban.ap_dung_den_khoa = den
+    van_ban.ngay_hieu_luc = body.ngay_hieu_luc
+    van_ban.trang_thai = "dang_xu_ly"
+    van_ban.loi = None
+    db.commit()
+    await _start_indexing(db, client, van_ban)
+    db.refresh(van_ban)
+    return van_ban
 
 
 @router.post(
@@ -694,6 +813,52 @@ def stats(db: DbSession, tu: date | None = None, den: date | None = None) -> Sta
         theo_ngay=theo_ngay,
         cau_bi_che=_disliked(db, start, end),
         an_toan=_safety(db, start, end),
+        viet_lai=_rewrites(db, start, end),
+    )
+
+
+REWRITE_EXAMPLES = 5
+
+
+def _rewrites(db: Session, start: datetime | None, end: datetime | None) -> RewriteStats:
+    settings = get_settings()
+    rewritten = func.json_value(LuotGoiCongCu.ket_qua, "$.cau_hoi_tra_cuu")
+    searches = (
+        LuotGoiCongCu.created_at >= start,
+        LuotGoiCongCu.created_at < end,
+        LuotGoiCongCu.ten_cong_cu == "search_regulations",
+        LuotGoiCongCu.trang_thai == "thanh_cong",
+    )
+    total, done = db.execute(
+        select(
+            func.count(LuotGoiCongCu.id),
+            func.sum(func.iif(rewritten.is_not(None), 1, 0)),
+        ).where(*searches)
+    ).one()
+    total, done = total or 0, done or 0
+    rows = db.execute(
+        select(
+            LuotGoiCongCu.created_at,
+            func.json_value(LuotGoiCongCu.tham_so, "$.cau_hoi"),
+            rewritten,
+        )
+        .where(*searches, rewritten.is_not(None))
+        .order_by(LuotGoiCongCu.id.desc())
+        .limit(REWRITE_EXAMPLES)
+    ).all()
+    return RewriteStats(
+        bat=settings.query_rewrite,
+        chon_loc=settings.query_rewrite_selective,
+        mo_hinh=(settings.query_rewrite_model or settings.llm_model or None)
+        if settings.query_rewrite
+        else None,
+        so_lan_tra_cuu=total,
+        so_lan_viet_lai=done,
+        ti_le_viet_lai=round(done / total, 4) if total else None,
+        vi_du=[
+            RewriteExample(thoi_diem=at, cau_hoi=asked or "", cau_hoi_tra_cuu=query)
+            for at, asked, query in rows
+        ],
     )
 
 

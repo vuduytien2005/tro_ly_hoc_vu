@@ -410,6 +410,12 @@ def step_label(registry: ToolRegistry, name: str) -> str:
     return label[:1].upper() + label[1:]
 
 
+def rewritten_query(result: Any) -> str | None:
+    """Câu truy vấn đã viết lại trong kết quả search_regulations (trường `cau_hoi_tra_cuu`)."""
+    value = result.get("cau_hoi_tra_cuu") if isinstance(result, dict) else None
+    return value if isinstance(value, str) and value.strip() else None
+
+
 @router.get(
     "/conversations/{conversation_id}/trace",
     response_model=TraceOut,
@@ -441,6 +447,7 @@ def conversation_trace(
                 trang_thai=g.trang_thai,
                 ly_do=g.ly_do,
                 thoi_gian_ms=g.thoi_gian_ms,
+                cau_hoi_tra_cuu=rewritten_query(g.ket_qua),
             )
             for g in rows
         ]

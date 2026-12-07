@@ -213,6 +213,72 @@ def test_reupload_replaces_and_reindex(admin_client: TestClient, ad: dict[str, s
     assert r.status_code == 409 and r.json()["code"] == "TEP_GOC_KHONG_CON"
 
 
+def test_version_check_and_scope_update(admin_client: TestClient, ad: dict[str, str]) -> None:
+    """Bản 2099 (từ K22) đã có; định tải bản 2100 từ K25 -> chồng lấn, gợi ý cắt bản cũ đến K24."""
+    old = upload(admin_client, ad).json()
+    params = {"ten": DOC.upper(), "loai": "quy_che", "phien_ban": "2100", "ap_dung_tu_khoa": "K25"}
+    r = admin_client.get("/api/admin/documents/chong-lan", params=params, headers=ad)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["thay_the"] is None
+    (o,) = body["chong_lan"]
+    assert o["van_ban"]["id"] == old["id"] and o["khoa_chung"] == "từ K25"
+    assert o["sua_de_xuat"] == {"ap_dung_tu_khoa": 22, "ap_dung_den_khoa": 24}
+
+    same = {**params, "phien_ban": "2099"}
+    r = admin_client.get("/api/admin/documents/chong-lan", params=same, headers=ad).json()
+    assert r["thay_the"]["id"] == old["id"] and r["chong_lan"] == []
+
+    # Áp dụng gợi ý -> lập chỉ mục lại; K25 không còn thấy bản cũ, K22 vẫn thấy
+    r = admin_client.patch(f"/api/admin/documents/{old['id']}", json=o["sua_de_xuat"], headers=ad)
+    assert r.status_code == 202, r.text
+    doc = r.json()
+    assert (doc["ap_dung_tu_khoa"], doc["ap_dung_den_khoa"]) == (22, 24)
+    assert doc["trang_thai"] == "da_lap_chi_muc"
+    assert search(admin_client, ad, ma_khoa="K25")["doan"] == []
+    assert search(admin_client, ad, ma_khoa="K22")["doan"]
+    r = admin_client.get("/api/admin/documents/chong-lan", params=params, headers=ad).json()
+    assert r["chong_lan"] == []
+
+
+def test_conflicts_detect_renamed_copy(admin_client: TestClient, ad: dict[str, str]) -> None:
+    """Cùng nội dung, tên khác, khoảng khóa giao -> xung đột; áp gợi ý -> hết xung đột."""
+    old = upload(admin_client, ad).json()
+    assert admin_client.get("/api/admin/documents/xung-dot", headers=ad).json() == []
+    new = upload(
+        admin_client, ad, ten="Quy chế học vụ đổi tên", phien_ban="2100", ap_dung_tu_khoa="K25"
+    ).json()
+    r = admin_client.get("/api/admin/documents/xung-dot", headers=ad)
+    assert r.status_code == 200, r.text
+    (c,) = r.json()
+    assert (c["ban_moi"]["id"], c["ban_cu"]["id"]) == (new["id"], old["id"])
+    assert c["ly_do"] == "noi_dung" and c["do_giong"] >= 0.9
+    assert c["sua_de_xuat"] == {"ap_dung_tu_khoa": 22, "ap_dung_den_khoa": 24}
+    r = admin_client.patch(f"/api/admin/documents/{old['id']}", json=c["sua_de_xuat"], headers=ad)
+    assert r.status_code == 202
+    assert admin_client.get("/api/admin/documents/xung-dot", headers=ad).json() == []
+
+
+def test_scope_update_validation(admin_client: TestClient, ad: dict[str, str]) -> None:
+    doc = upload(admin_client, ad).json()
+    url = f"/api/admin/documents/{doc['id']}"
+    r = admin_client.patch(url, json={"ap_dung_tu_khoa": 25, "ap_dung_den_khoa": 22}, headers=ad)
+    assert r.status_code == 422 and r.json()["code"] == "DU_LIEU_KHONG_HOP_LE"
+    assert admin_client.patch(url, json={"ap_dung_tu_khoa": 100}, headers=ad).status_code == 422
+    r = admin_client.patch("/api/admin/documents/999999", json={}, headers=ad)
+    assert r.status_code == 404
+    for f in admin_router.upload_dir().iterdir():
+        f.unlink()
+    r = admin_client.patch(url, json={"ap_dung_tu_khoa": 23}, headers=ad)
+    assert r.status_code == 409 and r.json()["code"] == "TEP_GOC_KHONG_CON"
+    r = admin_client.get(
+        "/api/admin/documents/chong-lan",
+        params={"ten": DOC, "loai": "quy_che", "phien_ban": "1", "ap_dung_tu_khoa": "abc"},
+        headers=ad,
+    )
+    assert r.status_code == 422
+
+
 def test_index_failure_is_recorded(admin_client: TestClient, ad: dict[str, str]) -> None:
     r = upload(admin_client, ad, content=b"   \n\n  \n")
     assert r.status_code == 202
@@ -554,6 +620,50 @@ def test_stats_safety_empty_range(admin_client: TestClient, ad: dict[str, str]) 
     assert s["an_toan"]["ti_le_co_can_cu"] is None
     assert sum(s["an_toan"]["trang_thai_goi"].values()) == 0
     assert s["an_toan"]["cau_tra_loi_theo_mo_hinh"] == {}
+
+
+def test_stats_rewrites(
+    admin_client: TestClient, ad: dict[str, str], db: Session, student: NguoiDung
+) -> None:
+    """Viết lại câu hỏi: đếm search_regulations thành công có `cau_hoi_tra_cuu`, mới nhất trước."""
+    day = datetime(2031, 4, 2, 9, 0)
+    for i, (tool, status, result) in enumerate(
+        (
+            (
+                "search_regulations",
+                "thanh_cong",
+                {"doan": [], "cau_hoi_tra_cuu": "học phần không đạt"},
+            ),
+            ("search_regulations", "thanh_cong", {"doan": []}),
+            ("search_regulations", "thanh_cong", {"doan": [], "cau_hoi_tra_cuu": "tạm dừng học"}),
+            ("search_regulations", "loi", {"thanh_cong": False, "ma_loi": "X"}),  # không tính
+            ("get_transcript", "thanh_cong", []),  # công cụ khác, kết quả dạng mảng
+        )
+    ):
+        db.add(
+            LuotGoiCongCu(
+                nguoi_dung_id=student.id,
+                mcp_server="quy_che",
+                ten_cong_cu=tool,
+                tham_so={"ma_khoa": "K22", "cau_hoi": f"câu {i}"},
+                tham_so_llm={"cau_hoi": f"câu {i}"},
+                trang_thai=status,
+                ket_qua=result,
+                created_at=day,
+            )
+        )
+    db.commit()
+    r = admin_client.get("/api/admin/stats?tu=2031-04-02&den=2031-04-02", headers=ad).json()
+    rw = r["viet_lai"]
+    assert (rw["so_lan_tra_cuu"], rw["so_lan_viet_lai"]) == (3, 2)
+    assert rw["ti_le_viet_lai"] == round(2 / 3, 4)
+    assert [(e["cau_hoi"], e["cau_hoi_tra_cuu"]) for e in rw["vi_du"]] == [
+        ("câu 2", "tạm dừng học"),
+        ("câu 0", "học phần không đạt"),
+    ]
+    assert isinstance(rw["bat"], bool) and isinstance(rw["chon_loc"], bool)
+    empty = admin_client.get("/api/admin/stats?tu=2032-01-01&den=2032-01-01", headers=ad).json()
+    assert empty["viet_lai"]["ti_le_viet_lai"] is None and empty["viet_lai"]["vi_du"] == []
 
 
 def test_stats_answers_by_model(

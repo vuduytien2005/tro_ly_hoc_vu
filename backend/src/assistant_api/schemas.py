@@ -143,6 +143,9 @@ class TraceStepOut(BaseModel):
     trang_thai: str
     ly_do: str | None
     thoi_gian_ms: int | None
+    # search_regulations: câu hệ thống đã viết lại để tra cứu (rag/rewriter.py); None = tìm bằng câu
+    # LLM gửi. Chỉ lấy đúng trường này từ kết quả, không lộ nội dung đoạn văn bản.
+    cau_hoi_tra_cuu: str | None = None
 
     _tz = field_validator("thoi_diem", mode="after")(_aware)
 

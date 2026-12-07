@@ -47,6 +47,7 @@ from src.rag.indexer import (
     mark_failed,
 )
 from src.rag.knowledge import KNOWLEDGE_KIND, build_knowledge_chunks
+from src.rag.rewriter import needs_rewrite
 from src.shared.config import get_settings
 from src.shared.db import assistant_session_factory
 from src.shared.oauth import SCOPE_RESOURCES
@@ -82,7 +83,7 @@ def _body(noi_dung: str) -> str:
 
 def _search(ma_khoa: str, cau_hoi: str, top_k: int) -> dict[str, Any]:
     try:
-        chunks = rag.get_retriever().search(cau_hoi, ma_khoa, top_k)
+        chunks, rewritten = rag.get_retriever().search_with_query(cau_hoi, ma_khoa, top_k)
     except rag.InvalidCohortError as exc:
         raise ToolFailure("MA_KHOA_KHONG_HOP_LE", str(exc)) from exc
     doan = [
@@ -107,7 +108,11 @@ def _search(ma_khoa: str, cau_hoi: str, top_k: int) -> dict[str, Any]:
         )
     else:
         note = SEARCH_NOTE
-    return {"doan": doan, "ghi_chu": note}
+    result: dict[str, Any] = {"doan": doan, "ghi_chu": note}
+    if rewritten:
+        # Minh bạch: nhật ký / bảng "Bên trong Agent" thấy hệ thống đã tìm bằng câu nào
+        result["cau_hoi_tra_cuu"] = rewritten
+    return result
 
 
 def _load_article(van_ban_id: int, dieu: str) -> dict[str, Any]:
@@ -385,6 +390,7 @@ class RagSearchIn(BaseModel):
     use_keyword: bool = True
     use_version_filter: bool = True
     use_rerank: bool = False
+    use_query_rewrite: bool | None = None  # None = theo cấu hình QUERY_REWRITE
 
 
 def _debug_search(body: RagSearchIn) -> dict[str, Any]:
@@ -394,17 +400,36 @@ def _debug_search(body: RagSearchIn) -> dict[str, Any]:
     if use_rerank and not retriever.has_reranker:
         use_rerank = False
         notes.append("Chưa bật reranker (RERANK_ENABLED=false) nên bỏ qua bước rerank.")
+    use_rewrite = (
+        retriever.default_options.use_query_rewrite
+        if body.use_query_rewrite is None
+        else body.use_query_rewrite
+    )
+    if use_rewrite and not retriever.has_rewriter:
+        use_rewrite = False
+        notes.append("Chưa bật viết lại câu hỏi (QUERY_REWRITE=false) nên bỏ qua bước này.")
+    selective = retriever.default_options.rewrite_selective
+    personal = retriever.default_options.rewrite_personal
+    if use_rewrite and selective and not needs_rewrite(body.cau_hoi, personal=personal):
+        notes.append(
+            "Câu hỏi đã dùng từ chuẩn nên không viết lại (chế độ chọn lọc, "
+            "QUERY_REWRITE_SELECTIVE=true)."
+        )
     options = rag.SearchOptions(
         use_vector=body.use_vector,
         use_keyword=body.use_keyword,
         use_version_filter=body.use_version_filter,
         use_rerank=use_rerank,
+        use_query_rewrite=use_rewrite,
+        rewrite_selective=retriever.default_options.rewrite_selective,
+        rewrite_personal=personal,
     )
     started = time.perf_counter()
-    chunks = retriever.search(body.cau_hoi, body.ma_khoa, body.top_k, options)
+    chunks, rewritten = retriever.search_with_query(body.cau_hoi, body.ma_khoa, body.top_k, options)
     return {
         "thoi_gian_ms": int((time.perf_counter() - started) * 1000),
         "ghi_chu": notes,
+        "cau_hoi_tra_cuu": rewritten,
         "doan": [
             {
                 "so": c.so,

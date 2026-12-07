@@ -44,6 +44,15 @@ export function statsToCsv(s: Stats): string {
     ['Mô hình viết câu trả lời', 'Số câu trả lời'],
     ...usage.rows.map((r) => [r.fallback ? `${r.model} (dự phòng)` : r.model, r.count]),
     [],
+    ...(s.viet_lai
+      ? [
+          ['Viết lại câu hỏi (tra cứu quy chế)', 'Giá trị'],
+          ['Lần tra cứu quy chế thành công', s.viet_lai.so_lan_tra_cuu],
+          ['Lần có câu viết lại', s.viet_lai.so_lan_viet_lai],
+          ['Tỉ lệ viết lại (%)', percent(s.viet_lai.ti_le_viet_lai)],
+          [],
+        ]
+      : []),
     ['Lượt gọi theo kết quả', 'Số lượt'],
     ...CALL_SEGMENTS.map((d) => [d.label, s.an_toan.trang_thai_goi[d.key] ?? 0]),
     [],

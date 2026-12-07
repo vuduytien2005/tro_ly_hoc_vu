@@ -145,6 +145,8 @@ export interface TraceStep {
   trang_thai: string
   ly_do: string | null
   thoi_gian_ms: number | null
+  /** search_regulations: câu hệ thống đã viết lại để tra cứu (null = tìm bằng câu LLM gửi). */
+  cau_hoi_tra_cuu?: string | null
 }
 
 export interface TraceResponse {

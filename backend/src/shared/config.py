@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import ValidationInfo, field_validator
+from pydantic import Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -109,10 +109,26 @@ class Settings(BaseSettings):
     embedding_model: str = "intfloat/multilingual-e5-base"
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
     rerank_enabled: bool = False
+    # Số đoạn đầu (sau RRF) đưa vào rerank, số token tối đa mỗi cặp (câu hỏi, đoạn): giảm -> rerank
+    # nhanh hơn trên CPU (bổ sung 07/12/2026, xem docs/06-rag.md mục 3c)
+    rerank_top: int = Field(default=15, ge=1, le=50)
+    rerank_max_length: int = Field(default=512, ge=64, le=8192)
     chroma_dir: Path = Path("./data/chroma")
     upload_dir: Path = Path("./data/van_ban")
     chunk_max_tokens: int = 512
     retrieve_top_k: int = 5
+    # Viết lại câu hỏi bằng LLM trước khi tra cứu (rag/rewriter.py): tìm bằng cả câu gốc và câu
+    # viết lại rồi gộp RRF. QUERY_REWRITE_MODEL trống = dùng LLM_MODEL. Lỗi/quá thời gian -> dùng
+    # câu gốc và tạm ngắt bước này 2 phút.
+    query_rewrite: bool = True
+    query_rewrite_model: str = ""
+    # Chỉ viết lại câu có dấu hiệu văn nói / viết tắt / không dấu (rewriter.needs_rewrite): TN1
+    # 07/12/2026 cho chất lượng ngang viết lại mọi câu (R7c 76% so với R7 77% Hit@1) nhưng gọi LLM
+    # ít hơn ~4/5 lần.
+    query_rewrite_selective: bool = True
+    # Chế độ chọn lọc: viết lại cả câu xưng ngôi thứ nhất ("em", "mình", "tôi"...) — Bảng 4.3h
+    query_rewrite_personal: bool = True
+    query_rewrite_timeout_seconds: float = 5.0
 
     # ---------- Agent ----------
     agent_max_steps: int = 6

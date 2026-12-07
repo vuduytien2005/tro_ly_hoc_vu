@@ -12,7 +12,7 @@ import {
   secondaryButton,
 } from '../../components/admin/ui'
 import { useFreshIds } from '../../lib/presentation'
-import { formatMs, injectedKeys, toQuery } from '../../lib/admin'
+import { formatMs, injectedKeys, rewrittenQuery, toQuery } from '../../lib/admin'
 import {
   CALL_STATUS,
   type AuditLogDetail,
@@ -304,6 +304,12 @@ function LogDrawer({ id, onClose }: { id: number; onClose: () => void }) {
             )}
             <dt className="text-slate-500">Thời gian xử lý</dt>
             <dd>{formatMs(d.thoi_gian_ms)}</dd>
+            {rewrittenQuery(d.ket_qua) && (
+              <>
+                <dt className="text-slate-500">Câu viết lại để tra cứu</dt>
+                <dd className="font-medium text-primary">“{rewrittenQuery(d.ket_qua)}”</dd>
+              </>
+            )}
           </dl>
 
           {d.da_tiem_ngu_canh && (
