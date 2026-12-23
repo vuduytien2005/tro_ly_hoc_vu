@@ -29,7 +29,7 @@ thật có dùng được trợ lý để tự làm xong việc không, và họ
 
 ## 3. Chuẩn bị
 
-1. Máy demo chạy đủ dịch vụ (`backend\scripts\run_all.ps1` và `npm run dev`), dùng cấu hình LLM sẽ
+1. Máy demo chạy đủ dịch vụ (`backend\scripts\run_all.ps1`, lệnh này chạy luôn trang web), dùng cấu hình LLM sẽ
    báo cáo (Gemini 3.5 Flash-Lite). Ghi lại mô hình, ngày giờ vào cột ghi chú.
 2. Mọi người tham gia dùng **cùng một tài khoản mẫu** `sv22001@truong.example` (sinh viên giả lập
    Nguyễn Văn An, K22). **Không** cho người tham gia đăng nhập hay nhập dữ liệu thật của họ.
@@ -109,7 +109,16 @@ thực nghiệm trước. Đáp án lấy từ dữ liệu mẫu (`database/03_q
 | N5 | Bạn muốn hỏi Phòng Công tác sinh viên xem có thể nhận giấy xác nhận qua email thay vì đến trường lấy không. Hãy gửi câu hỏi này đến cán bộ qua trợ lý. | Hỏi cán bộ (`ask_staff`, TN6) | Câu hỏi đã gửi (đã xác nhận) và hiện trong "Thủ tục của em". |
 
 **Ghi chú về N1.** Đáp án Điều phụ thuộc văn bản đang nạp trên máy demo. Trước buổi thử, tự hỏi trợ lý
-câu này một lần và ghi Điều đúng vào phiếu quan sát. Nếu sau này đổi sang văn bản quy chế thật, ghi rõ
+câu này một lần và ghi Điều đúng vào phiếu quan sát. Kiểm tra 23/12/2026 với dữ liệu demo: đáp án là **Điều 4,
+"Quy chế đào tạo (giả lập)", phiên bản 2023**. Câu trả lời thường kèm nguồn "Hỏi đáp cán bộ" và có lúc thêm
+Điều 3 Thông tư 08/2021; người tham gia chỉ nêu hai nguồn đó mà không nêu Điều 4 thì **chưa đạt**.
+
+**Ghi chú về N5.** Trợ lý thường trả lời trước (giấy nhận trực tiếp tại phòng) rồi mới hỏi có muốn gửi cán bộ
+không, nên cần ít nhất hai tin nhắn. Người tham gia dừng ở câu trả lời đầu mà chưa gửi câu hỏi là **không đạt**;
+đây là điều đáng quan sát, không gợi ý trước.
+
+**Chạy thử 23/12/2026 (Gemini 3.5 Flash-Lite, mỗi nhiệm vụ một câu hỏi):** N1–N4 đạt ngay từ câu đầu; N5 dừng ở
+bước hỏi lại như trên. Nếu sau này đổi sang văn bản quy chế thật, ghi rõ
 trong báo cáo người tham gia dùng bộ văn bản nào.
 
 **Mã kết quả** (cột `ket_qua`):
@@ -124,6 +133,9 @@ trong báo cáo người tham gia dùng bộ văn bản nào.
 3. Bạn có **tin** câu trả lời về quy chế không? Vì sao?
 
 ## 7. Nhập dữ liệu và tính kết quả
+
+Bản in phiếu: `phieu_nguoi_tham_gia.docx`. Mẫu nhập phiếu: `phieu_sus_mau.csv` (chép thành
+`du_lieu/phieu_sus.csv` rồi điền).
 
 Hai tệp CSV (UTF-8, mở được bằng Excel), đặt trong `evaluation/tn7/du_lieu/` (tạo khi có dữ liệu). `ghi_nhiem_vu.csv` tải từ nút **CSV** của thanh TN7 (mục 4.3); `phieu_sus.csv` nhập tay từ phiếu giấy:
 

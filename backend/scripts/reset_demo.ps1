@@ -86,6 +86,7 @@ if (-not $ChiQlsv) {
 
     Write-Step "3/3 Tài khoản demo..."
     if (-not (Test-Path $Python)) { Write-Error "Chưa có venv: $Python (xem README)." }
+    $env:PYTHONIOENCODING = "utf-8"  # đầu ra bị thu vào biến: mặc định cp1252 không in được "Đ"
     Push-Location $Backend
     try {
         $out = & $Python scripts\seed_users.py --reset-password 2>&1
