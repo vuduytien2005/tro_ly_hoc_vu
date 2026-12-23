@@ -36,7 +36,7 @@ Hai hướng kỹ thuật bù cho các hạn chế trên là nền tảng của 
 
 ### 2.2.1. Khái niệm AI Agent
 
-Trong trí tuệ nhân tạo, *tác tử* (agent) là thực thể cảm nhận môi trường và hành động lên môi trường để đạt mục tiêu (Russell và Norvig, 2021). Trong bối cảnh LLM, AI Agent là hệ thống dùng LLM làm bộ phận ra quyết định: ở mỗi bước, LLM đọc tình trạng hiện tại, quyết định có gọi công cụ hay không, gọi công cụ nào với tham số gì, rồi dùng kết quả để quyết định bước tiếp theo, cho đến khi trả lời được người dùng.
+Trong trí tuệ nhân tạo, *tác tử* (agent) là thực thể cảm nhận môi trường và hành động lên môi trường để đạt mục tiêu (Russell và Norvig, 2021). Trong bối cảnh LLM, AI Agent là hệ thống dùng LLM làm bộ phận ra quyết định: ở mỗi bước, LLM đọc tình trạng hiện tại, quyết định có gọi công cụ hay không, gọi công cụ nào với tham số gì, rồi dùng kết quả để quyết định bước tiếp theo, cho đến khi trả lời được người dùng (hình 2.1).
 
 Mẫu ReAct (Reasoning + Acting; Yao và cộng sự, 2023) mô tả vòng lặp này: mô hình xen kẽ *suy luận* (nghĩ cần làm gì) với *hành động* (gọi công cụ) và *quan sát* (đọc kết quả). So với chỉ suy luận, việc quan sát kết quả thật giúp giảm ảo giác. So với chỉ hành động, suy luận giúp chia nhiệm vụ nhiều bước. Schick và cộng sự (2023) cũng cho thấy mô hình ngôn ngữ có thể học khi nào nên gọi công cụ bên ngoài.
 

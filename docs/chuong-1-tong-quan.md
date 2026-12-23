@@ -100,7 +100,7 @@ Nghiên cứu giao thức MCP và kỹ thuật RAG, từ đó xây dựng một 
 
 ## 1.6. Câu hỏi nghiên cứu và nội dung thực hiện
 
-Đề tài trả lời các câu hỏi sau; mỗi câu ứng với một thực nghiệm ở Chương 4.
+Đề tài trả lời các câu hỏi sau; mỗi câu ứng với một thực nghiệm ở Chương 4 (bảng 1.1).
 
 **Bảng 1.1.** Câu hỏi nghiên cứu và thực nghiệm tương ứng
 

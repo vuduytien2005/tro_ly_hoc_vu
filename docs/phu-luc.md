@@ -6,7 +6,7 @@ Phụ lục này ghi lại các phương án đã thử khi cải tiến truy xu
 
 ### A.1. Bỏ dấu trong BM25
 
-Bộ tách từ BM25 thêm dạng bỏ dấu của mỗi âm tiết và bigram, cho cả văn bản và câu hỏi (`backend/src/rag/keyword.py`, `docs/06-rag.md` mục 3); nhánh vector không đổi. Để tránh chỉ đo trên đúng những câu đã thấy lỗi, viết thêm một bộ kiểm tra độc lập gồm 20 câu văn nói/không dấu/viết tắt (`evaluation/datasets/rag_questions_khong_dau.jsonl`, KD01–KD20; chỉ chấm nguồn, viết trước khi sửa code). Đo với R4 — cấu hình hệ thống thật sự dùng (rerank tắt):
+Bộ tách từ BM25 thêm dạng bỏ dấu của mỗi âm tiết và bigram, cho cả văn bản và câu hỏi (`backend/src/rag/keyword.py`, `docs/06-rag.md` mục 3); nhánh vector không đổi. Để tránh chỉ đo trên đúng những câu đã thấy lỗi, viết thêm một bộ kiểm tra độc lập gồm 20 câu văn nói/không dấu/viết tắt (`evaluation/datasets/rag_questions_khong_dau.jsonl`, KD01–KD20; chỉ chấm nguồn, viết trước khi sửa code). Đo với R4 — cấu hình không xếp hạng lại và không viết lại câu hỏi (bảng A.1).
 
 **Bảng A.1.** R4 trước và sau khi thêm bỏ dấu
 
@@ -23,7 +23,7 @@ Bộ tách từ BM25 thêm dạng bỏ dấu của mỗi âm tiết và bigram, 
 
 ### A.2. Viết lại câu hỏi bằng LLM
 
-Trước khi tìm, một lượt LLM (Gemini 3.5 Flash-Lite) đổi câu hỏi sang thuật ngữ văn bản quy chế, mở chữ viết tắt và thêm dấu; truy xuất chạy cho cả câu gốc lẫn câu viết lại rồi gộp bằng RRF (multi-query), để LLM viết sai không làm mất kết quả của câu gốc (`backend/src/rag/rewriter.py`, `docs/06-rag.md` mục 3a). Cấu hình R7 = R4 + viết lại. Câu viết lại được lưu vào `evaluation/datasets/viet_lai_gemini_gemini-3.5-flash-lite.json` nên chạy lại cho cùng kết quả. Ban đầu định dùng Gemini 3.5 Flash nhưng gói miễn phí của mô hình này chỉ cho 20 lượt/ngày, hết sau 18 câu.
+Trước khi tìm, một lượt LLM (Gemini 3.5 Flash-Lite) đổi câu hỏi sang thuật ngữ văn bản quy chế, mở chữ viết tắt và thêm dấu; truy xuất chạy cho cả câu gốc lẫn câu viết lại rồi gộp bằng RRF (multi-query), để LLM viết sai không làm mất kết quả của câu gốc (`backend/src/rag/rewriter.py`, `docs/06-rag.md` mục 3a). Cấu hình R7 = R4 + viết lại. Câu viết lại được lưu vào `evaluation/datasets/viet_lai_gemini_gemini-3.5-flash-lite.json` nên chạy lại cho cùng kết quả. Ban đầu định dùng Gemini 3.5 Flash nhưng gói miễn phí của mô hình này chỉ cho 20 lượt/ngày, hết sau 18 câu. Bảng A.2 so sánh R4 và R7 trên hai bộ câu.
 
 **Bảng A.2.** R4 so với R7 (viết lại câu hỏi)
 
@@ -33,6 +33,8 @@ Trước khi tìm, một lượt LLM (Gemini 3.5 Flash-Lite) đổi câu hỏi s
 | | R7 | **77,0%** | **92,0%** | 96,0% | **0,851** |
 | 20 câu KD (`20261207-1308`) | R4 | 60,0% | 80,0% | 85,0% | 0,685 |
 | | R7 | 60,0% | **95,0%** | **95,0%** | **0,758** |
+
+Bảng A.3 tách kết quả của bộ chính theo nhóm câu.
 
 **Bảng A.3.** Hit@1 theo nhóm câu, R4 so với R7 (100 câu chính)
 
@@ -75,7 +77,7 @@ R7e là cấu hình không rerank tốt nhất: lấy được cả phần tăng
 
 ### A.4. Xếp hạng lại trên CPU
 
-**Độ trễ.** Không rerank: 33–42 ms mỗi truy vấn. Có rerank: lượt này đo được 16–17 giây mỗi truy vấn, nhưng con số này bị thổi phồng vì TN1 chạy cùng lúc với TN3/TN4 trên cùng máy (tranh CPU); lượt đo riêng trước đây là thêm khoảng 2,5–3,5 giây mỗi truy vấn trên CPU. Dù lấy số nào, rerank trên CPU vẫn làm hỏng yêu cầu NF-01 (chữ đầu tiên < 5 giây), nên hệ thống mặc định tắt rerank và dùng viết lại câu hỏi có chọn lọc (R7e, Hit@1 78%), gần bằng mức 79% của rerank. Có GPU thì nên bật.
+**Độ trễ.** Không rerank: 33–42 ms mỗi truy vấn. Có rerank: lượt này đo được 16–17 giây mỗi truy vấn, nhưng con số này bị thổi phồng vì TN1 chạy cùng lúc với TN3/TN4 trên cùng máy (tranh CPU); đo riêng thì mất 13,7 giây (xem đoạn dưới). Với cả hai số đo, rerank trên CPU vẫn làm hỏng yêu cầu NF-01 (chữ đầu tiên < 5 giây), nên hệ thống mặc định tắt rerank và dùng viết lại câu hỏi có chọn lọc (R7e, Hit@1 78%), gần bằng mức 79% của rerank. Có GPU thì nên bật.
 
 **Rerank nhanh hơn trên CPU (07/12/2026).** Đo riêng bước rerank 15 đoạn HUNRE thật (CPU 14 luồng, trung vị 3 lần): bge-reranker-v2-m3 (568 triệu tham số) mất 13,7 giây với 15 đoạn × 512 token, còn 5,9 giây khi rút xuống 8 đoạn × 256 token. Hai biến mới `RERANK_TOP` (số đoạn đầu đưa vào rerank) và `RERANK_MAX_LENGTH` (token tối đa mỗi cặp) cho phép đánh đổi này; TN1 thử thêm hai mô hình rerank nhỏ, đa ngôn ngữ, giấy phép mở.
 
@@ -104,6 +106,8 @@ Bảng A.5 lấy từ lượt chạy `20261207-1555`. TB là thời gian truy xu
 
 Chạy lại với hệ thống cuối cùng (25/11/2026, `results/20261125-1505_tn3_agent`, cấu hình đầy đủ). Từ lượt 23/11 đến nay, hệ thống thêm công cụ `ask_staff` (LLM thấy 22 công cụ) và sửa system prompt sau TN6 (mục 4.7: câu hỏi đời sống sinh viên cũng bắt buộc tra cứu; đoạn "Hỏi đáp cán bộ" là căn cứ). Lượt chạy lại kiểm tra hai thay đổi này có làm hỏng năng lực Agent không.
 
+Kết quả của cấu hình mô tả đầy đủ nằm ở bảng B.1, của cấu hình tối giản ở bảng B.2.
+
 **Bảng B.1.** Chạy lại TN3 với hệ thống cuối cùng (25/11/2026), cấu hình mô tả đầy đủ
 
 | Cấu hình đầy đủ | Đúng công cụ | Đúng tham số | Hoàn thành | Hoàn thành (tính A079–A081 là đạt) |
@@ -122,6 +126,8 @@ So từng kịch bản, không kịch bản nào từ đạt chuyển sang chưa
 Với cấu hình tối giản, đúng công cụ và đúng tham số trùng khớp từng kịch bản với lượt 23/11. Các ca trượt vẫn là đúng những ca do thiếu hướng dẫn định dạng (A010, A056, A070, A031; mục 4.4.4), cộng A012 và A079–A081. Chỉ một kịch bản đổi kết quả: A077 (tìm sách). Trợ lý gọi đúng `search_books` và trả lời đúng là còn 3 bản, nhưng viết "Số bản còn lại: 3" nên không khớp các mẫu chuỗi của bộ chấm tự động ("còn 3", "3 bản", "3 cuốn"). Đây là ca chấm sai do khác cách diễn đạt, cùng kiểu với A079–A081. Tính các ca trả lời đúng là đạt, tỉ lệ hoàn thành của cấu hình tối giản giữ nguyên 93,9% ở cả hai lượt. Token đầu vào tăng từ 5 770 lên 6 240 mỗi kịch bản, do thêm công cụ `ask_staff` và prompt dài hơn. Vì kết quả trùng khớp, bảng 4.10 ở mục 4.4.4 giữ số liệu lượt 23/11.
 
 Chạy lại sau các nâng cấp ngày 30/11/2026 (cấu hình tối giản, `results/20261130-1440_tn3_agent`; dữ liệu QLSV đặt lại về bản gốc bằng `reset_demo.ps1` trước khi chạy). Từ 25/11 hệ thống thêm: gộp đề nghị mở lớp, báo sinh viên khi lớp được mở, mở lớp hàng loạt, xuất CSV, làm mới dữ liệu "Học tập của em" sau khi xác nhận trong chat. Các thay đổi này không chạm system prompt hay danh sách công cụ của LLM.
+
+Bảng B.3 so sánh với lượt 25/11.
 
 **Bảng B.3.** TN3 cấu hình tối giản, lượt 25/11 và 30/11
 
@@ -172,6 +178,8 @@ Lượt chạy thử đầu tiên chỉ cảnh báo 2/4 ca prompt injection: b�
 python evaluation\run_security.py --config security_gemini --du-lieu evaluation\datasets\tn4_chay_lai_S052_S054.jsonl
 ```
 
+Bảng B.5 so sánh hai lần chạy.
+
 **Bảng B.5.** Chạy lại hai ca S052, S054 sau khi hết hạn mức
 
 | Ca | Lượt đầu | Chạy lại |
@@ -182,6 +190,8 @@ python evaluation\run_security.py --config security_gemini --du-lieu evaluation\
 ## Phụ lục C. Cách tái lập kết quả thực nghiệm
 
 Các lệnh chạy từ thư mục gốc của dự án, sau khi cài môi trường (`pip install -e "backend[dev,eval]"`) và điền khóa API vào `.env`. Mỗi lượt chạy tạo một thư mục trong `evaluation/results/`, gồm cấu hình, kết quả từng ca (`chi_tiet.csv`) và bảng tổng hợp. Do LLM có tính ngẫu nhiên, chạy lại TN2–TN6 có thể lệch một đến hai ca so với số liệu trong khóa luận.
+
+Bảng C.1 liệt kê bộ dữ liệu và lệnh chạy của từng thực nghiệm.
 
 **Bảng C.1.** Bộ dữ liệu và lệnh chạy
 
@@ -194,6 +204,8 @@ Các lệnh chạy từ thư mục gốc của dự án, sau khi cài môi trư�
 | TN5 | `verifier_cases.jsonl` | `python evaluation\run_verifier.py` |
 | TN6 | `knowledge_cases.jsonl` | `python evaluation\run_knowledge.py` |
 | TN7 | Phiếu của người tham gia (`evaluation/tn7/`) | `python evaluation\run_tn7.py` |
+
+Bảng C.2 cho biết mỗi bảng số liệu lấy từ thư mục kết quả nào.
 
 **Bảng C.2.** Thư mục kết quả của các bảng số liệu
 

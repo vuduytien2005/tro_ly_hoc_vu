@@ -22,6 +22,8 @@ Sinh viên đại học thường gặp hai loại việc liên quan đến họ
 
 ### 3.1.2. Tác nhân
 
+Bảng 3.1 liệt kê các tác nhân tương tác với hệ thống, gồm người dùng và các hệ thống bên ngoài.
+
 **Bảng 3.1.** Các tác nhân của hệ thống
 
 | Tác nhân | Vai trò |
@@ -32,6 +34,8 @@ Sinh viên đại học thường gặp hai loại việc liên quan đến họ
 | Nhà cung cấp LLM | Dịch vụ mô hình ngôn ngữ, gọi qua thư viện LiteLLM |
 
 ### 3.1.3. Yêu cầu chức năng
+
+Bảng 3.2 trình bày các chức năng dành cho sinh viên.
 
 **Bảng 3.2.** Yêu cầu chức năng chính cho sinh viên
 
@@ -51,6 +55,8 @@ Sinh viên đại học thường gặp hai loại việc liên quan đến họ
 | SV-12 | Nhận kế hoạch học kỳ tới kèm lý do, đăng ký cả gói bằng một lần xác nhận |
 | SV-13 | Gửi câu hỏi cho cán bộ khi trợ lý không trả lời được |
 | SV-14 | Xác nhận kết quả đăng ký các lớp do nhà trường xếp (mục 3.1.6) |
+
+Ngoài chức năng, hành vi của trợ lý cũng được đặt thành yêu cầu (bảng 3.3), vì LLM không tự bảo đảm các hành vi này.
 
 **Bảng 3.3.** Yêu cầu về hành vi của trợ lý
 
@@ -77,6 +83,8 @@ Sinh viên đại học thường gặp hai loại việc liên quan đến họ
 
 ### 3.1.4. Yêu cầu phi chức năng
 
+Bảng 3.5 nêu các yêu cầu về tốc độ, an toàn và khả năng triển khai.
+
 **Bảng 3.5.** Yêu cầu phi chức năng
 
 | Mã | Yêu cầu |
@@ -89,6 +97,8 @@ Sinh viên đại học thường gặp hai loại việc liên quan đến họ
 | NF-06 | Chạy được trên Windows 10/11 với Microsoft SQL Server cài cục bộ |
 
 ### 3.1.5. Biểu đồ ca sử dụng
+
+Hình 3.1 tổng hợp các ca sử dụng của sinh viên và quản trị viên. Ba ca có thao tác ghi đều bao gồm ca xác nhận hành động.
 
 ```mermaid
 flowchart LR
@@ -275,7 +285,7 @@ System prompt chỉ là lớp bảo vệ mềm. Các quy tắc an ninh quan tr�
 
 ### 3.3.3. Truyền câu trả lời theo luồng
 
-Câu trả lời được gửi về giao diện bằng Server-Sent Events (SSE), để sinh viên thấy chữ xuất hiện dần và thấy trợ lý đang làm gì.
+Câu trả lời được gửi về giao diện bằng Server-Sent Events (SSE), để sinh viên thấy chữ xuất hiện dần và thấy trợ lý đang làm gì. Bảng 3.8 liệt kê các loại sự kiện.
 
 **Bảng 3.8.** Các sự kiện SSE
 
@@ -309,6 +319,8 @@ Các MCP server viết bằng SDK Python chính thức `mcp` (lớp `MCPServer`)
 **Server không tự kiểm tra xác nhận.** Việc chặn thuộc về host, nên server có thể dùng lại với ứng dụng MCP khác có cơ chế xác nhận riêng.
 
 ### 3.4.2. Danh mục công cụ
+
+Bảng 3.9 liệt kê toàn bộ công cụ theo từng server. Cột "Loại" cho biết công cụ chỉ đọc hay ghi dữ liệu.
 
 **Bảng 3.9.** Công cụ của các MCP server
 
@@ -384,6 +396,8 @@ Ngoài công cụ, hệ thống dùng thêm hai thành phần của MCP (mục 2
 
 ### 3.5.1. Quy trình lập chỉ mục
 
+Hình 3.5 mô tả các bước từ tệp văn bản đến hai chỉ mục tìm kiếm; phần dưới giải thích từng bước.
+
 ```mermaid
 flowchart LR
     A[PDF / DOCX] --> B[loader: đọc, giữ số trang]
@@ -408,6 +422,8 @@ Lập chỉ mục lại một văn bản xóa sạch đoạn và vector cũ trư
 **Vì sao lập chỉ mục bên trong server `quy_che`.** ChromaDB ở chế độ lưu trên đĩa nạp chỉ mục HNSW vào bộ nhớ của từng tiến trình. Kiểm chứng với phiên bản đang dùng cho thấy: nếu một tiến trình khác ghi vector, tiến trình đang chạy không truy vấn được vector mới cho tới khi khởi động lại. Vì vậy chỉ server `quy_che` đọc và ghi ChromaDB; `assistant_api` nhận tệp tải lên rồi gọi API nội bộ của `quy_che` để lập chỉ mục. Văn bản vừa tải lên tra cứu được ngay.
 
 ### 3.5.2. Chia đoạn theo Điều
+
+Hệ thống có hai chiến lược chia đoạn, chọn theo loại văn bản (bảng 3.10).
 
 **Bảng 3.10.** Các chiến lược chia đoạn
 
@@ -475,6 +491,8 @@ Mục này hiện thực các nguyên tắc ở mục 2.5.3. Mỗi cơ chế đ�
 
 ### 3.6.1. Tiêm ngữ cảnh
 
+Hình 3.7 minh họa cách mã sinh viên bị ẩn khỏi LLM rồi được hệ thống điền lại khi thực thi.
+
 ```mermaid
 flowchart LR
     S["Lược đồ từ server:<br/>ma_sv, ma_lop"] -- xóa ma_sv --> L["Lược đồ gửi LLM:<br/>ma_lop"]
@@ -524,6 +542,8 @@ Khi có dấu hiệu thứ nhất, thẻ hiện khung vàng *"Trợ lý tự đ�
 
 ### 3.6.3. Xác thực giữa các dịch vụ
 
+Mỗi kết nối giữa các dịch vụ dùng một cơ chế xác thực riêng (bảng 3.11).
+
 **Bảng 3.11.** Xác thực giữa các dịch vụ
 
 | Kết nối | Cơ chế |
@@ -532,6 +552,8 @@ Khi có dấu hiệu thứ nhất, thẻ hiện khung vàng *"Trợ lý tự đ�
 | `assistant_api` → MCP server | OAuth 2.1: mỗi lời gọi một JWT riêng (mục 2.3.5) |
 | MCP server → `qlsv_api` | Header `X-Internal-Token` (so sánh thời gian hằng) |
 | Mọi dịch vụ nội bộ | Chỉ lắng nghe `127.0.0.1` |
+
+Token OAuth gửi tới MCP server có năm thuộc tính, mỗi thuộc tính chặn một mối đe dọa (bảng 3.12).
 
 **Bảng 3.12.** Thuộc tính của token gửi tới MCP server và mối đe dọa được chặn
 
@@ -574,6 +596,8 @@ Mọi lời gọi công cụ, gồm thành công, lỗi, bị từ chối, chờ
 
 ### 3.7.1. Hai cơ sở dữ liệu tách biệt
 
+Hệ thống dùng hai cơ sở dữ liệu với phạm vi khác nhau (bảng 3.14).
+
 **Bảng 3.14.** Hai cơ sở dữ liệu của hệ thống
 
 | CSDL | Thuộc về | Nội dung |
@@ -586,6 +610,8 @@ Tách hai CSDL thể hiện ranh giới giữa "hệ thống của trường" v�
 Hệ quản trị là Microsoft SQL Server, collation `Vietnamese_100_CI_AS` để so sánh và sắp xếp đúng tiếng Việt. Chuỗi dùng `NVARCHAR`; trường liệt kê dùng `NVARCHAR` kèm ràng buộc `CHECK`; trường JSON dùng `NVARCHAR(MAX)` kèm `CHECK (ISJSON(...) = 1)`. Cả hai CSDL bật `READ_COMMITTED_SNAPSHOT`, để lệnh đọc không bị chặn bởi giao dịch đang ghi dở.
 
 ### 3.7.2. CSDL hệ thống quản lý sinh viên
+
+Hình 3.9 cho thấy các bảng của CSDL `tlhv_qlsv` và quan hệ giữa chúng.
 
 ```mermaid
 erDiagram
@@ -632,6 +658,8 @@ erDiagram
 
 ### 3.7.3. CSDL trợ lý
 
+Hình 3.10 cho thấy các bảng của CSDL `tlhv_assistant` có quan hệ khóa ngoại với nhau.
+
 ```mermaid
 erDiagram
     nguoi_dung ||--o{ hoi_thoai : ""
@@ -648,7 +676,7 @@ erDiagram
 
 *Hình 3.10. Sơ đồ quan hệ CSDL `tlhv_assistant`.*
 
-Ba bảng hiện thực trực tiếp các quy tắc an toàn:
+Ba bảng dữ liệu hiện thực trực tiếp các quy tắc an toàn: `cong_cu` (bảng 3.16), `luot_goi_cong_cu` (bảng 3.17) và `hanh_dong_cho_xac_nhan` (bảng 3.18).
 
 **Bảng 3.16.** Bảng `cong_cu` — chính sách cho từng công cụ
 
@@ -692,6 +720,8 @@ Bảng `doan_van_ban` lưu nội dung từng đoạn cùng Chương, Điều, Kh
 
 ### 3.8.1. Cấu trúc trang
 
+Ứng dụng web chia thành nhóm trang cho sinh viên và nhóm trang quản trị (hình 3.11).
+
 ```
 /login
 /chat, /chat/:id         Trò chuyện với trợ lý
@@ -733,6 +763,8 @@ Các trang "Sinh viên" và "Lớp học phần" mô phỏng phần mềm của 
 
 ## 3.9. Công nghệ và triển khai
 
+Bảng 3.19 tóm tắt công nghệ ở từng lớp và lý do chọn.
+
 **Bảng 3.19.** Công nghệ sử dụng
 
 | Lớp | Công nghệ | Lý do chọn |
@@ -745,7 +777,9 @@ Các trang "Sinh viên" và "Lớp học phần" mô phỏng phần mềm của 
 | RAG | ChromaDB, sentence-transformers, rank-bm25, PyMuPDF, python-docx | Chạy cục bộ, không cần máy chủ riêng |
 | Xác thực | PyJWT, bcrypt | JWT cho phiên người dùng và token MCP |
 | Frontend | React, TypeScript, Vite, TailwindCSS, TanStack Query | Giao diện tương tác, xử lý luồng SSE |
-| Kiểm thử | pytest, httpx, vitest | Kiểm thử tự động backend và frontend |
+| Kiểm thử | pytest, httpx, vitest, Testing Library | Kiểm thử tự động backend và frontend |
+
+Khi chạy, mỗi thành phần là một dịch vụ riêng trên một cổng (bảng 3.20).
 
 **Bảng 3.20.** Các dịch vụ khi chạy
 
@@ -758,7 +792,7 @@ Các trang "Sinh viên" và "Lớp học phần" mô phỏng phần mềm của 
 
 Toàn bộ hệ thống chạy trên một máy Windows cá nhân (yêu cầu NF-06); một script khởi động tất cả dịch vụ backend. Cấu hình (chuỗi kết nối, khóa API, địa chỉ dịch vụ) chỉ đọc từ tệp `.env`, không viết cứng trong mã nguồn.
 
-**Kiểm thử tự động (yêu cầu NF-05).** Backend có 756 hàm kiểm thử, chia theo thành phần: nghiệp vụ QLSV (gồm kiểm thử khóa đồng thời với hai kết nối thật), MCP server (gồm kiểm thử từ chối khi thiếu hoặc sai token), RAG (chia đoạn, lọc phiên bản, RRF), vòng lặp Agent và cơ chế xác nhận (dùng LLM giả lập trả lời định sẵn, không tốn chi phí API), và các script thực nghiệm. Kiểm thử chạm CSDL chạy trong giao dịch rồi hoàn tác, nên không làm bẩn dữ liệu. Mã nguồn có thêm cấu hình GitHub Actions: mỗi lần đẩy mã, các kiểm thử không cần SQL Server (khoảng một nửa) cùng kiểm thử và bản dựng giao diện được chạy lại trên một máy Windows sạch.
+**Kiểm thử tự động (yêu cầu NF-05).** Backend có 756 hàm kiểm thử, chia theo thành phần: nghiệp vụ QLSV (gồm kiểm thử khóa đồng thời với hai kết nối thật), MCP server (gồm kiểm thử từ chối khi thiếu hoặc sai token), RAG (chia đoạn, lọc phiên bản, RRF), vòng lặp Agent và cơ chế xác nhận (dùng LLM giả lập trả lời định sẵn, không tốn chi phí API), và các script thực nghiệm. Kiểm thử chạm CSDL chạy trong giao dịch rồi hoàn tác, nên không làm bẩn dữ liệu. Giao diện có kiểm thử cho các hàm xử lý và cho những thành phần quan trọng (thẻ xác nhận, ô soạn tin, hộp thoại), chạy trên trình duyệt giả lập với dữ liệu giả. Mã nguồn có thêm cấu hình GitHub Actions: mỗi lần đẩy mã, các kiểm thử không cần SQL Server (khoảng một nửa) cùng kiểm thử và bản dựng giao diện được chạy lại trên một máy Windows sạch.
 
 ## 3.10. Kết chương
 

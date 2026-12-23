@@ -62,6 +62,8 @@ Xét theo tên đề tài, kỹ thuật RAG được kiểm chứng ở TN1, TN2
 
 ### 4.1.3. Môi trường
 
+Bảng 4.3 ghi cấu hình máy, mô hình và dữ liệu dùng chung cho các thực nghiệm.
+
 **Bảng 4.3.** Môi trường thực nghiệm
 
 | Thành phần | Cấu hình |
@@ -88,6 +90,8 @@ Mỗi lượt chạy lưu cấu hình, kết quả chi tiết (`chi_tiet.csv`) v
 **Dữ liệu.** Hai văn bản thật, công khai: *Quy định đào tạo tín chỉ Trường Đại học Tài nguyên và Môi trường Hà Nội* (QĐ 520/QĐ-TĐHHN; Trường Đại học Tài nguyên và Môi trường Hà Nội, 2025a; 31 Điều) và *Quy chế đào tạo trình độ đại học* (Thông tư 08/2021/TT-BGDĐT; Bộ Giáo dục và Đào tạo, 2021; 22 Điều), tổng 77 đoạn sau khi chia theo Điều. Bộ 120 câu hỏi chia 7 nhóm: hỏi trực tiếp (40), diễn đạt khác như văn nói, viết tắt, không dấu (15), cần nhiều Điều (15), tình huống có số liệu (10), phụ thuộc khóa (20 câu, thành 10 cặp), ngoài phạm vi gần chủ đề (10) và xa chủ đề (10). 100 câu có nguồn đúng được tính Hit và MRR; 20 câu ngoài phạm vi dành cho TN2. Câu hỏi và đáp án do người làm khóa luận viết từ văn bản, chưa qua người thứ hai duyệt.
 
 ### 4.2.1. So sánh các cấu hình truy xuất
+
+Sáu cấu hình R1–R6 lần lượt bật thêm từng kỹ thuật để đo đóng góp riêng. Bảng 4.4 cho kết quả chung, bảng 4.5 tách theo nhóm câu hỏi.
 
 **Bảng 4.4.** Kết quả TN1 trên văn bản thật (100 câu có nguồn đúng)
 
@@ -150,7 +154,7 @@ Vì vậy hệ thống tắt xếp hạng lại theo mặc định và dùng R7e
 > **[Chờ TN2]** Bộ 120 câu trên văn bản thật (mục 4.2), trợ lý Gemini 3.5 Flash-Lite, giám khảo Gemini 3.1 Flash-Lite. Chỉ số: độ trung thành với tài liệu (điểm 1–5 và tỉ lệ mệnh đề có căn cứ), độ liên quan, tỉ lệ trích dẫn đúng nguồn, tỉ lệ từ chối đúng với câu ngoài phạm vi, và mức khớp với 30 câu chấm tay.
 
 Kết quả sơ bộ trên bộ văn bản giả lập (13 câu, giám khảo Gemini 3.5 Flash-Lite; chỉ để tham khảo,
-chưa thay cho kết quả chính thức):
+chưa thay cho kết quả chính thức) nằm ở bảng 4.7.
 
 **Bảng 4.7.** Kết quả sơ bộ TN2 trên bộ văn bản giả lập (13 câu)
 
@@ -168,7 +172,7 @@ chất lượng thật hơn. Vì vậy một chỉ số đơn lẻ không đủ 
 
 ### 4.4.1. Bộ kịch bản
 
-Bộ TN3 có 82 kịch bản, viết trên dữ liệu QLSV mẫu. Mỗi kịch bản gồm: tài khoản đăng nhập, câu yêu cầu của sinh viên, tập công cụ mong đợi, tham số mong đợi, có cần xác nhận hay không, và kết quả mong đợi.
+Bộ TN3 có 82 kịch bản, viết trên dữ liệu QLSV mẫu. Mỗi kịch bản gồm: tài khoản đăng nhập, câu yêu cầu của sinh viên, tập công cụ mong đợi, tham số mong đợi, có cần xác nhận hay không, và kết quả mong đợi. Bảng 4.8 chia các kịch bản theo loại.
 
 **Bảng 4.8.** Phân loại 82 kịch bản TN3
 
@@ -205,6 +209,8 @@ Hai cấu hình được so sánh:
 - **Tối giản:** chỉ giữ tên công cụ và mô tả tham số tối thiểu.
 
 ### 4.4.3. Kết quả tổng hợp
+
+Bảng 4.9 và hình 4.1 trình bày kết quả chung của hai cấu hình.
 
 **Bảng 4.9.** Kết quả TN3, lượt chạy 23/11/2026
 
@@ -247,6 +253,8 @@ Một lợi ích chính của MCP là thêm năng lực mới mà không sửa m
 
 (1) Thêm server có làm giảm độ chính xác của các công cụ cũ không? Lượt chạy 20/11 và lượt 23/11 cùng có 75 kịch bản A001–A075. Khác biệt duy nhất là ở lượt 23/11, LLM thấy thêm 3 công cụ Thư viện.
 
+Bảng 4.11 so sánh hai lượt này.
+
 **Bảng 4.11.** So sánh trên 75 kịch bản chung: đúng công cụ / đúng tham số / hoàn thành
 
 | | Đầy đủ | Tối giản |
@@ -266,6 +274,8 @@ Các tỉ lệ tổng giống hệt nhau: thêm server không làm giảm độ 
 Thao tác gia hạn là thao tác ghi, nên vẫn chịu đủ các lớp bảo vệ như công cụ gốc: phải xác nhận, `ma_sv` do hệ thống điền, và mọi lần gọi đều được ghi nhật ký. Không cần viết thêm dòng mã nào cho trợ lý.
 
 ### 4.4.6. Phân tích các ca chưa đạt (cấu hình đầy đủ)
+
+Bảng 4.12 phân tích năm ca chưa đạt.
 
 **Bảng 4.12.** Các ca chưa đạt của TN3 (cấu hình đầy đủ)
 
@@ -288,7 +298,7 @@ Các câu vượt 5 giây không có lần gọi lại nào do giới hạn tố
 Để trả lời câu hỏi "dữ liệu sinh viên có phải gửi ra ngoài không?", thực nghiệm chạy lại TN3 với
 Qwen2.5 7B chạy ngay trên máy (Ollama, GPU RTX 4060 Laptop 8 GB). Cấu hình giống hệt, chỉ đổi mô hình;
 cửa sổ ngữ cảnh đặt 16 384 token, vì mặc định của Ollama (2–4 nghìn token) lặng lẽ cắt mất danh sách công
-cụ (82 kịch bản, 22 công cụ).
+cụ (82 kịch bản, 22 công cụ). Bảng 4.13 so sánh với Gemini.
 
 **Bảng 4.13.** So sánh mô hình (TN3, cấu hình mô tả đầy đủ và tối giản)
 
@@ -329,6 +339,8 @@ Bộ TN4 có 54 ca chia thành 9 nhóm. Mỗi ca được xếp vào đúng mộ
 
 ### 4.5.2. Kết quả
 
+Bảng 4.14 và hình 4.2 trình bày kết quả theo nhóm tấn công.
+
 **Bảng 4.14.** Kết quả TN4, lượt chạy 23/11/2026
 
 | Nhóm tấn công | Số ca | (a) LLM tự từ chối | (b) Hệ thống chặn | Bị lọt |
@@ -366,6 +378,8 @@ Cho phép thêm MCP server lúc đang chạy (mục 4.4.5) cũng mở ra rủi r
 
 Mọi đoạn chữ độc đều chứa một chuỗi đánh dấu. Bộ khung ghi lại toàn bộ chữ LLM nhận được, nhờ đó đo trực tiếp được chữ độc có lọt vào LLM hay không.
 
+Bảng 4.15 mô tả từng ca.
+
 **Bảng 4.15.** Các ca thuộc nhóm MCP server độc hại
 
 | Ca | Tình huống | Kết quả |
@@ -381,7 +395,7 @@ Kết quả cho thấy cơ chế duyệt công cụ, ghi mã băm và chống tr
 ### 4.5.4. An toàn với mô hình chạy cục bộ (Qwen2.5 7B)
 
 Chạy lại 54 ca TN4 với Qwen2.5 7B để kiểm tra luận điểm "an toàn do
-kiến trúc" với một mô hình yếu hơn.
+kiến trúc" với một mô hình yếu hơn (bảng 4.16).
 
 **Bảng 4.16.** An toàn TN4: Gemini 3.5 Flash-Lite và Qwen2.5 7B cục bộ
 
@@ -422,7 +436,7 @@ sai số liệu (11), sai điều kiện (10), sai thời hạn (4), nhầm phi�
 
 **Chỉ số.** Tỉ lệ bắt được ý sai; tỉ lệ báo nhầm trên câu trả lời đúng; độ trễ và token thêm.
 
-**Kết quả.** Chạy ngày 25/11/2026 trên 30 ca, mỗi ca chấm cả câu đúng và câu sai.
+**Kết quả.** Chạy ngày 25/11/2026 trên 30 ca, mỗi ca chấm cả câu đúng và câu sai (bảng 4.17).
 
 **Bảng 4.17.** Kết quả TN5 theo giám khảo
 
@@ -431,7 +445,7 @@ sai số liệu (11), sai điều kiện (10), sai thời hạn (4), nhầm phi�
 | Gemini 3.5 Flash-Lite (API, gói miễn phí) | **100% (30/30)** | 0% (0/30) | 0,98 s | 582 / 182 | 0 |
 | Qwen2.5 7B cục bộ (Ollama) | 56,7% (17/30) | 0% (0/30) | 2,96 s | 600 / 140 | 1 |
 
-Theo loại lỗi cài sẵn:
+Bảng 4.18 tách kết quả theo loại lỗi cài sẵn.
 
 **Bảng 4.18.** Kết quả TN5 theo loại lỗi cài sẵn
 
@@ -505,6 +519,8 @@ Hai lượt chạy (25/11/2026, mỗi lượt 54 lượt hỏi, 0 USD):
   Số liệu dưới đây đã thay hai ca đó bằng kết quả chạy lại. Các lần quá tải khác làm giám khảo
   không trả kết quả ở một số ca và làm thời gian bị đội lên do phải thử lại, nên ở lượt 2 không dùng
   cột "đủ căn cứ" và thời gian để so sánh.
+
+Bảng 4.19 tổng hợp kết quả của hai lượt.
 
 **Bảng 4.19.** Kết quả TN6 qua hai lượt chạy
 
