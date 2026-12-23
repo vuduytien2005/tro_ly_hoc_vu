@@ -19,3 +19,6 @@ data/keys/
 
 # Nhật ký canh gác của run_all.ps1 -Watch
 logs/
+
+# Video demo dự phòng (dung lượng lớn, chép qua USB)
+video_demo/

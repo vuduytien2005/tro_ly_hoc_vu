@@ -21,8 +21,8 @@ Chỉ số:
   cứu của lượt -> đo LLM bịa trích dẫn; "bị hậu kiểm xóa" = số [n] bịa mà hệ thống đã xóa.
 - trích đúng nguồn: có [n] trỏ tới văn bản + phiên bản + Điều đúng (với câu có nguồn đúng).
 - từ chối đúng: câu "ngoai_pham_vi" phải trả lời là không tìm thấy (không bịa).
-Chấm tay 30 câu: mở chi_tiet.csv, điền cột cham_tay (và cham_tay_2 nếu người thứ hai chấm; thang
-0–2, docs/09) rồi chạy `python evaluation\\doi_chieu_cham_tay.py <thư mục kết quả>`.
+Chấm tay 30 câu (thang 0–2, docs/09): `python evaluation\\tao_bang_cham.py <thư mục kết quả>` tạo
+tệp Excel; chấm xong chạy lại với `--nhap`.
 """
 
 import argparse
@@ -267,6 +267,7 @@ def evaluate(q: dict[str, Any], harness: AgentHarness, use_judge: bool) -> dict[
         "loi": result.error,
         "dap_an_chuan": q.get("dap_an_chuan"),
         "tra_loi": result.last_answer[:1500],
+        "ngu_canh": context,  # để người chấm tay kiểm được căn cứ (tao_bang_cham.py)
     }
     judge_model = harness.config.get("judge_model") or harness.model
     if use_judge and result.last_answer:

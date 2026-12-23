@@ -87,7 +87,7 @@ export function flowCaption(state: FlowState): string {
     case 'idle':
       return 'Đang nghỉ — gửi một câu hỏi để xem luồng chạy.'
     case 'thinking':
-      return 'LLM đọc câu hỏi và chọn công cụ (không thấy ma_sv).'
+      return 'LLM đọc câu hỏi và chọn công cụ (không có tham số ma_sv).'
     case 'tool':
       // quy_che nhận ma_khoa (khóa học của sinh viên), các server dữ liệu cá nhân nhận ma_sv
       return `assistant_api tiêm ${state.server === 'quy_che' ? 'ma_khoa' : 'ma_sv'}, cấp token scope=mcp:tool:${state.tool} rồi gọi ${state.server ?? 'MCP server'}.`

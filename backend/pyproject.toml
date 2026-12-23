@@ -44,6 +44,7 @@ dev = [
 eval = [
     "matplotlib>=3.8",
     "pyyaml>=6.0",
+    "openpyxl>=3.1",  # bảng chấm tay TN2
 ]
 
 [tool.setuptools.packages.find]

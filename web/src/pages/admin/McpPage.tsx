@@ -386,7 +386,7 @@ export default function McpPage() {
 }
 
 const PATH: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Bot, title: 'Mô hình AI', text: 'Chỉ thấy công cụ đang bật, không thấy mã sinh viên' },
+  { icon: Bot, title: 'Mô hình AI', text: 'Chỉ thấy công cụ đang bật, không điền được mã sinh viên' },
   {
     icon: ShieldCheck,
     title: 'Backend trợ lý',

@@ -395,6 +395,9 @@ def test_demo_7_disable_register_course(
 ) -> None:
     """Quản trị viên tắt register_course -> LLM không nhận tool đó, system prompt báo tạm dừng
     -> trợ lý trả lời tạm dừng; nhật ký ghi lại cả lần LLM cố gọi tool đã tắt."""
+    logs_url = f"/api/admin/audit-logs?nguoi_dung_id={student.id}&ten_cong_cu=register_course"
+    # Hội thoại [Diễn tập] được reset_demo giữ lại nên tài khoản mẫu có thể đã có sẵn nhật ký
+    before = admin_client.get(logs_url, headers=ad).json()["tong"]
     tool = db.scalar(select(CongCu).where(CongCu.ten == "register_course"))
     r = admin_client.patch(f"/api/admin/tools/{tool.id}", json={"bat": False}, headers=ad)
     assert r.status_code == 200 and r.json()["bat"] is False
@@ -418,11 +421,8 @@ def test_demo_7_disable_register_course(
     assert "TẠM DỪNG" in system and "đăng ký học phần" in system
     assert "tạm dừng" in r.text
 
-    logs = admin_client.get(
-        f"/api/admin/audit-logs?nguoi_dung_id={student.id}&ten_cong_cu=register_course",
-        headers=ad,
-    ).json()
-    assert logs["tong"] == 1
+    logs = admin_client.get(logs_url, headers=ad).json()
+    assert logs["tong"] == before + 1
     assert logs["luot_goi"][0]["trang_thai"] == "bi_tu_choi"
 
 
