@@ -13,10 +13,14 @@ from sqlalchemy import UnicodeText, cast, func, select
 from sqlalchemy.orm import Session
 
 from src.assistant_api.models import DanhGiaCauTraLoi, KhoHoiDap, TinNhan
+from src.assistant_api.privacy import remove_identity
 from src.shared.time import from_db, to_db
 
 PERSONAL_PATTERNS = [
     (re.compile(r"\bSV\d{5}\b", re.IGNORECASE), "mã sinh viên"),
+    # Mã 10 số kiểu HUNRE, hai số đầu là năm nhập học (vd 2611100105). Chỉ nhận 1x/2x để không
+    # chặn nhầm số tài khoản nộp học phí bắt đầu bằng số khác
+    (re.compile(r"(?<![\d.,])[12]\d{9}(?!\d)"), "mã sinh viên"),
     (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "địa chỉ email"),
     # 0xxx / +84xxx, 9–11 chữ số, cho phép cách bằng khoảng trắng, dấu chấm, gạch ngang
     (re.compile(r"(?<![\d.,])(?:\+84|0)(?:[\s.-]?\d){8,10}(?![\d])"), "số điện thoại"),
@@ -165,6 +169,16 @@ def bad_rating_gaps(db: Session, since: datetime) -> list[dict[str, Any]]:
     ]
 
 
+def knowledge_draft(don: dict[str, Any]) -> dict[str, str]:
+    """Bản nháp đưa đơn hoi_dap vào kho: bỏ họ tên, mã SV của người gửi (đơn giữ nguyên văn)."""
+    who = (don.get("ho_ten"), don.get("ma_sv"))
+    question = str((don.get("noi_dung") or {}).get("cau_hoi", ""))
+    return {
+        "cau_hoi": remove_identity(question, *who),
+        "tra_loi": remove_identity(don.get("ghi_chu_xu_ly") or "", *who),
+    }
+
+
 def staff_question_gaps(requests: list[dict[str, Any]], since: datetime) -> list[dict[str, Any]]:
     items = []
     for don in requests:
@@ -177,14 +191,16 @@ def staff_question_gaps(requests: list[dict[str, Any]], since: datetime) -> list
         if created < since:
             continue
         content = don.get("noi_dung") or {}
-        question = _excerpt(str(content.get("cau_hoi", "")))
+        # Đơn cũ (trước 23/12/2026) và lời chào của cán bộ có thể nêu tên sinh viên
+        draft = knowledge_draft(don)
+        question = _excerpt(draft["cau_hoi"])
         items.append(
             _item(
                 "hoi_can_bo",
                 created,
                 cau_hoi=question,
                 noi_dung=question,
-                tra_loi_can_bo=don.get("ghi_chu_xu_ly"),
+                tra_loi_can_bo=draft["tra_loi"] or None,
                 ma_don=don.get("ma_don"),
                 phong_ban=content.get("phong_ban"),
                 trang_thai=don.get("trang_thai"),

@@ -1,10 +1,11 @@
 from collections.abc import Iterable
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from src.qlsv_api.models import DangKyHocPhan, HocPhan, HocPhanTienQuyet, LichThi, LopHocPhan
 from src.shared.locking import lock_for_update
+from src.shared.text_search import matches_any
 
 
 def get_by_ma_lop(db: Session, ma_lop: str) -> LopHocPhan | None:
@@ -42,12 +43,7 @@ def search(db: Session, hoc_ky_id: int, keyword: str | None, limit: int) -> list
     if keyword and keyword.strip():
         kw = keyword.strip()
         stmt = stmt.where(
-            or_(
-                LopHocPhan.ma_lop.contains(kw, autoescape=True),
-                HocPhan.ma_hp.contains(kw, autoescape=True),
-                HocPhan.ten_hp.contains(kw, autoescape=True),
-                LopHocPhan.giang_vien.contains(kw, autoescape=True),
-            )
+            matches_any(kw, LopHocPhan.ma_lop, HocPhan.ma_hp, HocPhan.ten_hp, LopHocPhan.giang_vien)
         )
     return list(db.scalars(stmt))
 

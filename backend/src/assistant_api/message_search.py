@@ -1,8 +1,7 @@
 """Tìm trong nội dung tin nhắn của sinh viên (ô "Tìm cuộc trò chuyện" ở thanh bên).
 
-Không phân biệt hoa/thường, không phân biệt dấu: "dang ky" khớp "Đăng ký". Phía SQL dùng collation
-`Latin1_General_100_CI_AI` khi so sánh (collation `Vietnamese_100_CI_AI` của CSDL coi ă/â/ê/ô/ơ/ư
-là chữ cái riêng nên "dang" KHÔNG khớp "đăng") và thay đ -> d trước (đ không phải "dấu").
+Không phân biệt hoa/thường, không phân biệt dấu: "dang ky" khớp "Đăng ký" (phần SQL: xem
+`src/shared/text_search.py`).
 Phía Python cắt đoạn trích quanh chỗ khớp bằng cùng quy tắc chuẩn hóa.
 """
 
@@ -10,10 +9,6 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, func
-from sqlalchemy.sql.elements import ColumnClause
-
-MATCH_COLLATION = "Latin1_General_100_CI_AI"
 BEFORE_CHARS = 40  # số ký tự giữ trước chỗ khớp
 AFTER_CHARS = 90  # và sau chỗ khớp
 _MARKDOWN = re.compile(r"[*_#`>]+")
@@ -28,18 +23,6 @@ def fold_char(ch: str) -> str:
 
 def fold(text: str) -> str:
     return "".join(fold_char(c) for c in text)
-
-
-def like_pattern(query: str) -> str:
-    """Câu tìm -> mẫu LIKE (đ -> d, gộp khoảng trắng, thoát ký tự đặc biệt của LIKE)."""
-    q = " ".join(query.split()).replace("đ", "d").replace("Đ", "D")
-    q = q.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_").replace("[", r"\[")
-    return f"%{q}%"
-
-
-def matches(column: ColumnClause | ColumnElement, query: str) -> ColumnElement[bool]:
-    folded = func.replace(func.replace(column, "đ", "d"), "Đ", "D")
-    return folded.collate(MATCH_COLLATION).like(like_pattern(query), escape="\\")
 
 
 @dataclass(frozen=True)

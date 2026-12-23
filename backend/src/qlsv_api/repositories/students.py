@@ -1,4 +1,4 @@
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from src.qlsv_api.models import (
@@ -10,6 +10,7 @@ from src.qlsv_api.models import (
     SinhVien,
 )
 from src.shared.locking import lock_for_update
+from src.shared.text_search import matches_any
 
 
 def get_by_ma_sv(db: Session, ma_sv: str) -> SinhVien | None:
@@ -53,12 +54,7 @@ def _search(q: str | None, trang_thai: str | None) -> list[ColumnElement[bool]]:
     conditions: list[ColumnElement[bool]] = []
     if q:
         conditions.append(
-            or_(
-                SinhVien.ma_sv.contains(q, autoescape=True),
-                SinhVien.ho_ten.contains(q, autoescape=True),
-                SinhVien.email.contains(q, autoescape=True),
-                SinhVien.lop.contains(q, autoescape=True),
-            )
+            matches_any(q, SinhVien.ma_sv, SinhVien.ho_ten, SinhVien.email, SinhVien.lop)
         )
     if trang_thai:
         conditions.append(SinhVien.trang_thai == trang_thai)

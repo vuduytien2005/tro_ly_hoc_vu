@@ -190,6 +190,8 @@ def test_confirm_registers_and_llm_reports(
     result = parse_sse(r.text)
     assert ("tool_end", {"ten": "register_course", "trang_thai": "thanh_cong"}) in result
     assert result[-1][0] == "done"
+    (start,) = [d for e, d in result if e == "tool_start"]
+    assert start["server"] == "dao_tao"
 
     assert post.call_count == 1
     assert json.loads(post.calls.last.request.content) == {"ma_lop": "IT004.02"}

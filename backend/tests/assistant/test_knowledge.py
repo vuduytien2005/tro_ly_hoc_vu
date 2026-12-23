@@ -92,6 +92,9 @@ def test_personal_info_is_rejected(admin_client: TestClient, ad: dict[str, str])
     ("text", "flagged"),
     [
         ("Mã SV22001 hỏi về học bổng", True),
+        ("Sinh viên (MSV: 2611100105) hỏi học bổng", True),
+        ("Số tài khoản nộp học phí: 4511000123", False),
+        ("Kinh phí 2.611.100.105 đồng, mã hồ sơ 26111001051", False),
         ("liên hệ an.nguyen@truong.example để biết thêm", True),
         ("gọi 0912 345 678", True),
         ("+84 912345678", True),
@@ -282,3 +285,39 @@ def test_gaps_validation(admin_client: TestClient, ad: dict[str, str]) -> None:
     use_directory(admin_client, FakeDirectory())
     assert admin_client.get("/api/admin/knowledge/gaps?ngay=0", headers=ad).status_code == 422
     assert admin_client.get("/api/admin/knowledge/gaps?nguon=x", headers=ad).status_code == 422
+
+
+# ----- Họ tên người gửi đơn không vào kho (bổ sung 23/12/2026) -------------------------
+def test_entry_from_request_rejects_requester_name(
+    admin_client: TestClient, ad: dict[str, str]
+) -> None:
+    use_directory(admin_client, FakeDirectory([QUESTION_REQUEST]))
+    named = "Chào Nguyễn Văn An, thư viện mở Chủ nhật."
+    r = add(admin_client, ad, tra_loi=named, ma_don="HD-2026-0007")
+    assert (r.status_code, r.json()["code"]) == (422, "CO_THONG_TIN_CA_NHAN")
+    assert "Câu trả lời" in r.json()["detail"]
+    ok = add(admin_client, ad, ma_don="HD-2026-0007")
+    assert ok.status_code == 201, ok.text
+    edited = admin_client.put(
+        f"/api/admin/knowledge/{ok.json()['id']}",
+        json={"cau_hoi": "Thư viện mở Chủ nhật không?", "tra_loi": named, "ma_don": "HD-2026-0007"},
+        headers=ad,
+    )
+    assert edited.status_code == 422
+
+
+def test_entry_is_saved_when_qlsv_is_down(admin_client: TestClient, ad: dict[str, str]) -> None:
+    use_directory(admin_client, FakeDirectory(fail=True))
+    assert add(admin_client, ad, ma_don="HD-2026-0007").status_code == 201
+
+
+def test_request_list_carries_cleaned_draft(admin_client: TestClient, ad: dict[str, str]) -> None:
+    don = {
+        **QUESTION_REQUEST,
+        "noi_dung": {"cau_hoi": "Sinh viên Nguyễn Văn An (MSV: SV22001) hỏi giờ mở cửa."},
+        "ghi_chu_xu_ly": None,
+    }
+    use_directory(admin_client, FakeDirectory([don]))
+    (row,) = admin_client.get("/api/admin/requests", headers=ad).json()["don"]
+    assert row["ban_nhap_kho"] == {"cau_hoi": "Sinh viên hỏi giờ mở cửa.", "tra_loi": ""}
+    assert "Nguyễn Văn An" in row["noi_dung"]["cau_hoi"]  # đơn gốc giữ nguyên văn

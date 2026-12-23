@@ -65,6 +65,8 @@ def test_regulation_question_injects_ma_khoa_and_cites(
     assert search_calls == [("K22", "học lại môn bị F", 5)]  # ma_khoa do hệ thống tiêm
     kinds = [e for e, _ in events]
     assert kinds[0] == "tool_start" and kinds[-1] == "done"
+    # Sơ đồ luồng (chế độ trình bày) cần biết công cụ thuộc MCP server nào
+    assert events[0][1]["server"] == "quy_che"
     assert ("tool_end", {"ten": "search_regulations", "trang_thai": "thanh_cong"}) in events
     citations = dict(events)["citations"]
     assert [c["so"] for c in citations] == [1, 2]
@@ -201,6 +203,14 @@ def test_fabricated_citation_removed(
 def test_citations_without_search_are_dropped() -> None:
     text, cites = check_citations("Theo quy chế [3] thì được.", {})
     assert text == "Theo quy chế thì được." and cites == []
+
+
+def test_grouped_citations_are_split() -> None:
+    sources = {1: {"so": 1}, 2: {"so": 2}}
+    text, cites = check_citations("Phải học lại [1, 2]. Xem [2; 9].", sources)
+    assert text == "Phải học lại [1][2]. Xem [2]."  # [9] bịa -> xóa
+    assert [c["so"] for c in cites] == [1, 2]
+    assert check_citations("Khóa [2022, 2023]", sources) == ("Khóa [2022, 2023]", [])
 
 
 def test_step_limit(
@@ -345,6 +355,7 @@ def test_renew_book_creates_card_with_title(
 
     starts = [d for e, d in events if e == "tool_start"]
     assert starts[0]["nhan"] == "Đang dùng: Xem sách đang mượn"
+    assert starts[0]["server"] == "thu_vien"
     (card,) = [d for e, d in events if e == "pending_action"]
     assert card["mo_ta"] == "Gia hạn sách (muon_id: 1)"
     assert "SV" not in card["mo_ta"]

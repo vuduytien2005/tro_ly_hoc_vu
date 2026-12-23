@@ -27,6 +27,7 @@ STUDENT = ("sv22001@truong.example", "Sv@123456")
 OTHER_STUDENT = ("sv22002@truong.example", "Sv@123456")
 STUDENT_K21 = ("sv21001@truong.example", "Sv@123456")
 ADMIN = ("admin@truong.example", "Admin@123456")
+SEED_TOOLS = 20  # 18 công cụ gốc + ask_staff (nâng cấp 09) + confirm_registration_results (16)
 EXPECTED_SERVERS = {"dao_tao", "ctsv", "tai_chinh", "quy_che"}
 # Server Thư viện KHÔNG có trong seed: quản trị viên thêm trên trang MCP & quyền khi demo 8
 LIBRARY_SERVER = ("thu_vien", "http://127.0.0.1:9105/mcp")
@@ -177,7 +178,11 @@ def basic_checks(api: Api, rep: Report) -> bool:
     tools = [t for s in servers if s["ten"] in EXPECTED_SERVERS for t in s["cong_cu"]]
     usable = [t["ten"] for t in tools if t["bat"] and t["co_tren_server"]]
     off = [t["ten"] for t in tools if not t["bat"]]
-    rep.check(len(usable) == 18, "18 công cụ đang bật và có trên server", f"{len(usable)}/18")
+    rep.check(
+        len(usable) == SEED_TOOLS,
+        f"{SEED_TOOLS} công cụ đang bật và có trên server",
+        f"{len(usable)}/{SEED_TOOLS}",
+    )
     if off:
         rep.warn(f"Đang TẮT: {', '.join(off)} (sau demo 7?) -> chạy reset_demo.ps1")
     if any(s["ten"] == LIBRARY_SERVER[0] for s in servers):

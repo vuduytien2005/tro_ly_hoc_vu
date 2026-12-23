@@ -9,7 +9,8 @@
 #                       + 12_du_lieu_mo_phong_hunre.sql + 16_nang_cap_xac_nhan_dang_ky.sql.
 #   2. tlhv_assistant : database/90_reset_demo_assistant.sql — xóa hội thoại, nhật ký, thẻ xác nhận,
 #                       đánh giá; bật lại MCP server + công cụ theo seed (sau demo 7). GIỮ văn bản đã
-#                       lập chỉ mục và tài khoản.
+#                       lập chỉ mục và tài khoản. GIỮ hội thoại tên bắt đầu "[Diễn tập]" (để ▶ Phát lại
+#                       sơ đồ luồng ngày bảo vệ mà không cần gọi LLM).
 #   3. seed_users.py --reset-password: tài khoản demo về mật khẩu công khai trong README.
 # KHÔNG đụng CSDL QLSV cũ của máy. Các service có thể đang chạy (không cần tắt); trên web bấm
 # tải lại trang (F5) sau khi reset.

@@ -75,6 +75,10 @@ def test_first_hit_rank() -> None:
 
 
 # ----- TN2 ------------------------------------------------------------------
+def test_cited_numbers_reads_grouped_citations() -> None:
+    assert metrics.cited_numbers("Học lại [1, 2]. Xem [3]; khóa [2022, 2023].") == [1, 2, 3]
+
+
 def test_citation_check_detects_invented_number() -> None:
     sources = [{"so": 1, **hit("2023", "Điều 3")}, {"so": 2, **hit("2023", "Điều 4")}]
     want = [{"van_ban": QC, "phien_ban": "2023", "dieu": "Điều 4"}]

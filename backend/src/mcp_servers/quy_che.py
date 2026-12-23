@@ -469,8 +469,30 @@ async def internal_search(request: Request) -> Response:
         return _error(422, str(exc), "MA_KHOA_KHONG_HOP_LE")
 
 
+def warm_up() -> None:
+    """Nạp sẵn mô hình (RAG_PRELOAD): embedding một câu ngắn để mô hình nằm sẵn trong RAM.
+
+    Không chạy truy xuất đầy đủ: bước viết lại câu hỏi sẽ tốn một lượt LLM (hạn mức Gemini).
+    Lỗi ở đây chỉ ghi log — lượt tra cứu đầu tiên sẽ nạp lại như bình thường.
+    """
+    started = time.perf_counter()
+    try:
+        retriever = rag.get_retriever()
+        retriever.embedder.embed_query("khởi động")
+        if get_settings().rerank_enabled:
+            from src.rag.embedder import get_reranker
+
+            get_reranker().score("khởi động", ["khởi động"])
+        logger.info("Đã nạp sẵn mô hình RAG sau %.1f giây.", time.perf_counter() - started)
+    except Exception:
+        logger.exception("Nạp sẵn mô hình RAG thất bại (sẽ nạp khi có câu hỏi đầu tiên).")
+
+
 def main() -> None:
-    run(mcp, get_settings().mcp_quy_che_port)
+    settings = get_settings()
+    if settings.rag_preload:
+        threading.Thread(target=warm_up, name="rag-warm-up", daemon=True).start()
+    run(mcp, settings.mcp_quy_che_port)
 
 
 if __name__ == "__main__":

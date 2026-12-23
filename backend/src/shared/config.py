@@ -113,6 +113,10 @@ class Settings(BaseSettings):
     # nhanh hơn trên CPU (bổ sung 07/12/2026, xem docs/06-rag.md mục 3c)
     rerank_top: int = Field(default=15, ge=1, le=50)
     rerank_max_length: int = Field(default=512, ge=64, le=8192)
+    # Nạp sẵn mô hình embedding (và reranker nếu bật) ngay khi quy_che khởi động, chạy nền nên
+    # server vẫn nhận kết nối ngay: câu hỏi quy chế đầu tiên khi demo không phải chờ 10-30 giây.
+    # Tốn ~1 GB RAM từ lúc khởi động; máy thiếu RAM thì đặt false (bổ sung 09/12/2026).
+    rag_preload: bool = True
     chroma_dir: Path = Path("./data/chroma")
     upload_dir: Path = Path("./data/van_ban")
     chunk_max_tokens: int = 512

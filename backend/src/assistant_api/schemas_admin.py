@@ -118,6 +118,7 @@ class ToolOut(BaseModel):
     title: str | None = None  # tên hiển thị server khai báo
     mo_ta_day_du: str | None = None  # mô tả ĐẦY ĐỦ server gửi cho LLM (để quản trị viên duyệt)
     tham_so: dict[str, Any] | None = None  # input schema LLM thấy (đã ẩn ma_sv/ma_khoa)
+    tham_so_an: list[str] = []  # tham số bị giấu khỏi LLM (hệ thống tự điền)
     # readOnlyHint server TỰ khai báo: chỉ là gợi ý, quản trị viên tự quyết mức rủi ro
     chi_doc_theo_server: bool | None = None
     duyet: TrangThaiDuyet = "da_duyet"

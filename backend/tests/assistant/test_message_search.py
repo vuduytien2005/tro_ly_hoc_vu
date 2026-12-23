@@ -6,8 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.assistant_api.agent.llm import FakeLLM, FakeResponse
-from src.assistant_api.message_search import fold, like_pattern, snippet
+from src.assistant_api.message_search import fold, snippet
 from src.assistant_api.models import NguoiDung
+from src.shared.text_search import like_pattern
 from tests.assistant.conftest import chat, login
 
 ANSWER = (

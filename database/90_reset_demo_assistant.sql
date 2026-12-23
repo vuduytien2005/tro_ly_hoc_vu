@@ -9,6 +9,9 @@
 --   XÓA : tài khoản sinh viên mà hồ sơ không còn trong tlhv_qlsv (SV thêm trên web - AD-10 -
 --         mất khi reset QLSV ở bước trước -> tài khoản mồ côi).
 --   GIỮ : tài khoản demo (seed_users.py đặt lại mật khẩu), văn bản + đoạn đã lập chỉ mục.
+--   GIỮ : hội thoại có tiêu đề bắt đầu bằng "[Diễn tập]" (đổi tên trên web) cùng tin nhắn, nhật ký,
+--         thẻ, đánh giá của nó -> ngày bảo vệ vẫn "▶ Phát lại" được sơ đồ luồng khi hết hạn mức LLM
+--         (bổ sung 16/12/2026). Không giữ nếu chủ hội thoại là tài khoản mồ côi (bị xóa bên dưới).
 -- Chạy được nhiều lần. Chỉ ĐỌC tlhv_qlsv (chạy SAU 01 + 03); không đụng CSDL QLSV cũ.
 -- =====================================================================
 SET ANSI_NULLS ON;
@@ -20,12 +23,24 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
+-- Hội thoại diễn tập được giữ (LIKE: "[[]" = dấu "[" theo nghĩa đen)
+DECLARE @giu TABLE (id INT PRIMARY KEY);
+INSERT INTO @giu (id)
+SELECT h.id
+FROM hoi_thoai AS h
+JOIN nguoi_dung AS n ON n.id = h.nguoi_dung_id
+WHERE h.tieu_de LIKE N'[[]Diễn tập]%'
+  AND NOT (n.vai_tro = N'sinh_vien' AND n.ma_sv IS NOT NULL
+           AND n.ma_sv NOT IN (SELECT ma_sv FROM tlhv_qlsv.dbo.sinh_vien));
+
 -- Con -> cha để không vướng khóa ngoại
-DELETE FROM danh_gia_cau_tra_loi;
-DELETE FROM hanh_dong_cho_xac_nhan;
-DELETE FROM luot_goi_cong_cu;
-DELETE FROM tin_nhan;
-DELETE FROM hoi_thoai;
+DELETE d FROM danh_gia_cau_tra_loi AS d
+JOIN tin_nhan AS t ON t.id = d.tin_nhan_id
+WHERE t.hoi_thoai_id NOT IN (SELECT id FROM @giu);
+DELETE FROM hanh_dong_cho_xac_nhan WHERE hoi_thoai_id NOT IN (SELECT id FROM @giu);
+DELETE FROM luot_goi_cong_cu WHERE hoi_thoai_id IS NULL OR hoi_thoai_id NOT IN (SELECT id FROM @giu);
+DELETE FROM tin_nhan WHERE hoi_thoai_id NOT IN (SELECT id FROM @giu);
+DELETE FROM hoi_thoai WHERE id NOT IN (SELECT id FROM @giu);
 
 -- Tài khoản mồ côi (hội thoại, nhật ký... của họ đã xóa ở trên -> không vướng khóa ngoại)
 DELETE FROM nguoi_dung

@@ -67,6 +67,12 @@ class ContextInjectionError(Exception):
     """Tool cần ma_sv/ma_khoa nhưng tài khoản không có (vd admin)."""
 
 
+def hidden_params(schema: dict[str, Any]) -> list[str]:
+    """Tham số công cụ có khai báo nhưng bị giấu khỏi LLM (hệ thống tự điền)."""
+    props = schema.get("properties") or {}
+    return [key for key in HIDDEN_PARAMS if key in props]
+
+
 def strip_injected(schema: dict[str, Any]) -> dict[str, Any]:
     """Bản sao schema đã xóa ma_sv/ma_khoa (và tham số hệ thống) khỏi properties và required."""
     clean = copy.deepcopy(schema)
@@ -296,6 +302,22 @@ class ToolRegistry:
             )
             for tool, server in rows
         }
+
+    @staticmethod
+    def tools_snapshot(policies: dict[str, ToolPolicy]) -> dict[str, Any]:
+        """Ảnh chụp cho bảng "Bên trong Agent": công cụ đưa LLM (kèm tham số ẩn đã giấu khỏi
+        schema) và công cụ bị loại ('tat' | 'khong_cung_cap'). Cùng điều kiện với tools_for_llm."""
+        offered: list[dict[str, Any]] = []
+        excluded: list[dict[str, Any]] = []
+        for name in sorted(policies):
+            policy = policies[name]
+            if policy.available and policy.spec is not None:
+                hidden = hidden_params(policy.spec.input_schema)
+                offered.append({"ten": name, "server": policy.server, "tham_so_an": hidden})
+            else:
+                reason = "tat" if not policy.bat else "khong_cung_cap"
+                excluded.append({"ten": name, "server": policy.server, "ly_do": reason})
+        return {"dua": offered, "bi_loai": excluded}
 
     @staticmethod
     def tools_for_llm(policies: dict[str, ToolPolicy]) -> list[dict[str, Any]]:

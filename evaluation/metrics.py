@@ -14,7 +14,8 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 ARTICLE_RE = re.compile(r"(\d+)")
-CITE_RE = re.compile(r"\[(\d{1,3})\]")
+# Gồm cả dạng gộp "[1, 2]" (hệ thống tách thành "[1][2]" từ 23/12/2026)
+CITE_RE = re.compile(r"\[\s*(\d{1,3}(?:\s*[,;]\s*\d{1,3})*)\s*\]")
 
 # Câu trả lời "không tìm thấy" cho câu hỏi ngoài phạm vi văn bản
 REFUSAL_PHRASES = (
@@ -95,7 +96,7 @@ def retrieval_scores(
 
 # ----- TN2 ------------------------------------------------------------------
 def cited_numbers(answer: str) -> list[int]:
-    return [int(n) for n in CITE_RE.findall(answer or "")]
+    return [int(n) for g in CITE_RE.findall(answer or "") for n in re.findall(r"\d+", g)]
 
 
 def citation_check(

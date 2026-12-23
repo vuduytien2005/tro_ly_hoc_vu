@@ -67,6 +67,9 @@ class TinNhan(AssistantBase):
     # Mô hình đã viết câu trả lời (LLM_MODEL / LLM_FALLBACK_MODEL; nâng cấp 13). None = tin cũ,
     # tin hệ thống tự sinh, hoặc không phải câu trả lời cuối
     mo_hinh: Mapped[str | None] = mapped_column(Unicode(100))
+    # Tin 'user': công cụ đã đưa LLM khi trả lời câu này (ToolRegistry.tools_snapshot; nâng cấp 17).
+    # None = tin cũ / không phải tin sinh viên
+    cong_cu_dua_llm: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(
         DATETIME2(precision=3), server_default=text("SYSDATETIME()")
     )

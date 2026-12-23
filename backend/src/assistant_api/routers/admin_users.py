@@ -11,7 +11,7 @@ import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -28,6 +28,7 @@ from src.assistant_api.schemas_admin import (
     PasswordResetIn,
     VaiTro,
 )
+from src.shared.text_search import matches_any
 
 router = APIRouter(
     prefix="/api/admin/users", tags=["Quản trị — tài khoản"], dependencies=[Depends(require_admin)]
@@ -69,21 +70,18 @@ def list_accounts(
     db: DbSession,
     tu_khoa: Annotated[str | None, Query(max_length=100)] = None,
     vai_tro: VaiTro | None = None,
+    dang_hoat_dong: bool | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> AccountPage:
     conditions = []
     if tu_khoa and tu_khoa.strip():
         text = tu_khoa.strip()
-        conditions.append(
-            or_(
-                NguoiDung.email.contains(text, autoescape=True),
-                NguoiDung.ho_ten.contains(text, autoescape=True),
-                NguoiDung.ma_sv.contains(text, autoescape=True),
-            )
-        )
+        conditions.append(matches_any(text, NguoiDung.email, NguoiDung.ho_ten, NguoiDung.ma_sv))
     if vai_tro:
         conditions.append(NguoiDung.vai_tro == vai_tro)
+    if dang_hoat_dong is not None:
+        conditions.append(NguoiDung.dang_hoat_dong == dang_hoat_dong)
 
     total = db.scalar(select(func.count(NguoiDung.id)).where(*conditions))
     rows = db.scalars(

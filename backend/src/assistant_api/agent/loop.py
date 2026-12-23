@@ -67,6 +67,7 @@ from src.assistant_api.agent.registry import (
 )
 from src.assistant_api.agent.verifier import verify_answer
 from src.assistant_api.models import HanhDongChoXacNhan, HoiThoai, NguoiDung, TinNhan
+from src.assistant_api.privacy import clean_tool_args
 from src.shared.config import get_settings
 from src.shared.time import from_db, to_db, wall_clock
 
@@ -109,6 +110,8 @@ FALLBACK_NOTICE = {
 }
 SYSTEM_LOOKUP_REASON = "Hệ thống tự tra cứu để dựng thẻ xác nhận"
 CITATION_RE = re.compile(r"\[(\d{1,3})\]")
+# LLM hay gộp trích dẫn: "[1, 2]" -> tách thành "[1][2]" trước khi hậu kiểm
+CITATION_GROUP_RE = re.compile(r"\[\s*\d{1,3}(?:\s*[,;]\s*\d{1,3})+\s*\](?!\()")
 DEFAULT_TITLE = "Cuộc trò chuyện mới"
 TITLE_MAX = 80
 # Mô hình nhỏ (vd Ollama dự phòng) đôi khi trả JSON thay cho câu trả lời -> nhắc viết lại MỘT lần.
@@ -366,10 +369,17 @@ def collect_passages(result: Any) -> dict[int, str]:
     return passages
 
 
+def split_citation_groups(text: str) -> str:
+    return CITATION_GROUP_RE.sub(
+        lambda m: "".join(f"[{n}]" for n in re.findall(r"\d+", m.group(0))), text
+    )
+
+
 def check_citations(
     text: str, sources: dict[int, dict[str, Any]]
 ) -> tuple[str, list[dict[str, Any]]]:
     """Hậu kiểm chống ảo giác: giữ [n] có thật trong kết quả tra cứu của lượt này, xóa [n] bịa."""
+    text = split_citation_groups(text)
     used: list[int] = []
 
     def replace(match: re.Match[str]) -> str:
@@ -513,7 +523,7 @@ class AgentRunner:
         else:
             name = action.ten_cong_cu
             nhan = tool_label(name, self.registry.title(name))
-            yield AgentEvent("tool_start", {"ten": name, "nhan": nhan})
+            yield AgentEvent("tool_start", {"ten": name, "nhan": nhan, "server": action.mcp_server})
             resume = input_responses(action.yeu_cau_bo_sung, answers) if answers is not None else {}
             outcome = await invoke(
                 self.registry.client,
@@ -612,6 +622,7 @@ class AgentRunner:
         await self.registry.ensure_fresh(db)
         policies = self.registry.policies(db)
         tools = self.registry.tools_for_llm(policies)
+        record_tools_offered(db, conversation.id, self.registry.tools_snapshot(policies))
         messages: list[dict[str, Any]] = [
             {
                 "role": "system",
@@ -703,7 +714,11 @@ class AgentRunner:
                 if direct:
                     yield AgentEvent(
                         "tool_start",
-                        {"ten": call.name, "nhan": tool_label(call.name, policy.spec.title)},
+                        {
+                            "ten": call.name,
+                            "nhan": tool_label(call.name, policy.spec.title),
+                            "server": policy.server,  # sơ đồ luồng (chế độ trình bày)
+                        },
                     )
                 outcome = await self._execute(
                     db, user, conversation, call, policy, assess(user_text, read_documents)
@@ -832,6 +847,7 @@ class AgentRunner:
             outcome = Outcome(failure("KHONG_DU_QUYEN", str(exc)), "bi_tu_choi", str(exc))
             log.save(outcome)
             return outcome
+        args = clean_tool_args(policy.name, args, user.ho_ten, user.ma_sv)
         log.set_args(args)
 
         if policy.can_xac_nhan:
@@ -903,6 +919,20 @@ class AgentRunner:
         db.commit()
         outcome.extra["pending"] = action
         return outcome
+
+
+def record_tools_offered(db: Session, conversation_id: int, snapshot: dict[str, Any]) -> None:
+    """Ghi công cụ đưa LLM vào tin sinh viên mới nhất (chỉ lần đầu: tiếp tục sau thẻ xác nhận
+    không ghi đè ảnh chụp lúc câu hỏi được trả lời)."""
+    message = db.scalars(
+        select(TinNhan)
+        .where(TinNhan.hoi_thoai_id == conversation_id, TinNhan.vai_tro == "user")
+        .order_by(TinNhan.id.desc())
+        .limit(1)
+    ).first()
+    if message is not None and message.cong_cu_dua_llm is None:
+        message.cong_cu_dua_llm = snapshot
+        db.commit()
 
 
 def save_user_message(

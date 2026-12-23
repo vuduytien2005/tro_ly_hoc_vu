@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from sqlalchemy import Date, Integer, cast, func, or_, select
 from sqlalchemy.orm import Session
 
-from src.assistant_api.agent.registry import ToolRegistry, strip_injected
+from src.assistant_api.agent.registry import ToolRegistry, hidden_params, strip_injected
 from src.assistant_api.deps import DbSession, require_admin
 from src.assistant_api.document_versions import find_conflicts, find_versions
 from src.assistant_api.errors import ApiError, conflict, not_found
@@ -503,6 +503,7 @@ def _tool_out(registry: ToolRegistry, tool: CongCu) -> ToolOut:
         title=spec.title if spec else None,
         mo_ta_day_du=spec.description if spec else None,
         tham_so=strip_injected(spec.input_schema) if spec else None,
+        tham_so_an=hidden_params(spec.input_schema) if spec else [],
         chi_doc_theo_server=spec.read_only_hint if spec else None,
         duyet=registry.review_state(tool),
     )

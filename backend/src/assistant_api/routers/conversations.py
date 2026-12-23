@@ -19,6 +19,8 @@ from src.assistant_api.agent.elicitation import public_form
 from src.assistant_api.agent.followups import followups, tool_names
 from src.assistant_api.agent.intent import public_warning
 from src.assistant_api.agent.loop import (
+    CANCEL_PREFIX,
+    CONFIRM_PREFIX,
     DEFAULT_TITLE,
     INTERRUPTED_NOTE,
     AgentEvent,
@@ -29,12 +31,13 @@ from src.assistant_api.agent.prompts import tool_label
 from src.assistant_api.agent.registry import HIDDEN_PARAMS, ToolRegistry
 from src.assistant_api.deps import DbSession, Now, Student
 from src.assistant_api.errors import conflict, not_found
-from src.assistant_api.message_search import matches, snippet
+from src.assistant_api.message_search import snippet
 from src.assistant_api.models import (
     DanhGiaCauTraLoi,
     HanhDongChoXacNhan,
     HoiThoai,
     LuotGoiCongCu,
+    McpServer,
     NguoiDung,
     TinNhan,
 )
@@ -50,10 +53,17 @@ from src.assistant_api.schemas import (
     MessagesOut,
     PendingActionOut,
     SearchHitOut,
+    TraceAnswerOut,
+    TraceConfirmOut,
     TraceOut,
+    TracePassageOut,
+    TraceQuestionOut,
     TraceStepOut,
+    TraceTokenOut,
 )
 from src.shared.config import get_settings
+from src.shared.oauth import SERVICE_SUBJECT, normalize_resource, tool_scope
+from src.shared.text_search import matches
 from src.shared.time import to_db, wall_clock
 
 router = APIRouter(prefix="/api", tags=["Hội thoại"])
@@ -416,6 +426,141 @@ def rewritten_query(result: Any) -> str | None:
     return value if isinstance(value, str) and value.strip() else None
 
 
+# Trạng thái mà server MCP KHÔNG được gọi ở chính lượt này -> không có token để hiện
+NO_TOKEN_STATUSES = ("bi_tu_choi", "cho_xac_nhan", "da_huy")
+QUESTION_PREVIEW_CHARS = 200
+
+
+def token_claims(
+    status: str, server_url: str | None, tool: str, args: dict[str, Any]
+) -> TraceTokenOut | None:
+    """Claim của token assistant_api cấp khi gọi công cụ, dựng lại đúng quy tắc
+    `issue_mcp_token` (aud = URL server, scope = công cụ, sub = ma_sv đã tiêm). Không có chuỗi
+    token: chỉ để hiện cho hội đồng thấy token bị giới hạn ở đâu."""
+    if status in NO_TOKEN_STATUSES or not server_url:
+        return None
+    settings = get_settings()
+    if settings.mcp_auth_mode != "oauth":
+        return TraceTokenOut(che_do="token")
+    ma_sv = args.get("ma_sv")
+    return TraceTokenOut(
+        che_do="oauth",
+        aud=normalize_resource(server_url),
+        scope=tool_scope(tool),
+        sub=str(ma_sv) if ma_sv else SERVICE_SUBJECT,
+        song_giay=settings.oauth_token_ttl_seconds,
+    )
+
+
+def _text(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def passages_of(result: Any) -> list[TracePassageOut] | None:
+    """Tóm tắt các đoạn trong kết quả search_regulations (bỏ nội dung)."""
+    doan = result.get("doan") if isinstance(result, dict) else None
+    if not isinstance(doan, list):
+        return None
+    out: list[TracePassageOut] = []
+    for d in doan:
+        if not isinstance(d, dict):
+            continue
+        so, trang = d.get("so"), d.get("trang")
+        content = d.get("noi_dung")
+        out.append(
+            TracePassageOut(
+                so=so if isinstance(so, int) else None,
+                van_ban=_text(d.get("van_ban")),
+                phien_ban=_text(d.get("phien_ban")),
+                loai=_text(d.get("loai")),
+                dieu=_text(d.get("dieu")),
+                khoan=_text(str(d["khoan"])) if d.get("khoan") is not None else None,
+                trang=trang if isinstance(trang, int) else None,
+                boc_tai_lieu=isinstance(content, str) and content.lstrip().startswith("<tai_lieu"),
+            )
+        )
+    return out
+
+
+def confirm_messages(
+    messages: Sequence[TinNhan], actions: Sequence[HanhDongChoXacNhan]
+) -> dict[int, TraceConfirmOut]:
+    """luot_goi_id -> thẻ xác nhận + tin "Xác nhận: <mô tả>" / "Hủy: <mô tả>" sinh viên đã gửi
+    (tin đầu tiên khớp, tạo sau lượt gọi gốc; mỗi tin chỉ ghép một thẻ). Không dùng xu_ly_luc (có
+    thể là giờ giả lập DEMO_NOW) và không dùng created_at của thẻ (DATETIME2 làm tròn đến giây, có
+    thể muộn hơn tin "Xác nhận:" gửi ngay sau) -> so với created_at lượt gọi (mili giây)."""
+    used: set[int] = set()
+    out: dict[int, TraceConfirmOut] = {}
+    for action in sorted(actions, key=lambda a: a.id):
+        since = action.luot_goi.created_at
+        texts = {CONFIRM_PREFIX + action.mo_ta, CANCEL_PREFIX + action.mo_ta}
+        match = next(
+            (
+                m
+                for m in messages
+                if m.vai_tro == "user"
+                and m.id not in used
+                and m.created_at >= since
+                and m.noi_dung in texts
+            ),
+            None,
+        )
+        if match is not None:
+            used.add(match.id)
+        out[action.luot_goi_id] = TraceConfirmOut(
+            trang_thai=action.trang_thai, tin_nhan_id=match.id if match else None
+        )
+    return out
+
+
+def group_questions(
+    messages: Sequence[TinNhan],
+    calls: Sequence[LuotGoiCongCu],
+    confirms: dict[int, TraceConfirmOut] | None = None,
+) -> list[TraceQuestionOut]:
+    """Mỗi tin 'user' một nhóm: lượt gọi thuộc tin user gần nhất có created_at <= lượt gọi;
+    câu trả lời = tin assistant cuối (không tool_calls, có nội dung) trước tin user kế tiếp.
+    Lượt cần xác nhận đã được bấm còn thuộc thêm nhóm của tin "Xác nhận:"/"Hủy:" (`confirms`).
+    `messages` và `calls` đã sắp theo thời gian."""
+    groups: list[tuple[TinNhan, list[int], TinNhan | None]] = []
+    for m in messages:
+        if m.vai_tro == "user":
+            groups.append((m, [], None))
+        elif m.vai_tro == "assistant" and groups and not m.tool_calls and m.noi_dung.strip():
+            question, ids, _ = groups[-1]
+            groups[-1] = (question, ids, m)
+    starts = [q.created_at for q, _, _ in groups]
+    for c in calls:
+        index = max((i for i, s in enumerate(starts) if s <= c.created_at), default=None)
+        if index is not None:
+            groups[index][1].append(c.id)
+        confirm = (confirms or {}).get(c.id)
+        if confirm is not None and confirm.tin_nhan_id is not None:
+            for question, ids, _ in groups:
+                if question.id == confirm.tin_nhan_id and c.id not in ids:
+                    ids.append(c.id)
+    return [
+        TraceQuestionOut(
+            tin_nhan_id=q.id,
+            noi_dung=q.noi_dung[:QUESTION_PREVIEW_CHARS],
+            thoi_diem=q.created_at,
+            cong_cu_dua_llm=q.cong_cu_dua_llm,
+            luot_goi_ids=ids,
+            tra_loi=TraceAnswerOut(
+                tin_nhan_id=a.id,
+                thoi_gian_ms=a.thoi_gian_ms,
+                so_token_vao=a.so_token_vao,
+                so_token_ra=a.so_token_ra,
+                mo_hinh=a.mo_hinh,
+                kiem_chung=a.kiem_chung,
+            )
+            if a is not None
+            else None,
+        )
+        for q, ids, a in groups
+    ]
+
+
 @router.get(
     "/conversations/{conversation_id}/trace",
     response_model=TraceOut,
@@ -434,7 +579,18 @@ def conversation_trace(
         .where(LuotGoiCongCu.hoi_thoai_id == conversation_id)
         .order_by(LuotGoiCongCu.id)
     ).all()
+    messages = db.scalars(
+        select(TinNhan)
+        .where(TinNhan.hoi_thoai_id == conversation_id, TinNhan.vai_tro != "tool")
+        .order_by(TinNhan.created_at, TinNhan.id)
+    ).all()
+    actions = db.scalars(
+        select(HanhDongChoXacNhan).where(HanhDongChoXacNhan.hoi_thoai_id == conversation_id)
+    ).all()
+    confirms = confirm_messages(messages, actions)
+    urls = {ten: dia_chi for ten, dia_chi in db.execute(select(McpServer.ten, McpServer.dia_chi))}
     return TraceOut(
+        cau_hoi=group_questions(messages, rows, confirms),
         luot_goi=[
             TraceStepOut(
                 id=g.id,
@@ -448,7 +604,12 @@ def conversation_trace(
                 ly_do=g.ly_do,
                 thoi_gian_ms=g.thoi_gian_ms,
                 cau_hoi_tra_cuu=rewritten_query(g.ket_qua),
+                token=token_claims(
+                    g.trang_thai, urls.get(g.mcp_server), g.ten_cong_cu, g.tham_so or {}
+                ),
+                doan=passages_of(g.ket_qua) if g.ten_cong_cu == "search_regulations" else None,
+                xac_nhan=confirms.get(g.id),
             )
             for g in rows
-        ]
+        ],
     )

@@ -3,7 +3,9 @@
 import httpx
 import respx
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
+from src.assistant_api.message_search import fold
 from src.assistant_api.models import NguoiDung
 from src.shared.config import get_settings
 from src.shared.security import INTERNAL_TOKEN_HEADER
@@ -142,7 +144,11 @@ def test_weak_password_rejected(
 
 
 def test_list_and_filter_accounts(
-    client: TestClient, admin: NguoiDung, student: NguoiDung, other_student: NguoiDung
+    client: TestClient,
+    db: Session,
+    admin: NguoiDung,
+    student: NguoiDung,
+    other_student: NguoiDung,
 ) -> None:
     headers = login(client, admin.email)
 
@@ -155,6 +161,20 @@ def test_list_and_filter_accounts(
 
     admins = client.get("/api/admin/users", params={"vai_tro": "admin"}, headers=headers).json()
     assert admins["nguoi_dung"] and all(u["vai_tro"] == "admin" for u in admins["nguoi_dung"])
+
+    # Tìm không dấu: họ tên bỏ dấu vẫn ra đúng tài khoản
+    plain = fold(student.ho_ten)
+    found = client.get("/api/admin/users", params={"tu_khoa": plain}, headers=headers).json()
+    assert student.id in [u["id"] for u in found["nguoi_dung"]]
+
+    # Lọc theo tình trạng khóa
+    other_student.dang_hoat_dong = False
+    db.flush()
+    locked = client.get(
+        "/api/admin/users", params={"dang_hoat_dong": False, "page_size": 100}, headers=headers
+    ).json()
+    ids = [u["id"] for u in locked["nguoi_dung"]]
+    assert other_student.id in ids and student.id not in ids
 
     page = client.get("/api/admin/users", params={"page_size": 1}, headers=headers).json()
     assert len(page["nguoi_dung"]) == 1 and page["tong"] >= 3

@@ -116,7 +116,8 @@ if ($exists -and -not $TaoLaiCsdl) {
                      "08_nang_cap_elicitation.sql", "09_nang_cap_kiem_chung_hoi_dap.sql",
                      "10_nang_cap_kho_hoi_dap.sql", "11_bo_sung_du_lieu_demo.sql",
                      "12_du_lieu_mo_phong_hunre.sql", "13_nang_cap_mo_hinh_tra_loi.sql",
-                     "15_nang_cap_canh_bao_xac_nhan.sql", "16_nang_cap_xac_nhan_dang_ky.sql") {
+                     "15_nang_cap_canh_bao_xac_nhan.sql", "16_nang_cap_xac_nhan_dang_ky.sql",
+                     "17_nang_cap_cong_cu_dua_llm.sql") {
         Invoke-Sql @("-i", (Join-Path $Root "database\$name")) | Out-Null
         Write-Ok $name
     }

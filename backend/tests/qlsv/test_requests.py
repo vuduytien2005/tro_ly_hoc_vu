@@ -80,10 +80,18 @@ def test_update_status(db: Session) -> None:
 
 
 def test_list_requests_filter(db: Session) -> None:
-    assert [r.ma_don for r in request_service.list_requests(db, "SV21001", "hoan_tat")] == [
-        "DT-2026-0001"
-    ]
-    assert request_service.list_requests(db, "SV21001", "moi_tao") == []
+    # Không giả định CSDL chỉ có dữ liệu mẫu: khi dùng thử app, trợ lý có thể đã tạo thêm đơn
+    # cho SV21001 (vd câu hỏi hoi_dap ở trạng thái moi_tao) -> so với trước/sau khi tạo đơn.
+    def ids(status: str) -> list[str]:
+        return [r.ma_don for r in request_service.list_requests(db, "SV21001", status)]
+
+    done = request_service.list_requests(db, "SV21001", "hoan_tat")
+    assert "DT-2026-0001" in [r.ma_don for r in done]
+    assert all(r.trang_thai == "hoan_tat" for r in done)
+    new_before = ids("moi_tao")
+    out = create(db, "SV21001", "giay_xac_nhan_sv", {"muc_dich": "Vay vốn"})
+    assert sorted(ids("moi_tao")) == sorted([*new_before, out.ma_don])
+    assert out.ma_don not in ids("hoan_tat")
 
 
 # ----- Duyệt đơn hai phía (bổ sung 23/11/2026) --------------------------------------------------
@@ -122,6 +130,7 @@ def test_reject_requires_reason(db: Session, note: str | None) -> None:
 def test_staff_list_all_requests(db: Session) -> None:
     before = request_service.list_all_requests(db, None, None, 1, 20).tong
     deferrals = request_service.list_all_requests(db, None, "bao_luu", 1, 20).tong
+    new_before = request_service.list_all_requests(db, "moi_tao", None, 1, 100)
     a = create(db, "SV22001", "giay_xac_nhan_sv", {"muc_dich": "Làm thẻ xe"})
     page = request_service.list_all_requests(db, None, None, 1, 20)
     assert page.tong == before + 1
@@ -130,8 +139,13 @@ def test_staff_list_all_requests(db: Session) -> None:
     mine = next(d for d in page.don if d.ma_don == a.ma_don)
     assert mine.ma_sv == "SV22001" and mine.ho_ten
     assert mine.noi_dung == {"muc_dich": "Làm thẻ xe", "so_ban": 1}
-    only_new = request_service.list_all_requests(db, "moi_tao", None, 1, 20)
-    assert [d.ma_don for d in only_new.don] == [a.ma_don]
+    # Có thể đã có đơn moi_tao từ lúc dùng thử app -> chỉ kiểm tra đơn mới được thêm vào đúng 1
+    only_new = request_service.list_all_requests(db, "moi_tao", None, 1, 100)
+    assert only_new.tong == new_before.tong + 1
+    assert sorted(d.ma_don for d in only_new.don) == sorted(
+        [*(d.ma_don for d in new_before.don), a.ma_don]
+    )
+    assert all(d.trang_thai == "moi_tao" for d in only_new.don)
     assert request_service.list_all_requests(db, None, "bao_luu", 1, 20).tong == deferrals
     second = request_service.list_all_requests(db, None, None, 2, 1)
     assert second.tong == before + 1 and second.don[0].ma_don == page.don[1].ma_don

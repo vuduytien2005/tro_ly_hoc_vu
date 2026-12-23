@@ -146,12 +146,71 @@ class TraceStepOut(BaseModel):
     # search_regulations: câu hệ thống đã viết lại để tra cứu (rag/rewriter.py); None = tìm bằng câu
     # LLM gửi. Chỉ lấy đúng trường này từ kết quả, không lộ nội dung đoạn văn bản.
     cau_hoi_tra_cuu: str | None = None
+    # Claim token OAuth assistant_api cấp cho lượt này (dựng lại theo src/shared/oauth.py, KHÔNG
+    # có chuỗi token); None = server không được gọi (bị từ chối / chờ xác nhận / đã hủy)
+    token: "TraceTokenOut | None" = None
+    # search_regulations: tóm tắt các đoạn tìm được (không có nội dung); None = không phải tra cứu
+    doan: "list[TracePassageOut] | None" = None
+    # Công cụ cần xác nhận: trạng thái thẻ + tin "Xác nhận:"/"Hủy:" của sinh viên (tin_nhan_id
+    # None = chưa bấm). Lượt này hiện ở CẢ câu gốc (chờ xác nhận) và câu đó (thực thi / hủy).
+    # None = công cụ không cần xác nhận
+    xac_nhan: "TraceConfirmOut | None" = None
+
+    _tz = field_validator("thoi_diem", mode="after")(_aware)
+
+
+class TraceConfirmOut(BaseModel):
+    trang_thai: str  # cho | cho_bo_sung | da_xac_nhan | da_huy | het_han
+    tin_nhan_id: int | None
+
+
+class TraceTokenOut(BaseModel):
+    che_do: Literal["oauth", "token"]  # token = Bearer INTERNAL_API_TOKEN (MCP_AUTH_MODE=token)
+    aud: str | None = None
+    scope: str | None = None
+    sub: str | None = None
+    song_giay: int | None = None
+
+
+class TracePassageOut(BaseModel):
+    so: int | None = None
+    van_ban: str | None = None
+    phien_ban: str | None = None
+    loai: str | None = None  # hoi_dap = kho hỏi đáp cán bộ
+    dieu: str | None = None
+    khoan: str | None = None
+    trang: int | None = None
+    boc_tai_lieu: bool  # nội dung gửi LLM được bọc <tai_lieu> (chống prompt injection)
+
+
+class TraceAnswerOut(BaseModel):
+    tin_nhan_id: int
+    thoi_gian_ms: int | None
+    so_token_vao: int | None
+    so_token_ra: int | None
+    mo_hinh: str | None
+    kiem_chung: dict[str, Any] | None
+
+
+class TraceQuestionOut(BaseModel):
+    """Một câu hỏi của sinh viên + các lượt gọi công cụ khi trả lời câu đó."""
+
+    tin_nhan_id: int
+    noi_dung: str  # cắt 200 ký tự
+    thoi_diem: datetime
+    cong_cu_dua_llm: dict[str, Any] | None  # None = tin cũ (trước nâng cấp 17)
+    luot_goi_ids: list[int]
+    tra_loi: TraceAnswerOut | None  # None = chưa có câu trả lời cuối (đang chạy / chờ xác nhận)
 
     _tz = field_validator("thoi_diem", mode="after")(_aware)
 
 
 class TraceOut(BaseModel):
     luot_goi: list[TraceStepOut]
+    cau_hoi: list[TraceQuestionOut] = []
+
+
+TraceStepOut.model_rebuild()  # token/doan tham chiếu lớp khai báo sau
 
 
 class FeedbackIn(BaseModel):

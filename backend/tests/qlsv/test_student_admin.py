@@ -36,6 +36,9 @@ def test_list_and_search(client: TestClient) -> None:
     found = client.get("/internal/students", params={"q": "Bình"}).json()
     assert [s["ma_sv"] for s in found["sinh_vien"]] == ["SV22002"]
 
+    plain = client.get("/internal/students", params={"q": "tran thi binh"}).json()
+    assert [s["ma_sv"] for s in plain["sinh_vien"]] == ["SV22002"]  # gõ không dấu
+
     page = client.get("/internal/students", params={"page": 2, "page_size": 2}).json()
     assert page["tong"] == body["tong"] and len(page["sinh_vien"]) == 2
 

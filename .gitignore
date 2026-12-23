@@ -16,3 +16,6 @@ evaluation/results/
 
 # Khóa ký OAuth cho MCP (tự sinh, bí mật)
 data/keys/
+
+# Nhật ký canh gác của run_all.ps1 -Watch
+logs/

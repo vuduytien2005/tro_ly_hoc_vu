@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from src.assistant_api.deps import require_admin
+from src.assistant_api.knowledge import knowledge_draft
 from src.assistant_api.qlsv_directory import QlsvDirectory
 from src.assistant_api.routers.admin_users import qlsv_directory
 
@@ -39,11 +40,18 @@ async def list_requests(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> dict[str, Any]:
-    return await directory.list_requests(
+    result = await directory.list_requests(
         {"trang_thai": trang_thai, "loai_don": loai_don, "page": page, "page_size": page_size}
     )
+    for don in result.get("don") or []:
+        if don.get("loai_don") == "hoi_dap":
+            don["ban_nhap_kho"] = knowledge_draft(don)
+    return result
 
 
 @router.patch("/{ma_don}", summary="Chuyển trạng thái đơn, kèm ghi chú xử lý cho sinh viên")
 async def review_request(ma_don: str, body: ReviewIn, directory: Directory) -> dict[str, Any]:
-    return await directory.update_request(ma_don, body.model_dump())
+    don = await directory.update_request(ma_don, body.model_dump())
+    if don.get("loai_don") == "hoi_dap":
+        don["ban_nhap_kho"] = knowledge_draft(don)
+    return don

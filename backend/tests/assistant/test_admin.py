@@ -776,6 +776,8 @@ def test_add_server_then_tools_disabled_new(
     }
     for t in body["cong_cu"]:
         assert t["bat"] is False and t["duyet"] == "moi" and t["can_xac_nhan"] is True
+    hidden = {t["ten"]: t["tham_so_an"] for t in body["cong_cu"]}
+    assert all("ma_sv" in names for names in hidden.values()) and len(hidden) == 3
     assert body["cong_cu_bi_bo_qua"] == []
     dup = add_library(client, adm)
     assert dup.status_code == 409 and dup.json()["code"] == "TEN_MCP_DA_TON_TAI"

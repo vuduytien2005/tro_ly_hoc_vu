@@ -45,10 +45,13 @@ def test_admin_lists_and_reviews(
 ) -> None:
     ma_don = _new_request(app_client, student)
     headers = login(app_client, admin.email)
-    page = app_client.get("/api/admin/requests?trang_thai=moi_tao", headers=headers)
+    page = app_client.get("/api/admin/requests?trang_thai=moi_tao&page_size=100", headers=headers)
     assert page.status_code == 200, page.text
-    assert [d["ma_don"] for d in page.json()["don"]] == [ma_don]
-    assert page.json()["don"][0]["ma_sv"] == student.ma_sv
+    # CSDL có thể có sẵn đơn moi_tao (từ lúc dùng thử app): chỉ đòi đơn vừa tạo có mặt, đúng lọc
+    rows = page.json()["don"]
+    assert all(d["trang_thai"] == "moi_tao" for d in rows)
+    mine = next(d for d in rows if d["ma_don"] == ma_don)
+    assert mine["ma_sv"] == student.ma_sv
 
     r = app_client.patch(
         f"/api/admin/requests/{ma_don}",
@@ -85,9 +88,11 @@ def test_admin_filters_and_answers_question(
         app_client, student, "hoi_dap", {"cau_hoi": "Học bổng xét theo học kỳ nào ạ?"}
     )
     headers = login(app_client, admin.email)
-    page = app_client.get("/api/admin/requests?loai_don=hoi_dap", headers=headers)
+    page = app_client.get("/api/admin/requests?loai_don=hoi_dap&page_size=100", headers=headers)
     assert page.status_code == 200, page.text
-    assert [d["ma_don"] for d in page.json()["don"]] == [ma_don]
+    rows = page.json()["don"]
+    assert ma_don in [d["ma_don"] for d in rows]
+    assert all(d["loai_don"] == "hoi_dap" for d in rows)
 
     r = app_client.patch(
         f"/api/admin/requests/{ma_don}", json={"trang_thai": "hoan_tat"}, headers=headers
