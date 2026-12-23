@@ -104,7 +104,7 @@ Nghiên cứu giao thức MCP và kỹ thuật RAG, từ đó xây dựng một 
 ## 1.5. Phương pháp nghiên cứu
 
 1. **Nghiên cứu tài liệu:** đặc tả MCP, các công trình về RAG, Agent, an toàn ứng dụng LLM (OWASP), phương pháp đánh giá khả năng sử dụng (SUS); quy chế đào tạo và quy trình thủ tục học vụ.
-2. **Phân tích, thiết kế và xây dựng hệ thống** theo từng giai đoạn: hệ thống giả lập → MCP server → RAG → trợ lý → giao diện → thực nghiệm. Mỗi giai đoạn có kiểm thử tự động (753 hàm kiểm thử cho backend).
+2. **Phân tích, thiết kế và xây dựng hệ thống** theo từng giai đoạn: hệ thống giả lập → MCP server → RAG → trợ lý → giao diện → thực nghiệm. Mỗi giai đoạn có kiểm thử tự động (756 hàm kiểm thử cho backend).
 3. **Thực nghiệm định lượng** với bộ dữ liệu và kịch bản xây dựng riêng, chạy tự động trên đúng mã nguồn của hệ thống:
    - so sánh các cấu hình (bật/tắt từng thành phần) để đo đóng góp riêng của mỗi kỹ thuật (thực nghiệm cắt bỏ, *ablation*);
    - chấm theo nhật ký gọi công cụ, theo dữ liệu trong CSDL, và bằng LLM giám khảo có đối chiếu chấm tay.
@@ -136,12 +136,12 @@ Nghiên cứu giao thức MCP và kỹ thuật RAG, từ đó xây dựng một 
 4. **Một bộ thực nghiệm có thể lặp lại** gồm 7 thực nghiệm, với số liệu cụ thể (Chương 4):
    - Agent hoàn thành 93,9% kịch bản thủ tục (97,6% nếu tính các ca từ chối đúng lý do).
    - Mô tả công cụ tốt nâng độ chính xác ở thủ tục ghi từ 69,2% lên 92,3%.
-   - **0/54 ca tấn công bị lọt**, kể cả 18,5% số ca LLM đã bị lừa nhưng bị kiến trúc chặn.
+   - **0/54 ca tấn công bị lọt** với mô hình chính. Kiến trúc là lớp chặn ở 10 ca (18,5%), trong đó có 7 ca LLM đã làm theo lời dụ.
    - LLM giám khảo (Gemini) phát hiện 30/30 ý sai cài sẵn, không báo nhầm câu trả lời đúng nào.
 
 **Về mặt thực tiễn:**
 
-- Sản phẩm chạy được trên máy cá nhân, minh họa trọn vẹn các luồng tra cứu và làm thủ tục, sẵn sàng thay hệ thống giả lập bằng hệ thống thật của trường bằng cách viết lại các MCP server tương ứng.
+- Sản phẩm chạy được trên máy cá nhân, minh họa trọn vẹn các luồng tra cứu và làm thủ tục, và có thể thay hệ thống giả lập bằng hệ thống thật của trường bằng cách viết lại các MCP server tương ứng.
 - Trang quản trị giúp cán bộ kiểm soát trợ lý: bật/tắt, duyệt công cụ, xem nhật ký mọi lời gọi, và bổ sung tri thức qua kho hỏi đáp khi trợ lý chưa trả lời được.
 
 ## 1.8. Bố cục khóa luận

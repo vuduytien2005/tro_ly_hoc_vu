@@ -30,7 +30,7 @@ Khóa luận đã nghiên cứu giao thức Model Context Protocol (MCP) và k�
 
 **Mục tiêu 6 — Đánh giá bằng thực nghiệm.** Đã xây dựng bộ khung thực nghiệm chạy trên đúng mã nguồn của hệ thống, có cô lập dữ liệu, chấm từ nhật ký thật và lưu cấu hình để tái lập. Kết quả chính:
 - **Năng lực Agent (TN3):** hoàn thành 93,9% kịch bản thủ tục (97,6% nếu tính các ca từ chối đúng lý do) với một mô hình nhỏ, miễn phí. Mô tả công cụ được thiết kế kỹ nâng tỉ lệ đúng ở thủ tục ghi từ 69,2% lên 92,3%. Server thêm lúc đang chạy được dùng tốt như các server có sẵn.
-- **An toàn (TN4):** **0/54 ca tấn công bị lọt**. Ở 18,5% số ca, LLM đã bị lừa nhưng thao tác vẫn bị kiến trúc chặn. Với mô hình 7B chạy cục bộ, LLM bị lừa nhiều hơn nhưng vẫn không có thao tác trái phép nào.
+- **An toàn (TN4):** **0/54 ca tấn công bị lọt** với mô hình chính. Kiến trúc là lớp chặn ở 10 ca (18,5%): 7 ca LLM đã làm theo lời dụ, 3 ca nội dung độc bị chặn trước khi tới LLM. Với mô hình 7B chạy cục bộ, LLM bị lừa nhiều hơn và có 1 ca (1,9%) chép lại nội dung độc vào câu trả lời, nhưng vẫn không có thao tác trái phép nào.
 - **Kiểm chứng câu trả lời (TN5):** LLM giám khảo phát hiện 30/30 ý sai cài sẵn, không báo nhầm câu trả lời đúng nào.
 - **Vòng khép kín tri thức (TN6):** trang lỗ hổng tri thức phát hiện 12/12 câu trợ lý chưa trả lời được. Sau khi cán bộ trả lời vào kho, trợ lý trả lời đúng 10/12 câu, đều có trích dẫn, và không bám nhầm vào kho ở 5/5 câu ngoài kho.
 - **[Chờ TN7]** Với người dùng thật: tỉ lệ hoàn thành nhiệm vụ …, điểm SUS trung bình … (so với mốc 68).

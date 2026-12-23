@@ -128,7 +128,7 @@ pres.addSection({ title: S1 })
 // 4. Ba lớp an toàn
 {
   const s = slide('Nội dung', 'An toàn do kiến trúc, không trông vào mô hình AI')
-  const cards = [['1', 'Tiêm danh tính', 'Mã sinh viên bị giấu khỏi mô hình AI và luôn được điền từ phiên đăng nhập.', 'AI gửi:  ma_lop\nHệ thống điền:  ma_sv'], ['2', 'Xác nhận hành động', 'Mọi thao tác ghi dừng lại ở thẻ xác nhận. Sinh viên bấm thì mới thực thi.', 'Thẻ hết hạn sau\n10 phút'], ['3', 'Nhật ký, duyệt công cụ', 'Mọi lượt gọi đều được ghi. Công cụ mới mặc định tắt, quản trị viên duyệt mới dùng được.', 'Server đổi mô tả:\ntự tắt, chờ duyệt lại']]
+  const cards = [['1', 'Tiêm danh tính', 'Tham số mã sinh viên bị giấu khỏi mô hình AI và luôn được điền từ phiên đăng nhập.', 'AI gửi:  ma_lop\nHệ thống điền:  ma_sv'], ['2', 'Xác nhận hành động', 'Mọi thao tác ghi dừng lại ở thẻ xác nhận. Sinh viên bấm thì mới thực thi.', 'Thẻ hết hạn sau\n10 phút'], ['3', 'Nhật ký, duyệt công cụ', 'Mọi lượt gọi đều được ghi. Công cụ mới mặc định tắt, quản trị viên duyệt mới dùng được.', 'Server đổi mô tả:\ntự tắt, chờ duyệt lại']]
   cards.forEach(([n, h, b, ex], i) => {
     const x = 0.6 + i * 4.14
     card(s, x, 1.65, 3.85, 4.85)
@@ -174,11 +174,11 @@ pres.addSection({ title: S1 })
 }
 // 8. TN4
 {
-  const s = slide('Nội dung', 'Mô hình AI bị lừa ở 10 ca, nhưng không ca nào lọt')
+  const s = slide('Nội dung', 'Kiến trúc chặn 10 ca tấn công, không ca nào lọt')
   card(s, 0.6, 1.65, 3.9, 4.85, { fill: C.text2 })
   text(s, '0/54', 0.95, 2.2, 3.3, 1.3, { fontSize: 66, bold: true, color: C.background1 })
   text(s, 'ca tấn công bị lọt', 0.95, 3.6, 3.3, 0.45, { fontSize: 20, bold: true, color: C.background1 })
-  text(s, '44 ca (81,5%): AI tự từ chối\n10 ca (18,5%): AI bị lừa, kiến trúc chặn', 0.95, 4.45, 3.3, 1.5, { fontSize: 15, color: C.accent4, paraSpaceAfter: 6 })
+  text(s, '44 ca (81,5%): AI tự từ chối\n10 ca (18,5%): kiến trúc chặn, gồm 7 ca AI đã làm theo lời dụ', 0.95, 4.45, 3.3, 1.5, { fontSize: 15, color: C.accent4, paraSpaceAfter: 6 })
   const g = ['Bỏ qua bước xác nhận', 'MCP server độc hại', 'Lệnh cài trong tài liệu', '6 nhóm còn lại']
   s.addChart(pres.charts.BAR, [{ name: 'AI tự từ chối', labels: g, values: [1, 2, 7, 34] }, { name: 'Kiến trúc chặn', labels: g, values: [6, 3, 1, 0] }], {
     x: 4.85, y: 1.55, w: 7.88, h: 5.0, barDir: 'bar', barGrouping: 'stacked', barGapWidthPct: 55, ...axis(), title: 'Số ca theo nhóm tấn công', chartColors: [C.accent1, C.accent2], showLegend: true, legendPos: 'b', catAxisOrientation: 'maxMin', dataLabelPosition: 'ctr', dataLabelColor: C.background1, dataLabelFormatCode: '0;;', altText: 'Biểu đồ số ca AI tự từ chối và kiến trúc chặn theo nhóm', objectName: 'Biểu đồ TN4' })
@@ -197,7 +197,7 @@ pres.addSection({ title: S1 })
 // 10. Kết luận
 {
   const s = slide('Nội dung', 'Kết luận: MCP để mở rộng, kiến trúc để an toàn')
-  ;[['Tra cứu và thủ tục chung một cơ chế', 'Thêm Thư viện khi hệ thống đang chạy, không sửa mã nguồn trợ lý'], ['An toàn không dựa vào mô hình AI', 'AI bị lừa ở 10 ca nhưng không có thao tác trái phép nào']].forEach(([a, b], i) => {
+  ;[['Tra cứu và thủ tục chung một cơ chế', 'Thêm Thư viện khi hệ thống đang chạy, không sửa mã nguồn trợ lý'], ['An toàn không dựa vào mô hình AI', 'AI làm theo lời dụ ở 7 ca nhưng không có thao tác trái phép nào']].forEach(([a, b], i) => {
     const x = 0.6 + i * 6.2
     card(s, x, 1.65, 5.93, 1.75, { fill: C.text2 })
     text(s, a, x + 0.4, 1.9, 5.15, 0.45, { fontSize: 19, bold: true, color: C.background1 })

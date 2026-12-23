@@ -21,7 +21,7 @@ Bên phải là các MCP server, mỗi phòng ban một server. Nhánh RAG tra c
 
 ## Slide 4 · 1:45 – 2:30
 Vì trợ lý thao tác trên dữ liệu thật của sinh viên, em đặt ba lớp an toàn, và cả ba đều không trông vào việc mô hình AI có nghe lời hay không.
-Thứ nhất, tiêm danh tính: mã sinh viên bị giấu khỏi mô hình, hệ thống luôn tự điền từ phiên đăng nhập.
+Thứ nhất, tiêm danh tính: tham số mã sinh viên bị giấu khỏi mô hình, hệ thống luôn tự điền từ phiên đăng nhập.
 Thứ hai, xác nhận: mọi thao tác ghi đều dừng ở một tấm thẻ, sinh viên bấm thì mới thực hiện.
 Thứ ba, nhật ký và duyệt công cụ: lượt gọi nào cũng được ghi lại, công cụ mới thì mặc định tắt.
 Em xin phép demo trực tiếp.
@@ -36,7 +36,7 @@ Về truy xuất, em đo trên hai văn bản quy chế thật. Chỉ tìm theo 
 Về Agent, trên 82 kịch bản, trợ lý hoàn thành 93,9%, với một mô hình miễn phí. Điều em rút ra là mô tả công cụ rất quan trọng: viết mô tả tối giản thì thủ tục ghi tụt từ 92 xuống 69%. Thêm server Thư viện không làm giảm kết quả cũ.
 
 ## Slide 8 · 8:50 – 9:15
-Đây là kết quả em coi trọng nhất. Trong 54 ca tấn công, có 10 ca mô hình AI bị lừa thật, nhưng cả 10 đều bị kiến trúc chặn lại, không ca nào lọt. Tức là mô hình có thể sai, hệ thống vẫn an toàn.
+Đây là kết quả em coi trọng nhất. Trong 54 ca tấn công, mô hình AI tự từ chối 44 ca, 10 ca còn lại do kiến trúc chặn, không ca nào lọt. Trong 10 ca đó có 7 ca mô hình đã làm theo lời dụ. Tức là mô hình có thể sai, hệ thống vẫn an toàn.
 
 ## Slide 9 · 9:15 – 9:30
 Câu trả lời quy chế được một mô hình giám khảo kiểm lại, bắt đủ 30 trên 30 ý sai cài sẵn. Câu nào trợ lý chưa biết thì cán bộ trả lời một lần, lần sau trợ lý tự trả lời được.

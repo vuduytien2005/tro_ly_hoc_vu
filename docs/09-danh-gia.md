@@ -38,8 +38,8 @@ Chạy toàn bộ Agent (có LLM) trên cùng bộ câu hỏi.
 - Tỉ lệ từ chối đúng với câu `ngoai_pham_vi`.
 - Chấm tay 30 câu ngẫu nhiên (thang 0–2) bởi 2 người để đối chiếu với điểm tự động.
   Thang: **0** = sai / bịa / lạc đề; **1** = đúng một phần hoặc thiếu ý; **2** = đúng, đủ, có căn cứ.
-  Điền cột `cham_tay`, `cham_tay_2` trong `chi_tiet.csv` rồi chạy
-  `python evaluation\doi_chieu_cham_tay.py <thư mục kết quả>` -> `doi_chieu.md`: trùng khớp (điểm tự
+  `python evaluation\tao_bang_cham.py <thư mục kết quả>` tạo `cham_tay.xlsx` (30 câu lấy mẫu phân tầng, hạt giống
+  cố định; không hiện điểm của LLM chấm để người chấm không bị kéo theo). Chấm xong chạy lại với `--nhap` -> `doi_chieu.md`: trùng khớp (điểm tự
   động quy về 0/1/2), sai lệch TB, Spearman; đồng thuận giữa 2 người.
 - **Faithfulness theo mệnh đề** (bổ sung 23/11/2026, LLM-làm-giám-khảo kiểu RAGAS, không cần thư viện
   `ragas`): giám khảo tách câu trả lời thành mệnh đề nguyên tử, kết luận từng mệnh đề `co_can_cu` /

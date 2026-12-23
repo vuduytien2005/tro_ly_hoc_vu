@@ -18,7 +18,7 @@ Sinh viên đại học thường gặp hai loại việc liên quan đến họ
 
 Đề tài xây dựng một **trợ lý ảo** làm được cả hai loại việc qua một khung hội thoại duy nhất: trả lời quy định có trích dẫn văn bản, và thực hiện thủ tục thay sinh viên với bước xác nhận bắt buộc.
 
-**Phạm vi.** Đề tài không được phép kết nối vào hệ thống quản lý sinh viên thật của trường. Vì vậy hệ thống gồm thêm một **hệ thống quản lý sinh viên giả lập** (`qlsv_api`), đóng vai "hệ thống thật của trường" với dữ liệu mẫu và đầy đủ quy tắc nghiệp vụ (sĩ số, trùng lịch, tiên quyết…). Trợ lý chỉ thao tác với hệ thống này qua MCP, đúng như cách nó sẽ thao tác với hệ thống thật. Văn bản quy chế là PDF/DOCX dạng văn bản (không xử lý bản quét). Kênh tương tác là ứng dụng web.
+**Phạm vi.** Đề tài không được phép kết nối vào hệ thống quản lý sinh viên thật của trường. Vì vậy hệ thống gồm thêm một **hệ thống quản lý sinh viên giả lập** (`qlsv_api`), đóng vai "hệ thống thật của trường" với dữ liệu mẫu và đầy đủ quy tắc nghiệp vụ (sĩ số, trùng lịch, tiên quyết…). Trợ lý chỉ thao tác với hệ thống này qua MCP, đúng như cách nó sẽ thao tác với hệ thống thật. Văn bản quy chế là PDF/DOCX; trang PDF ảnh quét được nhận dạng chữ (OCR) ở mức cơ bản (mục 3.5.1). Kênh tương tác là ứng dụng web.
 
 ### 3.1.2. Tác nhân
 
@@ -298,7 +298,7 @@ Khi mô hình chính hết hạn mức hoặc quá tải (lỗi HTTP 429, 503), 
 
 ### 3.4.1. Nguyên tắc chung
 
-- Viết bằng SDK Python chính thức `mcp` (lớp `MCPServer`), truyền tải **Streamable HTTP** ở chế độ không giữ phiên (stateless), điểm cuối `/mcp`, chỉ lắng nghe `127.0.0.1`.
+- Viết bằng SDK Python chính thức `mcp` (lớp `MCPServer`), truyền tải **Streamable HTTP** ở chế độ không giữ phiên (stateless, theo đặc tả 2026-07-28), điểm cuối `/mcp`, chỉ lắng nghe `127.0.0.1`.
 - **Tham số danh tính đứng đầu:** mọi công cụ liên quan dữ liệu cá nhân có tham số `ma_sv` (công cụ quy chế có `ma_khoa`), mô tả là "do hệ thống điền". Ghi chú này đặt trong mô tả của tham số chứ không đặt trong docstring, vì SDK đưa nguyên docstring vào mô tả công cụ mà LLM đọc.
 - **Mô tả công cụ viết cho LLM:** tiếng Việt, nói rõ khi nào dùng, thứ tự gọi, ví dụ định dạng tham số (ví dụ mã học kỳ `2026-2027-HK2`). Thực nghiệm TN3 cho thấy bỏ các hướng dẫn này làm độ chính xác ở thủ tục ghi giảm từ 92,3% xuống 69,2% (mục 4.4.4).
 - **Lỗi nghiệp vụ trả về dạng dữ liệu**, không ném ngoại lệ: `{"thanh_cong": false, "ma_loi": "TRUNG_LICH", "thong_bao": "..."}`, để LLM giải thích được cho sinh viên. Lỗi hệ thống không lộ chi tiết.
@@ -429,7 +429,7 @@ Với câu hỏi $q$ của sinh viên thuộc khóa $k$ (ví dụ K22 → $k = 2
 
 **Lọc phiên bản hai lớp:** điều kiện lọc trong ChromaDB, rồi kiểm tra lại với CSDL khi ánh xạ vector sang đoạn. Vector "mồ côi" (ghi vào ChromaDB nhưng giao dịch CSDL thất bại) bị bỏ qua.
 
-**Không dùng Full-Text Search của SQL Server**, vì bản Express mặc định không cài thành phần này và bộ tách từ của nó không xử lý tốt âm tiết tiếng Việt. BM25 tự cài đặt độc lập với hệ quản trị CSDL và kiểm soát được cách tách từ.
+**Không dùng Full-Text Search của SQL Server**, vì bản Express mặc định không cài thành phần này và bộ tách từ của nó không xử lý tốt âm tiết tiếng Việt. BM25 chạy trong bộ nhớ bằng thư viện `rank-bm25`, độc lập với hệ quản trị CSDL, và cho phép tự viết bộ tách từ.
 
 Các bước được điều khiển bằng cờ (`use_vector`, `use_keyword`, `use_version_filter`, `use_rerank`). Nhờ vậy thực nghiệm TN1 bật/tắt từng thành phần để đo đóng góp riêng, và trang quản trị "Thử truy xuất" cho phép minh họa trực quan.
 
@@ -723,7 +723,7 @@ Trang trò chuyện là nơi các cơ chế ở mục 3.3–3.6 hiện ra với 
 
 Các trang quản trị gắn với yêu cầu ở bảng 3.4. Ba trang trực tiếp phục vụ trọng tâm đề tài:
 
-- **MCP & quyền:** nhóm công cụ theo server (chấm xanh/đỏ theo tình trạng kết nối); mỗi công cụ có công tắc bật, cần xác nhận và mức rủi ro; nhãn "Mới — cần duyệt" hoặc "Mô tả đã thay đổi — cần duyệt lại"; xem mô tả đầy đủ mà server gửi; nút "Thêm MCP server". Mỗi công cụ có nhãn khóa ghi rõ **tham số bị ẩn khỏi LLM** (`ma_sv`, `ma_khoa`, `chi_kiem_tra`). Đầu trang có sơ đồ bốn chặng một lượt gọi công cụ đi qua, kèm chốt bảo vệ của từng chặng: mô hình AI (chỉ thấy công cụ đang bật, không thấy mã sinh viên) → backend trợ lý (điền `ma_sv`, chờ xác nhận, ghi nhật ký) → MCP server (kiểm tra token OAuth) → dữ liệu trường.
+- **MCP & quyền:** nhóm công cụ theo server (chấm xanh/đỏ theo tình trạng kết nối); mỗi công cụ có công tắc bật, cần xác nhận và mức rủi ro; nhãn "Mới — cần duyệt" hoặc "Mô tả đã thay đổi — cần duyệt lại"; xem mô tả đầy đủ mà server gửi; nút "Thêm MCP server". Mỗi công cụ có nhãn khóa ghi rõ **tham số bị ẩn khỏi LLM** (`ma_sv`, `ma_khoa`, `chi_kiem_tra`). Đầu trang có sơ đồ bốn chặng một lượt gọi công cụ đi qua, kèm chốt bảo vệ của từng chặng: mô hình AI (chỉ thấy công cụ đang bật, không điền được mã sinh viên) → backend trợ lý (điền `ma_sv`, chờ xác nhận, ghi nhật ký) → MCP server (kiểm tra token OAuth) → dữ liệu trường.
 - **Thử truy xuất:** nhập câu hỏi, chọn khóa, bật/tắt vector, từ khóa, lọc phiên bản, rerank, rồi xem các đoạn kèm thứ hạng ở từng nhánh và phép tính điểm RRF. Nút **"So sánh 3 cách"** đặt kết quả chỉ vector, chỉ BM25 và kết hợp RRF cạnh nhau cho cùng một câu hỏi. Trang này minh họa trực quan các kỹ thuật ở mục 3.5.3; đánh giá định lượng nằm ở mục 4.2.
 - **Nhật ký:** lọc theo thời gian, người dùng, công cụ, trạng thái; xem tham số LLM gửi và tham số thực thi; chế độ tự cập nhật khi demo; xuất CSV.
 
@@ -756,7 +756,7 @@ Các trang "Sinh viên" và "Lớp học phần" mô phỏng phần mềm của 
 
 Toàn bộ hệ thống chạy trên một máy Windows cá nhân (yêu cầu NF-06); một script khởi động tất cả dịch vụ backend. Cấu hình (chuỗi kết nối, khóa API, địa chỉ dịch vụ) chỉ đọc từ tệp `.env`, không viết cứng trong mã nguồn.
 
-**Kiểm thử tự động** (yêu cầu NF-05). Backend có 753 hàm kiểm thử, chia theo thành phần: nghiệp vụ QLSV (gồm kiểm thử khóa đồng thời với hai kết nối thật), MCP server (gồm kiểm thử từ chối khi thiếu hoặc sai token), RAG (chia đoạn, lọc phiên bản, RRF), vòng lặp Agent và cơ chế xác nhận (dùng LLM giả lập trả lời định sẵn, không tốn chi phí API), và các script thực nghiệm. Kiểm thử chạm CSDL chạy trong giao dịch rồi hoàn tác, nên không làm bẩn dữ liệu.
+**Kiểm thử tự động** (yêu cầu NF-05). Backend có 756 hàm kiểm thử, chia theo thành phần: nghiệp vụ QLSV (gồm kiểm thử khóa đồng thời với hai kết nối thật), MCP server (gồm kiểm thử từ chối khi thiếu hoặc sai token), RAG (chia đoạn, lọc phiên bản, RRF), vòng lặp Agent và cơ chế xác nhận (dùng LLM giả lập trả lời định sẵn, không tốn chi phí API), và các script thực nghiệm. Kiểm thử chạm CSDL chạy trong giao dịch rồi hoàn tác, nên không làm bẩn dữ liệu. Mã nguồn có thêm cấu hình GitHub Actions: mỗi lần đẩy mã, các kiểm thử không cần SQL Server (khoảng một nửa) cùng kiểm thử và bản dựng giao diện được chạy lại trên một máy Windows sạch.
 
 ## 3.10. Kết chương
 
@@ -766,6 +766,6 @@ Chương này đã trình bày thiết kế của hệ thống trợ lý học v
 - **Vòng lặp Agent** hiện thực mẫu ReAct với giới hạn 6 bước, truyền câu trả lời theo luồng, có mô hình dự phòng.
 - **23 công cụ trên 5 MCP server**, với cơ chế quản lý vòng đời công cụ chống đầu độc, đổi mô tả và trùng tên; thêm được server khi hệ thống đang chạy.
 - **Nhánh RAG** chia đoạn theo Điều, tìm kiếm lai BM25 + vector với RRF, lọc phiên bản hai lớp, hậu kiểm trích dẫn và kiểm chứng bằng LLM giám khảo; kho hỏi đáp cán bộ khép vòng với những câu chưa trả lời được.
-- **Bảy cơ chế an toàn** được cưỡng chế bằng mã nguồn, không phụ thuộc vào việc LLM tuân theo chỉ dẫn, mỗi cơ chế ứng với một nhóm thực nghiệm ở Chương 4.
+- **Tám quy tắc an toàn** (bảng 3.13) được cưỡng chế bằng mã nguồn, không phụ thuộc vào việc LLM tuân theo chỉ dẫn. Phần lớn được kiểm chứng bằng các nhóm thực nghiệm ở Chương 4.
 
 Chương 4 trình bày các thực nghiệm đánh giá thiết kế này.

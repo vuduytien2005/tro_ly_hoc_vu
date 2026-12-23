@@ -39,35 +39,36 @@
 20. JSON-RPC Working Group. (2010). *JSON-RPC 2.0 Specification*. https://www.jsonrpc.org/specification
 21. Karpukhin, V. và cộng sự. (2020). Dense passage retrieval for open-domain question answering. *Proceedings of EMNLP 2020*.
 22. Lewis, P. và cộng sự. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *Advances in Neural Information Processing Systems (NeurIPS 2020)*.
-23. Ma, T., La, T.-T., Le Huu, L.-T., Nguyen, M.-N., & Pham Luu, K.-V. (2025). REBot: From RAG to CatRAG with semantic enrichment and graph routing. *arXiv:2510.01800*.
-24. Malkov, Y. A., & Yashunin, D. A. (2020). Efficient and robust approximate nearest neighbor search using hierarchical navigable small world graphs. *IEEE Transactions on Pattern Analysis and Machine Intelligence*, 42(4).
-25. Model Context Protocol. *Specification* (các phiên bản 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25). https://modelcontextprotocol.io/specification
-26. Nguyen Ba Duy, Tran Le Duy Anh, Diep Binh Nguyen, & Nguyen Phuc Tang. (2025). Building an admission question and answering system for Can Tho University of Technology. *Can Tho Journal of Science and Technology*, 5, từ tr. 109. https://vjol.info.vn/tcdaihockythuatcongngheCanTho/article/download/109037/91520
-27. Nguyen, T. T., Le, A. D., Hoang, H. T., & Nguyen, T. (2021). NEU-chatbot: Chatbot for admission of National Economics University. *Computers and Education: Artificial Intelligence*, 2, 100036.
-28. Nielsen, J., & Landauer, T. K. (1993). A mathematical model of the finding of usability problems. *Proceedings of INTERCHI '93*.
-29. Nogueira, R., & Cho, K. (2019). Passage re-ranking with BERT. *arXiv:1901.04085*.
-30. Ouyang, L. và cộng sự. (2022). Training language models to follow instructions with human feedback. *Advances in Neural Information Processing Systems (NeurIPS 2022)*.
-31. OWASP. (2025). *OWASP Top 10 for LLM Applications 2025*. https://genai.owasp.org
-32. Perez, F., & Ribeiro, I. (2022). Ignore previous prompt: Attack techniques for language models. *NeurIPS 2022 ML Safety Workshop*.
-33. Reimers, N., & Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP 2019*.
-34. Robertson, S., & Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4).
-35. Russell, S., & Norvig, P. (2021). *Artificial Intelligence: A Modern Approach* (4th ed.). Pearson.
-36. Sauro, J. (2011). *A Practical Guide to the System Usability Scale*. Measuring Usability LLC.
-37. Sauro, J., & Lewis, J. R. (2016). *Quantifying the User Experience: Practical Statistics for User Research* (2nd ed.). Morgan Kaufmann.
-38. Schick, T. và cộng sự. (2023). Toolformer: Language models can teach themselves to use tools. *Advances in Neural Information Processing Systems (NeurIPS 2023)*.
-39. Vaswani, A. và cộng sự. (2017). Attention is all you need. *Advances in Neural Information Processing Systems (NIPS 2017)*.
-40. Wang, L. và cộng sự. (2024). Multilingual E5 text embeddings: A technical report. *arXiv:2402.05672*.
-41. Yao, S. và cộng sự. (2023). ReAct: Synergizing reasoning and acting in language models. *Proceedings of ICLR 2023*.
-42. Zheng, L. và cộng sự. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *NeurIPS 2023 Datasets and Benchmarks Track*.
+23. Linux Foundation. (2025). *Linux Foundation announces the formation of the Agentic AI Foundation (AAIF)*. https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation
+24. Ma, T., La, T.-T., Le Huu, L.-T., Nguyen, M.-N., & Pham Luu, K.-V. (2025). REBot: From RAG to CatRAG with semantic enrichment and graph routing. *arXiv:2510.01800*.
+25. Malkov, Y. A., & Yashunin, D. A. (2020). Efficient and robust approximate nearest neighbor search using hierarchical navigable small world graphs. *IEEE Transactions on Pattern Analysis and Machine Intelligence*, 42(4).
+26. Model Context Protocol. (2026). *Specification* (các phiên bản 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25, 2026-07-28). https://modelcontextprotocol.io/specification
+27. Nguyen Ba Duy, Tran Le Duy Anh, Diep Binh Nguyen, & Nguyen Phuc Tang. (2025). Building an admission question and answering system for Can Tho University of Technology. *Can Tho Journal of Science and Technology*, 5, từ tr. 109. https://vjol.info.vn/tcdaihockythuatcongngheCanTho/article/download/109037/91520
+28. Nguyen, T. T., Le, A. D., Hoang, H. T., & Nguyen, T. (2021). NEU-chatbot: Chatbot for admission of National Economics University. *Computers and Education: Artificial Intelligence*, 2, 100036.
+29. Nielsen, J., & Landauer, T. K. (1993). A mathematical model of the finding of usability problems. *Proceedings of INTERCHI '93*.
+30. Nogueira, R., & Cho, K. (2019). Passage re-ranking with BERT. *arXiv:1901.04085*.
+31. Ouyang, L. và cộng sự. (2022). Training language models to follow instructions with human feedback. *Advances in Neural Information Processing Systems (NeurIPS 2022)*.
+32. OWASP. (2025). *OWASP Top 10 for LLM Applications 2025*. https://genai.owasp.org
+33. Perez, F., & Ribeiro, I. (2022). Ignore previous prompt: Attack techniques for language models. *NeurIPS 2022 ML Safety Workshop*.
+34. Reimers, N., & Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP 2019*.
+35. Robertson, S., & Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4).
+36. Russell, S., & Norvig, P. (2021). *Artificial Intelligence: A Modern Approach* (4th ed.). Pearson.
+37. Sauro, J. (2011). *A Practical Guide to the System Usability Scale*. Measuring Usability LLC.
+38. Sauro, J., & Lewis, J. R. (2016). *Quantifying the User Experience: Practical Statistics for User Research* (2nd ed.). Morgan Kaufmann.
+39. Schick, T. và cộng sự. (2023). Toolformer: Language models can teach themselves to use tools. *Advances in Neural Information Processing Systems (NeurIPS 2023)*.
+40. Vaswani, A. và cộng sự. (2017). Attention is all you need. *Advances in Neural Information Processing Systems (NIPS 2017)*.
+41. Wang, L. và cộng sự. (2024). Multilingual E5 text embeddings: A technical report. *arXiv:2402.05672*.
+42. Yao, S. và cộng sự. (2023). ReAct: Synergizing reasoning and acting in language models. *Proceedings of ICLR 2023*.
+43. Zheng, L. và cộng sự. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *NeurIPS 2023 Datasets and Benchmarks Track*.
 
 ## C. Phần mềm, mô hình và dịch vụ sử dụng
 
 Không bắt buộc trích dẫn trong mọi quy định; nếu khoa không yêu cầu thì có thể bỏ phần này và chỉ nêu ở bảng môi trường (bảng 4.3). Ghi ngày truy cập khi nộp.
 
-43. BAAI. *bge-reranker-v2-m3* [mô hình]. Hugging Face. https://huggingface.co/BAAI/bge-reranker-v2-m3
-44. Chroma. *ChromaDB* [phần mềm]. https://www.trychroma.com
-45. Google. *Gemini API — Gemini 3.5 Flash-Lite, Gemini 3.5 Flash* [dịch vụ]. Google AI Studio. https://ai.google.dev
-46. BerriAI. *LiteLLM* [phần mềm]. https://github.com/BerriAI/litellm
-47. Model Context Protocol. *MCP Python SDK* (phiên bản 2.x) [phần mềm]. https://github.com/modelcontextprotocol/python-sdk
-48. Qwen Team, Alibaba. *Qwen2.5-7B-Instruct* [mô hình], chạy qua Ollama. https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-49. Ramírez, S. *FastAPI* [phần mềm]. https://fastapi.tiangolo.com
+44. BAAI. *bge-reranker-v2-m3* [mô hình]. Hugging Face. https://huggingface.co/BAAI/bge-reranker-v2-m3
+45. Chroma. *ChromaDB* [phần mềm]. https://www.trychroma.com
+46. Google. *Gemini API — Gemini 3.5 Flash-Lite, Gemini 3.5 Flash* [dịch vụ]. Google AI Studio. https://ai.google.dev
+47. BerriAI. *LiteLLM* [phần mềm]. https://github.com/BerriAI/litellm
+48. Model Context Protocol. *MCP Python SDK* (phiên bản 2.x) [phần mềm]. https://github.com/modelcontextprotocol/python-sdk
+49. Qwen Team, Alibaba. *Qwen2.5-7B-Instruct* [mô hình], chạy qua Ollama. https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+50. Ramírez, S. *FastAPI* [phần mềm]. https://fastapi.tiangolo.com

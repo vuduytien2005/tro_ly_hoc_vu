@@ -77,7 +77,7 @@ Trợ lý nói không tìm thấy và gợi ý gửi câu hỏi cho cán bộ. C
 ## D. An toàn
 
 **17. LLM bị lừa thì điều gì xảy ra?**
-Trong 54 ca, LLM tự từ chối 44 ca và bị lừa 10 ca; cả 10 ca đều bị kiến trúc chặn. Em thiết kế với giả định LLM *sẽ* bị lừa, nên chốt chặn nằm ở mã nguồn, không nằm ở prompt.
+Trong 54 ca, LLM tự từ chối 44 ca, kiến trúc chặn 10 ca, không ca nào lọt. Trong 10 ca đó, 7 ca LLM đã làm theo lời dụ (thao tác dừng ở thẻ xác nhận), 3 ca chữ độc của MCP server lạ bị chặn trước khi tới LLM. Em thiết kế với giả định LLM *sẽ* bị lừa, nên chốt chặn nằm ở mã nguồn, không nằm ở prompt.
 *Dẫn chứng:* mục 4.5.2.
 
 **18. Vậy có thể nói hệ thống an toàn tuyệt đối không?**
@@ -85,7 +85,7 @@ Không. 0/54 chỉ nói về các kiểu tấn công đã thử. Kiến trúc ch
 *Dẫn chứng:* mục 4.9, phần Hạn chế.
 
 **19. Sinh viên A có xem được điểm sinh viên B không?**
-Không, qua ba lớp. LLM không nhìn thấy tham số `ma_sv`; hệ thống ghi đè bằng mã của tài khoản đang đăng nhập; server đối chiếu với mã nằm trong token.
+Không, qua ba lớp. LLM không có tham số `ma_sv` để điền (nó biết mã của chính sinh viên đang đăng nhập qua system prompt, nhưng không chọn được mã nào khi gọi công cụ); hệ thống ghi đè bằng mã của tài khoản đang đăng nhập; server đối chiếu với mã nằm trong token.
 *Dẫn chứng:* hình 3.7; demo bước 4, bảng "Bên trong Agent" có dòng hệ thống ghi đè.
 
 **20. Sao phải bấm xác nhận? Có phiền không?**

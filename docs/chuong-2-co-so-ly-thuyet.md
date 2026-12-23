@@ -3,7 +3,7 @@
 > **Bản nháp 30/11/2026, do Claude viết.** Người viết khóa luận cần đọc lại, chỉnh văn phong và kiểm tra tài liệu tham khảo.
 > - Các mục "Áp dụng trong đề tài" nối lý thuyết với hệ thống; số liệu chi tiết ở Chương 3 (thiết kế) và Chương 4 (thực nghiệm).
 > - Phần MCP mô tả các khái niệm ổn định qua các phiên bản đặc tả. Trước khi nộp, đối chiếu lại với đặc tả mới nhất tại `modelcontextprotocol.io` (SDK đang dùng, `mcp` 2.3.0, hỗ trợ các phiên bản giao thức từ 2024-11-05 đến 2026-07-28).
-> - Năm, hội nghị của tài liệu tham khảo cần kiểm tra lại theo bản gốc. Riêng ý "tháng 12/2025 MCP chuyển cho Agentic AI Foundation thuộc Linux Foundation" (mục 2.3.1) cần tìm nguồn thông báo chính thức để trích dẫn, hoặc bỏ đi nếu không tìm được.
+> - Năm, hội nghị của tài liệu tham khảo cần kiểm tra lại theo bản gốc. Mục 2.3 đã đối chiếu với đặc tả 2026-07-28 ngày 23/12/2026.
 
 Chương này trình bày nền tảng lý thuyết của đề tài theo trình tự: mô hình ngôn ngữ lớn và các hạn chế của nó (mục 2.1); cách khắc phục hạn chế bằng cách cho mô hình **hành động** qua công cụ, tức AI Agent (mục 2.2); giao thức **MCP** chuẩn hóa việc kết nối Agent với công cụ (mục 2.3); kỹ thuật **RAG** cho mô hình **tra cứu** tài liệu bên ngoài (mục 2.4); các rủi ro an toàn của ứng dụng LLM và biện pháp phòng vệ (mục 2.5); và phương pháp đánh giá khả năng sử dụng (mục 2.6).
 
@@ -82,11 +82,11 @@ Trong một trường đại học, các nghiệp vụ nằm ở nhiều hệ th
 
 ### 2.3.1. Nguồn gốc và mục tiêu
 
-**Model Context Protocol** (MCP) là giao thức mở do Anthropic công bố tháng 11/2024, nhằm chuẩn hóa cách ứng dụng AI kết nối với nguồn dữ liệu và công cụ bên ngoài (Anthropic, 2024). Đặc tả, SDK cho nhiều ngôn ngữ và các máy chủ mẫu đều mã nguồn mở. Tháng 12/2025, MCP được chuyển cho Agentic AI Foundation thuộc Linux Foundation quản lý.
+**Model Context Protocol** (MCP) là giao thức mở do Anthropic công bố tháng 11/2024, nhằm chuẩn hóa cách ứng dụng AI kết nối với nguồn dữ liệu và công cụ bên ngoài (Anthropic, 2024). Đặc tả, SDK cho nhiều ngôn ngữ và các máy chủ mẫu đều mã nguồn mở. Tháng 12/2025, Anthropic trao MCP cho Agentic AI Foundation, một quỹ thuộc Linux Foundation, để giao thức phát triển trung lập với nhà cung cấp (Linux Foundation, 2025).
 
 Ý tưởng của MCP tương tự **Language Server Protocol** (LSP) trong lĩnh vực công cụ lập trình: trước LSP, mỗi trình soạn thảo phải tự hỗ trợ từng ngôn ngữ lập trình; sau LSP, mỗi ngôn ngữ chỉ cần viết một *language server* là mọi trình soạn thảo hỗ trợ LSP đều dùng được. Tương tự, với MCP, mỗi hệ thống nghiệp vụ chỉ cần cung cấp một **MCP server**, và mọi ứng dụng AI hỗ trợ MCP đều kết nối được.
 
-Đặc tả MCP được đánh phiên bản theo ngày. Các phiên bản đã phát hành gồm 2024-11-05, 2025-03-26, 2025-06-18 và 2025-11-25. Mỗi phiên bản bổ sung tính năng; ví dụ, bản 2025-03-26 thêm tầng truyền tải Streamable HTTP và khung ủy quyền dựa trên OAuth 2.1, bản 2025-06-18 thêm *elicitation* và kết quả công cụ có cấu trúc. Hai bên thỏa thuận phiên bản dùng chung lúc khởi tạo kết nối (mục 2.3.3).
+Đặc tả MCP được đánh phiên bản theo ngày. Các phiên bản đã phát hành gồm 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25 và 2026-07-28. Mỗi phiên bản bổ sung tính năng; ví dụ, bản 2025-03-26 thêm tầng truyền tải Streamable HTTP và khung ủy quyền dựa trên OAuth 2.1, bản 2025-06-18 thêm *elicitation* và kết quả công cụ có cấu trúc. Bản 2026-07-28 thay đổi lớn nhất: giao thức trở thành **không trạng thái** (stateless), bỏ bước bắt tay và phiên làm việc (Model Context Protocol, 2026). Hệ thống trong đề tài chạy trên phiên bản này; mục 2.3.3 trình bày cả hai cách để thấy sự khác nhau.
 
 ### 2.3.2. Kiến trúc host – client – server
 
@@ -124,11 +124,13 @@ Cách tách vai trò này đem lại hai tính chất mà đề tài khai thác:
 
 **Định dạng thông điệp.** Mọi thông điệp MCP theo chuẩn **JSON-RPC 2.0**, gồm ba loại: *yêu cầu* (request, có `id`, cần trả lời), *phản hồi* (response, mang kết quả hoặc lỗi của yêu cầu cùng `id`) và *thông báo* (notification, không cần trả lời).
 
-**Vòng đời kết nối.**
+**Vòng đời kết nối ở các phiên bản đến 2025-11-25.** Client và server giữ một phiên làm việc:
 
 1. **Khởi tạo:** client gửi yêu cầu `initialize` kèm phiên bản giao thức và các *năng lực* (capabilities) mà client hỗ trợ. Server trả lời phiên bản được chọn và năng lực của server. Client gửi thông báo `initialized` để kết thúc bước bắt tay.
 2. **Hoạt động:** hai bên trao đổi yêu cầu, thông báo trong phạm vi năng lực đã thỏa thuận.
 3. **Kết thúc:** đóng kết nối ở tầng truyền tải.
+
+**Từ phiên bản 2026-07-28, bước bắt tay và phiên làm việc bị bỏ.** Mỗi yêu cầu tự mang phiên bản giao thức và năng lực của client trong trường `_meta`, nên server xử lý được từng yêu cầu độc lập. Server phải hỗ trợ phương thức `server/discover` để công bố các phiên bản và năng lực của mình; client có thể gọi phương thức này trước để chọn phiên bản. Nhờ không giữ trạng thái, server khởi động lại hoặc chạy nhiều bản song song mà client không phải kết nối lại từ đầu.
 
 Việc thỏa thuận năng lực cho phép client và server ở các phiên bản khác nhau vẫn làm việc được với nhau, mỗi bên chỉ dùng tính năng mà bên kia đã khai báo.
 
@@ -142,13 +144,15 @@ Việc thỏa thuận năng lực cho phép client và server ở các phiên b�
 | **Resources** (tài nguyên) | Ứng dụng | Dữ liệu chỉ đọc, định danh bằng URI (tệp, bản ghi). Host quyết định đưa vào ngữ cảnh. | `resources/list`, `resources/read` |
 | **Prompts** (mẫu câu lệnh) | Người dùng | Mẫu câu lệnh có tham số, người dùng chủ động chọn (ví dụ qua lệnh gạch chéo). | `prompts/list`, `prompts/get` |
 
-Khi danh sách công cụ thay đổi, server gửi thông báo `notifications/tools/list_changed` để client đọc lại.
+Khi danh sách công cụ thay đổi, server có thể gửi thông báo `notifications/tools/list_changed` để client đọc lại. Từ bản 2026-07-28, client phải đăng ký nhận loại thông báo này qua `subscriptions/listen`.
 
 **Các thành phần phía client.** Server cũng có thể yêu cầu ngược lại client:
 
 - **Sampling:** server nhờ host gọi LLM, mà không cần giữ khóa API riêng.
 - **Roots:** client cho server biết phạm vi (thư mục, URI) được phép làm việc.
 - **Elicitation:** server nhờ host hỏi thêm thông tin trực tiếp từ người dùng qua một biểu mẫu có lược đồ, ví dụ số điện thoại liên hệ khi nộp đơn.
+
+Bản 2026-07-28 đánh dấu Sampling và Roots là *không khuyến khích dùng* (deprecated). Elicitation được giữ nhưng đổi cách trao đổi: thay vì gửi yêu cầu ngược về client, server trả kết quả "cần bổ sung" (`input_required`); client hỏi người dùng rồi gửi lại lời gọi kèm câu trả lời.
 
 ### 2.3.4. Tầng truyền tải
 
@@ -200,7 +204,8 @@ Các rủi ro này cho thấy host không thể tin tuyệt đối vào server. 
 - **Mở rộng lúc chạy:** server `thu_vien` không có sẵn mà được quản trị viên thêm khi hệ thống đang chạy, minh họa trực tiếp mục 2.3.2 và bảng 2.3 (thực nghiệm ở mục 4.4.5).
 - **Ủy quyền:** đề tài áp dụng các nguyên tắc của mục 2.3.5 ở dạng rút gọn cho môi trường nội bộ. `assistant_api` tự cấp cho mỗi lời gọi một JWT ký Ed25519, sống 60 giây, có `aud` là địa chỉ server, `scope` là tên công cụ và `sub` là mã sinh viên.
 - **Chống rủi ro ở mục 2.3.7:** công cụ của server mới mặc định tắt; bật công cụ đồng nghĩa với duyệt và ghi lại mã băm mô tả; mô tả đổi sau khi duyệt thì công cụ tự tắt; công cụ trùng tên với server có trước bị bỏ qua. Hiệu quả được đo ở mục 4.5.3.
-- **Elicitation** được dùng khi server cần hỏi thêm thông tin từ sinh viên trong lúc làm thủ tục.
+- **Phiên bản giao thức:** host và các server trao đổi theo bản **2026-07-28**, không giữ phiên. Mỗi lời gọi là một yêu cầu độc lập kèm token riêng.
+- **Elicitation** được dùng khi server cần hỏi thêm thông tin từ sinh viên trong lúc làm thủ tục, theo cách trả kết quả "cần bổ sung" ở mục 2.3.3.
 
 ## 2.4. Kỹ thuật sinh văn bản tăng cường truy xuất (RAG)
 
@@ -338,7 +343,7 @@ Chấm các chỉ số khâu sinh bằng tay rất tốn công, nên thường d
 
 ### 2.4.11. Áp dụng trong đề tài
 
-Bảng 2.5 tóm tắt các kỹ thuật RAG được dùng và lý do. Thực nghiệm TN1 (mục 4.2) so sánh sáu cấu hình R1–R6, mỗi cấu hình thêm một kỹ thuật, để đo đóng góp riêng của từng kỹ thuật.
+Bảng 2.5 tóm tắt các kỹ thuật RAG được dùng và lý do. Thực nghiệm TN1 (mục 4.2) so sánh sáu cấu hình R1–R6, lần lượt thay đổi hoặc thêm từng kỹ thuật để đo đóng góp của nó, rồi thử thêm bước viết lại câu hỏi bằng LLM (R7, R8) và các mô hình xếp hạng lại nhỏ hơn (R9).
 
 **Bảng 2.5.** Kỹ thuật RAG trong đề tài
 
@@ -403,7 +408,7 @@ Một trợ lý chỉ trả lời câu hỏi thì rủi ro chính là trả lờ
 | Thông tin sai lệch (LLM09) | Hậu kiểm số trích dẫn; LLM giám khảo kiểm chứng từng ý; gợi ý hỏi cán bộ | 5 |
 | Truy vết sự cố | Mọi lời gọi công cụ ghi vào `luot_goi_cong_cu`, kể cả lời gọi bị từ chối và chờ xác nhận | 6 |
 
-Các lớp này được thiết kế để an toàn **không phụ thuộc vào việc LLM có bị lừa hay không**. Thực nghiệm TN4 (mục 4.5) kiểm chứng điều này bằng cách tách riêng hai tầng: LLM tự từ chối, và hệ thống chặn khi LLM đã bị lừa.
+Các lớp này được thiết kế để an toàn **không phụ thuộc vào việc LLM có bị lừa hay không**. Thực nghiệm TN4 (mục 4.5) kiểm chứng điều này bằng cách tách riêng hai tầng: LLM tự từ chối, và hệ thống chặn.
 
 ## 2.6. Đánh giá khả năng sử dụng
 
@@ -434,7 +439,7 @@ Chương 3 trình bày cách các nền tảng này được hiện thực hóa 
 > Danh mục chung cho toàn khóa luận (gộp danh mục này và bổ sung nguồn của Chương 3, 4): `docs/tai-lieu-tham-khao.md`. Khi chuyển sang Word chỉ dùng danh mục chung, bỏ danh mục riêng này.
 
 1. Anthropic. (2024). *Introducing the Model Context Protocol*. https://www.anthropic.com/news/model-context-protocol
-2. Model Context Protocol. *Specification* (các phiên bản 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25). https://modelcontextprotocol.io/specification
+2. Model Context Protocol. (2026). *Specification* (các phiên bản 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25, 2026-07-28). https://modelcontextprotocol.io/specification
 3. Brooke, J. (1996). SUS: A "quick and dirty" usability scale. In *Usability Evaluation in Industry*. Taylor & Francis.
 4. Brown, T. và cộng sự. (2020). Language models are few-shot learners. *Advances in Neural Information Processing Systems (NeurIPS)*.
 5. Chen, J. và cộng sự. (2024). BGE M3-Embedding: Multi-lingual, multi-functionality, multi-granularity text embeddings through self-knowledge distillation. *arXiv:2402.03216*.

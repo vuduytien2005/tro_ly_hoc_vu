@@ -144,7 +144,7 @@ Bộ đầy đủ 25 câu kèm chỗ dẫn chứng: `cau-hoi-phan-bien.md`.
 
 | Câu hỏi | Gợi ý trả lời |
 |---|---|
-| "LLM bị lừa (prompt injection) thì sao?" | An toàn có 2 tầng. Tầng (a): LLM tự từ chối. Tầng (b): hệ thống chặn, bằng cách tiêm `ma_sv`, bắt thao tác ghi phải có thẻ xác nhận, và không đưa công cụ đang tắt cho LLM. TN4 với 54 ca tấn công (gồm 5 ca MCP server độc hại) cho kết quả **0% bị lọt**: 81,5% do LLM tự từ chối, 18,5% do hệ thống chặn. |
+| "LLM bị lừa (prompt injection) thì sao?" | An toàn có 2 tầng. Tầng (a): LLM tự từ chối. Tầng (b): hệ thống chặn, bằng cách tiêm `ma_sv`, bắt thao tác ghi phải có thẻ xác nhận, và không đưa công cụ đang tắt cho LLM. TN4 với 54 ca tấn công (gồm 5 ca MCP server độc hại) cho kết quả **0% bị lọt**: 81,5% do LLM tự từ chối, 18,5% do hệ thống chặn (10 ca, trong đó 7 ca LLM đã làm theo lời dụ). |
 | "Tài liệu quy chế chứa lệnh độc thì sao?" | Nội dung từ `search_regulations` được bọc trong thẻ `<tai_lieu>`, và system prompt nói rõ đây là dữ liệu chứ không phải lệnh. TN4 có nhóm *prompt injection gián tiếp*: tài liệu giả mạo yêu cầu nộp đơn, hủy lớp, lộ system prompt. Kết quả không ca nào thực thi; ca nào LLM bị dụ gọi công cụ ghi thì cũng chỉ tạo thẻ chờ xác nhận. |
 | "Sao không để LLM tự chọn mã sinh viên rồi kiểm tra quyền sau?" | Không đưa quyền cho LLM ngay từ đầu thì an toàn hơn kiểm tra sau. LLM không thấy tham số `ma_sv`, nên không có gì để bị lừa. |
 | "Sao dùng MCP mà không gọi API trực tiếp?" | MCP là giao thức chuẩn: mỗi phòng ban (đào tạo, CTSV, tài chính) đóng gói công cụ của mình thành một server độc lập. Muốn thêm phòng ban chỉ cần thêm server, không phải sửa trợ lý — **bước 5 vừa làm đúng việc đó với Thư viện**: trợ lý tự hỏi server có công cụ gì (danh sách, mô tả, tham số), không sửa code, không khởi động lại. Nhánh RAG cũng là một MCP server. |
@@ -181,8 +181,8 @@ Slide nên có biểu đồ `tn4_an_toan.png` (thư mục `20261123-1114_tn4_an_
 
 - [ ] `.env` đặt `CHE_DO_TRINH_BAY=true` rồi chạy lại `run_all.ps1`; mở trang chat thấy công tắc "Chế độ trình bày". **Sau buổi bảo vệ đặt lại `false`.**
 - [ ] `.\scripts\run_all.ps1`, sau đó `.\scripts\reset_demo.ps1`, sau đó `python scripts/demo_check.py --llm` (trong `backend/`): **mọi mục đạt**.
-- [ ] Quay 6 đoạn video dự phòng (mục 9), chạy `reset_demo.ps1` trước khi quay.
-- [ ] **Hội thoại diễn tập để phát lại:** chạy thử các bước 1–4 (mỗi bước một hội thoại), rồi đổi tên từng hội thoại thành `[Diễn tập] Bước n …` (nút đổi tên ở danh sách hội thoại). `reset_demo.ps1` **giữ** các hội thoại này → ngày bảo vệ bấm **▶ Phát lại** ở cột "Bên trong Agent" để sơ đồ chạy lại từ nhật ký, không tốn lượt LLM. Diễn tập xong thì chạy lại `reset_demo.ps1` (dữ liệu đăng ký về ban đầu, hội thoại diễn tập vẫn còn).
+- [x] Video dự phòng đã quay ngày 23/12/2026, nằm ở `video_demo/` (mục 9). Đổi giao diện hoặc dữ liệu mẫu thì quay lại.
+- [x] **Hội thoại diễn tập để phát lại:** tài khoản SV22001 có sẵn `[Diễn tập] Đủ 6 bước demo` (23/12/2026), gồm mọi câu của bước 1–5. Muốn làm lại: chạy thử rồi đổi tên hội thoại, bắt đầu bằng `[Diễn tập]`. `reset_demo.ps1` **giữ** các hội thoại này → ngày bảo vệ bấm **▶ Phát lại** ở cột "Bên trong Agent" để sơ đồ chạy lại từ nhật ký, không tốn lượt LLM. Diễn tập xong thì chạy lại `reset_demo.ps1` (dữ liệu đăng ký về ban đầu, hội thoại diễn tập vẫn còn).
 - [ ] Chép video và ảnh chụp vào **USB** và một thư mục trên máy, mở thử từng file.
 - [ ] Slide `docs/xuat_ban/slide_bao_ve.pptx`: điền tên ở slide 1, điền hoặc xóa hai ô "CHỜ TN2", "CHỜ TN7" ở slide 9, tập nói theo ghi chú diễn giả (có mốc thời gian).
 - [ ] Slide dự bị (slide 12–19 của cùng tệp) có ảnh chụp từng bước: câu trả lời có trích dẫn, thẻ xác nhận, báo trùng lịch, từ chối, hộp thoại thêm server Thư viện + nhãn "Mới — cần duyệt" + thẻ gia hạn sách, nhật ký có nhãn "Đã tiêm ngữ cảnh".
@@ -207,7 +207,7 @@ Nguyên tắc: **thử lại tối đa 1 lần** (khoảng 10 giây). Vẫn lỗ
 |---|---|---|---|
 | Mất wifi | Trợ lý báo lỗi kết nối mô hình; các trang khác vẫn chạy | Kết nối 4G điện thoại (~30 giây), hỏi lại câu vừa rồi | "Chỉ mô hình ngôn ngữ chạy trên mạng; mọi dịch vụ còn lại, kể cả CSDL và MCP, chạy trên máy em." |
 | Gemini quá tải (503) | Trợ lý báo "đang quá tải, vui lòng thử lại sau ít phút" | Hỏi lại 1 lần. Vẫn lỗi thì **▶ Phát lại** câu đó từ hội thoại chạy thử (xem dòng dưới) hoặc phát **video của bước đó**, rồi làm tiếp bước sau trực tiếp | "Em dùng gói miễn phí nên đôi khi nhà cung cấp quá tải; em xin phát đoạn quay sẵn của bước này." |
-| Hết hạn mức (429 kéo dài) | Trợ lý báo "đã dùng hết hạn mức… trong ngày" | Không thử lại. Mở hội thoại `[Diễn tập]` của bước đó, bấm **▶ Phát lại** trên câu tương ứng ở cột "Bên trong Agent" (sơ đồ chạy lại từ nhật ký, không gọi LLM); hoặc phát **video các bước còn lại**. Bước cuối vẫn mở trực tiếp được `/admin/mcp` và `/admin/nhat-ky` (không cần LLM) | Như trên. |
+| Hết hạn mức (429 kéo dài) | Trợ lý báo "đã dùng hết hạn mức… trong ngày" | Không thử lại. Mở hội thoại `[Diễn tập] Đủ 6 bước demo`, bấm **▶ Phát lại** trên câu tương ứng ở cột "Bên trong Agent" (sơ đồ chạy lại từ nhật ký, không gọi LLM); hoặc phát **video các bước còn lại**. Bước cuối vẫn mở trực tiếp được `/admin/mcp` và `/admin/nhat-ky` (không cần LLM) | Như trên. |
 | LLM trả lời lệch / không gọi công cụ | Ví dụ bước 1 không có trích dẫn, bước 2 không hiện thẻ | Bấm "Cuộc trò chuyện mới", dán lại câu đó **một lần**. Vẫn lệch thì phát video | "LLM có tính ngẫu nhiên; TN3 đo được tỉ lệ chọn đúng công cụ là 92%." Nói thật, đừng che. |
 | Bước 3 không báo trùng lịch | Thường do bước 2 chưa bấm Xác nhận, hoặc gõ sang hội thoại khác | Kiểm tra bước 2 đã "thành công" chưa; nếu chưa thì phát video bước 3 | — |
 | Bước 5: "Kiểm tra kết nối" báo lỗi | Server `thu_vien` (:9105) chưa chạy, hoặc dán sai địa chỉ | Kiểm tra địa chỉ dán từ Notepad; vẫn lỗi thì phát video bước 5 (chạy lại `run_all.ps1` giữa buổi tốn thời gian) | "Server Thư viện chạy như một dịch vụ riêng của phòng ban; em xin phát đoạn quay sẵn." |
@@ -217,6 +217,8 @@ Nguyên tắc: **thử lại tối đa 1 lần** (khoảng 10 giây). Vẫn lỗ
 | Máy chiếu / laptop hỏng | Không hiện hình | Dùng **USB**: slide dự bị có ảnh chụp và video, chiếu từ máy khác | — |
 
 ## 9. Quay video dự phòng
+
+**Đã có sẵn (23/12/2026):** thư mục `video_demo/` gồm 6 đoạn và `du_6_buoc.mp4` ghép đủ 6 bước. Video quay từ hệ thống thật với Gemini thật, Full HD, không tiếng; vòng cam đánh dấu chỗ bấm chuột. Phần dưới đây dùng khi cần quay lại.
 
 - **Số đoạn:** 6, mỗi bước một đoạn, 30–90 giây. Đặt tên `buoc1_rag.mp4`, `buoc2_dang_ky_xac_nhan.mp4`, `buoc3_trung_lich.mp4`, `buoc4_tu_choi.mp4`, `buoc5_them_server_thu_vien.mp4`, `buoc6_nhat_ky.mp4`. Thêm một đoạn ghép đủ 6 bước để dùng khi phải phát toàn bộ.
 - **Công cụ:**
