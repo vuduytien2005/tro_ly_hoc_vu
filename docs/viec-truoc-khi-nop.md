@@ -58,6 +58,7 @@ Không kịp tổ chức thì ghi TN7 là việc chưa làm. Đừng điền s�
 ## 7. Trước ngày bảo vệ
 
 - [ ] Tập nói theo `docs/loi-noi-bao-ve.md`, bấm giờ đủ 10 phút, ít nhất ba lần.
+- [ ] Học `docs/hieu-code.md`: tự giải thích được sáu đoạn code khi mở ra, chắc nhất là đoạn 1, 5 và 6.
 - [ ] Đọc to `docs/dap-an-noi-mau.md`, chuẩn bị riêng câu 8.
 - [ ] In `docs/xuat_ban/the_cam_tay_demo.docx` và tờ tóm tắt cho hội đồng.
 - [ ] Làm hết danh sách kiểm tra ở mục 7 của `docs/kich-ban-demo.md`.

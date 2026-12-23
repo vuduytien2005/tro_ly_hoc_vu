@@ -61,7 +61,7 @@ Câu này **chỉ bạn trả lời được, và phải đúng sự thật**. L
 
 1. **Dùng AI ở đâu:** nói rõ phần nào có công cụ AI hỗ trợ (viết mã, soạn nháp, vẽ hình).
 2. **Phần của bạn:** những quyết định bạn đưa ra, phần bạn kiểm tra, chỉnh lại, tự chạy thử.
-3. **Chứng minh là hiểu:** chọn trước một hàm và giải thích được từng dòng. Gợi ý: phần khóa lớp học phần khi đăng ký, công thức gộp thứ hạng RRF, hoặc đoạn ghi đè `ma_sv`.
+3. **Chứng minh là hiểu:** chọn trước một hàm và giải thích được từng dòng. Gợi ý: phần khóa lớp học phần khi đăng ký, công thức gộp thứ hạng RRF, hoặc đoạn ghi đè `ma_sv` (giải thích sẵn trong `hieu-code.md`).
 
 Thành phần dùng sẵn và phần xây dựng riêng của đề tài được liệt kê ở câu 2 trong `cau-hoi-phan-bien.md`.
 
