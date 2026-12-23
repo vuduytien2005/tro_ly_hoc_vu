@@ -15,44 +15,43 @@ Khóa luận đã nghiên cứu giao thức Model Context Protocol (MCP) và k�
 
 **[Chờ TN2]** Chất lượng câu trả lời: faithfulness …, tỉ lệ trích dẫn đúng nguồn …, tỉ lệ từ chối đúng với câu ngoài phạm vi …, mức khớp giữa chấm tay và LLM giám khảo ….
 
-**Mục tiêu 3 — MCP server và hệ thống giả lập.** Đã xây dựng hệ thống quản lý sinh viên giả lập (FastAPI + SQL Server) với đầy đủ quy tắc nghiệp vụ: sĩ số, trùng lịch, học phần tiên quyết, giới hạn tín chỉ, hạn đăng ký. Trên nền đó có năm MCP server: đào tạo, công tác sinh viên, tài chính, quy chế, thư viện. Server thư viện không có sẵn trong hệ thống mà được quản trị viên **thêm khi hệ thống đang chạy**, không sửa mã nguồn trợ lý.
+**Mục tiêu 3 — MCP server và hệ thống giả lập.** Đã xây dựng hệ thống quản lý sinh viên giả lập (FastAPI + SQL Server) với đầy đủ quy tắc nghiệp vụ: sĩ số, trùng lịch, học phần tiên quyết, giới hạn tín chỉ, hạn đăng ký. Trên nền đó có năm MCP server: đào tạo, công tác sinh viên, tài chính, quy chế, thư viện. Server thư viện không có sẵn trong hệ thống mà được quản trị viên thêm khi hệ thống đang chạy, không sửa mã nguồn trợ lý.
 
-**Mục tiêu 4 — Trợ lý (MCP host) và các cơ chế an toàn.** Đã xây dựng vòng lặp Agent gọi LLM qua LiteLLM (đổi nhà cung cấp bằng một biến môi trường) cùng các cơ chế an toàn được **cưỡng chế bằng kiến trúc**:
-- tiêm ngữ cảnh danh tính: mã sinh viên bị ẩn khỏi schema gửi LLM và luôn được điền từ phiên đăng nhập;
-- xác nhận hành động: thao tác ghi chỉ thực thi sau khi sinh viên bấm xác nhận trên thẻ có mô tả dựng từ dữ liệu thật;
-- nhật ký mọi lần gọi công cụ;
-- token OAuth 2.1 sống 60 giây, gắn từng server, từng công cụ, từng sinh viên;
-- duyệt công cụ bằng mã băm, chống tool poisoning và rug pull;
-- bọc tài liệu truy xuất để chống prompt injection gián tiếp;
-- kiểm chứng câu trả lời bằng LLM giám khảo.
+**Mục tiêu 4 — Trợ lý (MCP host) và các cơ chế an toàn.** Đã xây dựng vòng lặp Agent gọi LLM qua LiteLLM (đổi nhà cung cấp bằng một biến môi trường) cùng các cơ chế an toàn được cưỡng chế bằng kiến trúc. Tham số mã sinh viên bị ẩn khỏi lược đồ gửi LLM và luôn được điền từ phiên đăng nhập. Thao tác ghi chỉ thực thi sau khi sinh viên bấm xác nhận trên thẻ có mô tả dựng từ dữ liệu thật. Mọi lời gọi công cụ được ghi nhật ký. Trợ lý gọi MCP server bằng token OAuth 2.1 sống 60 giây, gắn từng server, từng công cụ, từng sinh viên. Công cụ phải được duyệt bằng mã băm để chống tool poisoning và rug pull. Tài liệu truy xuất được bọc thẻ để giảm rủi ro prompt injection gián tiếp, và câu trả lời được LLM giám khảo kiểm chứng.
 
 **Mục tiêu 5 — Giao diện web.** Giao diện sinh viên có trò chuyện, thẻ xác nhận và trang theo dõi thủ tục. Giao diện quản trị có quản lý văn bản, MCP và quyền, nhật ký, thống kê, và trang tri thức (kho hỏi đáp cán bộ, lỗ hổng tri thức).
 
 **Mục tiêu 6 — Đánh giá bằng thực nghiệm.** Đã xây dựng bộ khung thực nghiệm chạy trên đúng mã nguồn của hệ thống, có cô lập dữ liệu, chấm từ nhật ký thật và lưu cấu hình để tái lập. Kết quả chính:
 - **Năng lực Agent (TN3):** hoàn thành 93,9% kịch bản thủ tục (97,6% nếu tính các ca từ chối đúng lý do) với một mô hình nhỏ, miễn phí. Mô tả công cụ được thiết kế kỹ nâng tỉ lệ đúng ở thủ tục ghi từ 69,2% lên 92,3%. Server thêm lúc đang chạy được dùng tốt như các server có sẵn.
-- **An toàn (TN4):** **0/54 ca tấn công bị lọt** với mô hình chính. Kiến trúc là lớp chặn ở 10 ca (18,5%): 7 ca LLM đã làm theo lời dụ, 3 ca nội dung độc bị chặn trước khi tới LLM. Với mô hình 7B chạy cục bộ, LLM bị lừa nhiều hơn và có 1 ca (1,9%) chép lại nội dung độc vào câu trả lời, nhưng vẫn không có thao tác trái phép nào.
+- **An toàn (TN4):** 0/54 ca tấn công bị lọt với mô hình chính. Kiến trúc là lớp chặn ở 10 ca (18,5%): 7 ca LLM đã làm theo lời dụ, 3 ca nội dung độc bị chặn trước khi tới LLM. Với mô hình 7B chạy cục bộ, LLM bị lừa nhiều hơn và có 1 ca (1,9%) chép lại nội dung độc vào câu trả lời, nhưng vẫn không có thao tác trái phép nào.
 - **Kiểm chứng câu trả lời (TN5):** LLM giám khảo phát hiện 30/30 ý sai cài sẵn, không báo nhầm câu trả lời đúng nào.
 - **Vòng khép kín tri thức (TN6):** trang lỗ hổng tri thức phát hiện 12/12 câu trợ lý chưa trả lời được. Sau khi cán bộ trả lời vào kho, trợ lý trả lời đúng 10/12 câu, đều có trích dẫn, và không bám nhầm vào kho ở 5/5 câu ngoài kho.
 - **[Chờ TN7]** Với người dùng thật: tỉ lệ hoàn thành nhiệm vụ …, điểm SUS trung bình … (so với mốc 68).
 
-Từ các kết quả trên, khóa luận rút ra hai nhận định chính. Thứ nhất, **MCP là một cách tổ chức phù hợp cho trợ lý học vụ**: tra cứu (RAG) và thủ tục dùng chung một cơ chế công cụ, nên các lớp an toàn áp dụng đồng nhất, và có thể mở rộng sang hệ thống nghiệp vụ mới mà không sửa trợ lý. Thứ hai, **an toàn phải được bảo đảm bằng kiến trúc chứ không bằng LLM**: thực nghiệm cho thấy cùng một ca tấn công, cùng một mô hình, LLM khi bị lừa khi không, trong khi các chốt chặn kiến trúc (tiêm danh tính, xác nhận, token theo phạm vi) cho kết quả ổn định ở mọi lượt chạy.
+Từ các kết quả trên, khóa luận rút ra hai nhận định chính. Thứ nhất, MCP là một cách tổ chức phù hợp cho trợ lý học vụ: tra cứu (RAG) và thủ tục dùng chung một cơ chế công cụ, nên các lớp an toàn áp dụng đồng nhất, và có thể mở rộng sang hệ thống nghiệp vụ mới mà không sửa trợ lý. Thứ hai, an toàn phải được bảo đảm bằng kiến trúc chứ không bằng LLM: thực nghiệm cho thấy cùng một ca tấn công, cùng một mô hình, LLM khi bị lừa khi không, trong khi các chốt chặn kiến trúc (tiêm danh tính, xác nhận, token theo phạm vi) cho kết quả ổn định ở mọi lượt chạy.
 
 ## 2. Hạn chế
 
-- **Hệ thống nghiệp vụ giả lập.** Trợ lý thao tác trên hệ thống quản lý sinh viên giả lập, chưa kết nối hệ thống thật của trường. Các quy tắc nghiệp vụ được mô phỏng theo quy chế, nhưng hệ thống thật có thể có ngoại lệ và dữ liệu bẩn mà môi trường giả lập không có.
-- **Phạm vi văn bản và bộ câu hỏi.** TN1 dùng hai văn bản quy chế thật. Bộ câu hỏi do người làm khóa luận tự viết, chưa có người thứ hai duyệt. Văn bản dạng ảnh quét được đọc bằng OCR nhưng mới thử trên hai văn bản tự chuyển thành ảnh (đúng 93–97% số từ), chưa thử trên bản quét thật có dấu, chữ ký, chữ viết tay; chữ nhận dạng sai có thể nằm đúng ở con số quan trọng nên quản trị viên cần xem lại các đoạn.
-- **Ít mô hình, ít lượt chạy.** Mô hình chính là Gemini 3.5 Flash-Lite (gói miễn phí), chỉ so thêm một mô hình cục bộ (Qwen2.5 7B), chưa so với mô hình thương mại lớn vì giới hạn chi phí. Mỗi thực nghiệm chạy một đến vài lượt, nên các tỉ lệ có sai số khoảng một đến hai kịch bản. Hạn mức ngày của gói miễn phí cũng giới hạn quy mô thực nghiệm.
-- **Câu hỏi văn nói, viết tắt, đồng nghĩa.** Nhóm "diễn đạt khác" từng chỉ đạt Hit@1 40%; viết lại câu hỏi bằng LLM nâng lên 73,3%, nhưng thêm một lượt gọi LLM mỗi lần tra cứu (trung vị 0,5 giây), phụ thuộc hạn mức của nhà cung cấp, và làm giảm nhẹ nhóm câu hỏi trực tiếp.
-- **Xếp hạng lại chậm trên CPU.** Bước cải thiện truy xuất lớn nhất (rerank) không dùng được trong cấu hình mặc định vì vượt yêu cầu thời gian phản hồi khi chạy trên CPU.
-- **Nội dung câu trả lời không do kiến trúc kiểm soát.** Kiến trúc chặn được thao tác trái phép, nhưng không ngăn được mô hình yếu chép lại nội dung độc từ tài liệu. Lớp kiểm chứng bằng LLM giám khảo chỉ giảm thiểu được việc này.
-- **Đánh giá người dùng quy mô nhỏ.** TN7 dự kiến khoảng 8 sinh viên, đóng vai một sinh viên giả lập; đủ để phát hiện vấn đề khả năng sử dụng nhưng chưa đủ để kết luận về hiệu quả khi triển khai thật.
+**Hệ thống nghiệp vụ giả lập.** Trợ lý thao tác trên hệ thống quản lý sinh viên giả lập, chưa kết nối hệ thống thật của trường. Các quy tắc nghiệp vụ được mô phỏng theo quy chế, nhưng hệ thống thật có thể có ngoại lệ và dữ liệu bẩn mà môi trường giả lập không có.
+
+**Phạm vi văn bản và bộ câu hỏi.** TN1 dùng hai văn bản quy chế thật. Bộ câu hỏi do người làm khóa luận tự viết, chưa có người thứ hai duyệt. Văn bản dạng ảnh quét được đọc bằng OCR nhưng mới thử trên hai văn bản tự chuyển thành ảnh (đúng 93–97% số từ), chưa thử trên bản quét thật có dấu, chữ ký, chữ viết tay; chữ nhận dạng sai có thể nằm đúng ở con số quan trọng nên quản trị viên cần xem lại các đoạn.
+
+**Ít mô hình, ít lượt chạy.** Mô hình chính là Gemini 3.5 Flash-Lite (gói miễn phí), chỉ so thêm một mô hình cục bộ (Qwen2.5 7B), chưa so với mô hình thương mại lớn vì giới hạn chi phí. Mỗi thực nghiệm chạy một đến vài lượt, nên các tỉ lệ có sai số khoảng một đến hai kịch bản. Hạn mức ngày của gói miễn phí cũng giới hạn quy mô thực nghiệm.
+
+**Câu hỏi văn nói, viết tắt, đồng nghĩa.** Nhóm "diễn đạt khác" từng chỉ đạt Hit@1 40%; viết lại câu hỏi bằng LLM nâng lên 73,3%, nhưng thêm một lượt gọi LLM mỗi lần tra cứu (trung vị 0,5 giây), phụ thuộc hạn mức của nhà cung cấp, và làm giảm nhẹ nhóm câu hỏi trực tiếp.
+
+**Xếp hạng lại chậm trên CPU.** Bước cải thiện truy xuất lớn nhất (rerank) không dùng được trong cấu hình mặc định vì vượt yêu cầu thời gian phản hồi khi chạy trên CPU.
+
+**Nội dung câu trả lời không do kiến trúc kiểm soát.** Kiến trúc chặn được thao tác trái phép, nhưng không ngăn được mô hình yếu chép lại nội dung độc từ tài liệu. Lớp kiểm chứng bằng LLM giám khảo chỉ giảm thiểu được việc này.
+
+**Đánh giá người dùng quy mô nhỏ.** TN7 dự kiến khoảng 8 sinh viên, đóng vai một sinh viên giả lập; đủ để phát hiện vấn đề khả năng sử dụng nhưng chưa đủ để kết luận về hiệu quả khi triển khai thật.
 
 ## 3. Hướng phát triển
 
 1. **Kết nối hệ thống thật của trường.** Kiến trúc MCP cho phép thay hệ thống giả lập bằng cách viết lại các MCP server tương ứng trên API thật, không sửa trợ lý. Đi kèm là đăng nhập một lần (SSO) với tài khoản sinh viên của trường.
 2. **Bộ lọc viết lại câu hỏi tốt hơn.** Viết lại câu hỏi bằng LLM đã được cài đặt (Hit@1 nhóm diễn đạt khác 40% → 73,3%) và mặc định chỉ chạy cho câu có dấu hiệu văn nói, viết tắt hoặc không dấu. Bộ lọc dựa trên danh sách từ; thêm dấu hiệu câu xưng ngôi thứ nhất ("em", "mình", "tôi") đưa Hit@1 lên 78% (R7e) nhưng tăng số câu phải gọi LLM lên khoảng một nửa. Có thể thay bằng một bộ phân loại học từ nhật ký câu hỏi thật để chỉ viết lại những câu thực sự được lợi.
-3. **Chạy rerank trên GPU** hoặc **tinh chỉnh một mô hình rerank nhỏ trên văn bản quy chế tiếng Việt**: kết hợp rerank với viết lại câu hỏi đạt Hit@1 80%, Hit@5 100% (R8), nhưng trên CPU mỗi truy vấn mất hơn 15 giây. Hai mô hình rerank nhỏ có sẵn (mmarco-mMiniLMv2, bge-reranker-base) đã thử và còn kém hơn không rerank (Hit@1 64–66% so với 71%, Bảng 4.3g), nên mô hình nhỏ chỉ có ích nếu được tinh chỉnh.
-4. **Mô hình chạy cục bộ** cho các trường không muốn dữ liệu sinh viên rời khỏi máy chủ của trường: tinh chỉnh một mô hình nhỏ cho việc gọi công cụ tiếng Việt, vì Qwen2.5 7B hiện còn hay in lệnh gọi công cụ thành chữ thay vì gọi.
-5. **Thêm kênh tương tác** như Zalo hoặc ứng dụng di động. Vòng lặp Agent và các MCP server dùng lại được, chỉ cần thêm giao diện.
+3. Chạy rerank trên GPU hoặc tinh chỉnh một mô hình rerank nhỏ trên văn bản quy chế tiếng Việt: kết hợp rerank với viết lại câu hỏi đạt Hit@1 80%, Hit@5 100% (R8), nhưng trên CPU mỗi truy vấn mất hơn 15 giây. Hai mô hình rerank nhỏ có sẵn (mmarco-mMiniLMv2, bge-reranker-base) đã thử và còn kém hơn không rerank (Hit@1 64–66% so với 71%, Bảng A.5), nên mô hình nhỏ chỉ có ích nếu được tinh chỉnh.
+4. Mô hình chạy cục bộ cho các trường không muốn dữ liệu sinh viên rời khỏi máy chủ của trường: tinh chỉnh một mô hình nhỏ cho việc gọi công cụ tiếng Việt, vì Qwen2.5 7B hiện còn hay in lệnh gọi công cụ thành chữ thay vì gọi.
+5. Thêm kênh tương tác như Zalo hoặc ứng dụng di động. Vòng lặp Agent và các MCP server dùng lại được, chỉ cần thêm giao diện.
 6. **Nhận biết văn bản thay thế tốt hơn.** Việc phát hiện văn bản thay thế hiện dựa trên tên trùng khớp và độ trùng cụm từ (ngưỡng 0,6, đo trên vài văn bản); văn bản được viết lại gần như toàn bộ chưa được nhận ra, có thể bổ sung so khớp theo từng Điều bằng embedding và hiệu chỉnh ngưỡng trên nhiều văn bản hơn.
 7. **Đánh giá trên quy mô lớn hơn**: bộ câu hỏi có nhiều người duyệt, nhiều mô hình, nhiều lượt chạy để có khoảng tin cậy, và thử nghiệm thực tế với sinh viên trong một học kỳ đăng ký học phần.

@@ -38,7 +38,7 @@ Thêm một chặng mạng, thêm tiến trình phải chạy và phải quản 
 
 **8. Thêm nhiều server thì LLM có chọn nhầm công cụ không?**
 Trên 75 kịch bản chung, thêm server Thư viện (18 lên 21 công cụ) thì các tỉ lệ tổng không đổi. Em mới đo đến mức này. Với hàng trăm công cụ thì cần thêm bước chọn trước nhóm công cụ; em chưa làm.
-*Dẫn chứng:* bảng 4.10.
+*Dẫn chứng:* bảng 4.11.
 
 **9. Server của bên khác cài lệnh độc vào mô tả công cụ thì sao?**
 Đó là *tool poisoning*. Công cụ mới mặc định tắt, quản trị viên phải đọc mô tả rồi mới bật; lúc bật, hệ thống lưu mã băm. Server đổi mô tả sau đó thì công cụ tự tắt chờ duyệt lại. Nếu quản trị viên duyệt nhầm thì chữ độc vẫn tới được LLM, nhưng thao tác ghi vẫn phải qua thẻ xác nhận.
@@ -52,7 +52,7 @@ Quy chế thay đổi và cần dẫn nguồn. RAG chỉ cần nạp lại văn 
 
 **11. Sao kết hợp BM25 với vector?**
 Vector bắt được ý khi diễn đạt khác. BM25 bắt được từ chính xác như tên học phần, số Điều. Trên văn bản thật, Hit@1 là 66% với vector và 70% khi kết hợp.
-*Dẫn chứng:* bảng 4.3a; trang "Thử truy xuất", nút **So sánh 3 cách**.
+*Dẫn chứng:* bảng 4.4; trang "Thử truy xuất", nút **So sánh 3 cách**.
 
 **12. RRF tính thế nào? Sao không cộng điểm trực tiếp?**
 Điểm BM25 và điểm cosine khác thang nên không cộng được. RRF chỉ dùng thứ hạng: mỗi danh sách góp `1/(60 + hạng)`. Đoạn đứng hạng 1 và hạng 2 được 1/61 + 1/62 ≈ 0,0325.
@@ -64,7 +64,7 @@ Mỗi văn bản có khoảng khóa áp dụng và ngày hiệu lực; bộ truy
 
 **14. Rerank tốt nhất, sao lại tắt?**
 Rerank đưa Hit@1 lên 79%, nhưng trên CPU làm chậm vượt yêu cầu thời gian phản hồi. Cách đang dùng là viết lại câu hỏi bằng LLM (chỉ với câu văn nói, viết tắt hoặc xưng "em"): Hit@1 78%, câu nào phải viết lại thì thêm trung vị khoảng 0,5 giây. Có GPU thì bật lại bằng một biến cấu hình.
-*Dẫn chứng:* bảng 4.3a, bảng 4.3g, bảng 4.3h.
+*Dẫn chứng:* bảng 4.4, bảng A.5, bảng 4.6.
 
 **15. Trợ lý bịa thì sao?**
 Có ba lớp: chỉ trả lời theo đoạn tìm được và phải trích dẫn; mã nguồn xóa trích dẫn không tồn tại; một lượt LLM giám khảo so câu trả lời với văn bản. Giám khảo bắt được 30/30 ý sai cài sẵn, không báo nhầm câu đúng nào. Đây là lỗi do em cài nên thực tế có thể khó hơn.
@@ -94,7 +94,7 @@ LLM có thể hiểu sai hoặc bị dụ, còn đăng ký học phần thì có
 
 **21. Dữ liệu sinh viên có bị gửi ra nước ngoài không?**
 Có phần. Họ tên, mã sinh viên trong chỉ dẫn hệ thống và kết quả công cụ được gửi tới nhà cung cấp LLM; trong khóa luận đó là dữ liệu giả lập. Triển khai thật thì cần thỏa thuận xử lý dữ liệu hoặc mô hình chạy cục bộ. Em đã thử Qwen2.5 7B: an toàn vẫn giữ, nhưng năng lực kém hơn.
-*Dẫn chứng:* mục 3.3.2, mục 4.4.8, mục 4.5.5.
+*Dẫn chứng:* mục 3.3.2, mục 4.4.8, mục 4.5.4.
 
 **22. Hai sinh viên cùng bấm đăng ký chỗ cuối cùng thì sao?**
 Hệ thống khóa hàng lớp học phần trong giao dịch rồi mới đếm sĩ số, nên chỉ một người được. Có kiểm thử với hai kết nối thật; bỏ khóa thì kiểm thử thất bại.

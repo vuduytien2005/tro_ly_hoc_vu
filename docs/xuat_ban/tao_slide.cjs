@@ -151,7 +151,7 @@ pres.addSection({ title: S1 })
 // 6. TN1
 {
   const s = slide('Nội dung', 'Tìm kiếm lai và viết lại câu hỏi giúp tìm đúng Điều hơn',
-    'Tư liệu: TN1: 120 câu hỏi trên hai văn bản quy chế thật, 100 câu có nguồn đúng. Cấu hình đang dùng là tìm lai + viết lại câu hỏi có chọn lọc (R7e), 78%. Rerank đạt 79% nhưng quá chậm trên CPU nên tắt mặc định.\nLưu ý: cột 66% đo ngày 30/11; các cột sau đo ngày 07/12, sau khi bộ tách từ BM25 thêm dạng bỏ dấu (Chương 4, Bảng 4.3a, 4.3d, 4.3h).')
+    'Tư liệu: TN1: 120 câu hỏi trên hai văn bản quy chế thật, 100 câu có nguồn đúng. Cấu hình đang dùng là tìm lai + viết lại câu hỏi có chọn lọc (R7e), 78%. Rerank đạt 79% nhưng quá chậm trên CPU nên tắt mặc định.\nLưu ý: cột 66% đo ngày 30/11; các cột sau đo ngày 07/12, sau khi bộ tách từ BM25 thêm dạng bỏ dấu (Chương 4, Bảng 4.4, 4.3d, 4.3h).')
   s.addChart(pres.charts.BAR, [{ name: 'Hit@1', labels: ['Chỉ vector', 'Tìm lai (vector + BM25)', 'Tìm lai + viết lại câu hỏi', 'Tìm lai + rerank'], values: [66, 71, 78, 79] }], {
     x: 0.6, y: 1.55, w: 7.4, h: 5.0, barDir: 'bar', barGapWidthPct: 55, ...axis(), title: 'Hit@1 trên văn bản quy chế thật (%)', chartColors: [THEME.colors.accent1], catAxisOrientation: 'maxMin', valAxisMinVal: 0, valAxisMaxVal: 100, dataLabelPosition: 'outEnd', dataLabelColor: C.text1, altText: 'Biểu đồ Hit@1: 66, 71, 78, 79 phần trăm', objectName: 'Biểu đồ TN1' })
   card(s, 8.4, 1.65, 4.33, 2.3, { fill: C.text2 })

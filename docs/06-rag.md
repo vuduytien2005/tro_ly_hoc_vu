@@ -115,14 +115,14 @@ Văn bản không có cấu trúc Điều (thông báo, hướng dẫn) → tự
   hiệu văn nói: gõ không dấu (≥ 3 từ chữ, không từ nào có dấu), từ viết tắt đứng riêng (`ko`, `đc`, `bn`, `GPA`, `TN`,
   `đkhp`, `kì`…) hoặc cụm văn nói (`rớt`, `trượt`, `môn`, `ra trường`, `thể dục`, `ạ`…). Câu chuẩn tìm như R4, không
   tốn lượt LLM. Có thêm `SearchOptions.rewrite_weight` (trọng số RRF cho danh sách của câu viết lại, mặc định 1,0) để
-  thực nghiệm. Kết quả so sánh R7/R7b/R7c/R7d: `docs/chuong-4-thuc-nghiem.md` Bảng 4.3f.
+  thực nghiệm. Kết quả so sánh R7/R7b/R7c/R7d: `docs/chuong-4-thuc-nghiem.md` Bảng A.4.
 - **Giới hạn cần nêu:** khi chat, Agent LLM đã tự soạn tham số `cau_hoi` của `search_regulations` (thường đã "chuẩn
   hóa" một phần), còn TN1 đưa nguyên câu sinh viên gõ → mức cải thiện ở hội thoại thật có thể nhỏ hơn TN1. Mỗi lần tra
   cứu thêm ~1–2 giây khi Gemini bình thường; ngày 07/12/2026 Gemini Flash quá tải, có câu mất 18–28 giây (khi đó hệ
   thống thật hết 5 giây → dùng câu gốc).
 
 **Câu xưng ngôi thứ nhất (bổ sung 07/12/2026).** Ở chế độ chọn lọc, `QUERY_REWRITE_PERSONAL=true` (mặc định) coi thêm câu có
-đại từ *em, mình, tôi, tớ, tui, cháu* (từ đứng riêng; không gồm "con" vì "con dấu") là cần viết lại. TN1 (Bảng 4.3h): Hit@1
+đại từ *em, mình, tôi, tớ, tui, cháu* (từ đứng riêng; không gồm "con" vì "con dấu") là cần viết lại. TN1 (Bảng 4.6): Hit@1
 76% (R7c) → 78% (R7e), nhóm phụ thuộc khóa 80% → 90%, hỏi trực tiếp giữ 82,5%; đổi lại ~48% số câu thực nghiệm gọi LLM
 (R7c ~20%). Thực nghiệm: khóa `viet_lai_ca_nhan` (mặc định false để R7c/R7d tái lập được).
 
@@ -152,7 +152,7 @@ hiện; ngưỡng mới đo trên ít văn bản.
 
 ### 3c. Tham số rerank (bổ sung 07/12/2026)
 `RERANK_TOP` (mặc định 15): số đoạn đầu sau RRF đưa vào cross-encoder; `RERANK_MAX_LENGTH` (mặc định 512): số token tối
-đa mỗi cặp (câu hỏi, đoạn). Thực nghiệm cấu hình bằng `so_doan_rerank`, `do_dai_rerank`. Kết quả (Bảng 4.3g): mô hình rerank
+đa mỗi cặp (câu hỏi, đoạn). Thực nghiệm cấu hình bằng `so_doan_rerank`, `do_dai_rerank`. Kết quả (Bảng A.5): mô hình rerank
 nhỏ (mmarco-mMiniLMv2-L12, bge-reranker-base) kém hơn không rerank; rút gọn bge-reranker-v2-m3 xuống 8 đoạn × 256 token
 còn 5,4 giây mà Hit@1 chỉ bằng không rerank. Vì vậy rerank vẫn **tắt mặc định** trên CPU.
 
