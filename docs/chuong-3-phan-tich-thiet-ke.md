@@ -394,7 +394,7 @@ flowchart LR
 
 *Hình 3.5. Quy trình lập chỉ mục văn bản quy chế.*
 
-1. **Đọc** PDF bằng PyMuPDF (giữ số trang để trích dẫn), DOCX bằng python-docx.
+1. **Đọc** PDF bằng PyMuPDF (giữ số trang để trích dẫn), DOCX bằng python-docx. Với PDF, trang chỉ có ảnh quét được nhận dạng chữ bằng Tesseract tích hợp trong PyMuPDF, dữ liệu tiếng Việt đi kèm mã nguồn. MuPDF làm mất dấu cách sau các chữ có hai dấu ("tiến độ học" thành "tiến độhọc"), nên hệ thống tự ghép từ theo tọa độ. Thử với hai văn bản quy chế thật chuyển thành ảnh (200 dpi): đúng 97% và 94% số từ, nhận đủ 24/24 và 62/64 dòng tiêu đề Điều; khi ảnh bị nghiêng 0,7 độ, mờ và nhiễu ở 150 dpi: 96% và 93%.
 2. **Làm sạch:** dòng lặp lại ở đầu hoặc cuối của từ 50% số trang trở lên (sau khi thay chữ số bằng ký tự đại diện) được coi là đầu trang, chân trang và bị bỏ; nối các dòng bị ngắt, nhưng không nối qua dòng cấu trúc (Chương, Điều, khoản, điểm); chuẩn hóa Unicode NFC (tiếng Việt có hai cách mã hóa dấu).
 3. **Chia đoạn** (mục 3.5.2).
 4. **Embedding** bằng `intfloat/multilingual-e5-base`, chạy cục bộ trên CPU, tiền tố `passage: `.
@@ -756,7 +756,7 @@ Các trang "Sinh viên" và "Lớp học phần" mô phỏng phần mềm của 
 
 Toàn bộ hệ thống chạy trên một máy Windows cá nhân (yêu cầu NF-06); một script khởi động tất cả dịch vụ backend. Cấu hình (chuỗi kết nối, khóa API, địa chỉ dịch vụ) chỉ đọc từ tệp `.env`, không viết cứng trong mã nguồn.
 
-**Kiểm thử tự động** (yêu cầu NF-05). Backend có 745 hàm kiểm thử, chia theo thành phần: nghiệp vụ QLSV (gồm kiểm thử khóa đồng thời với hai kết nối thật), MCP server (gồm kiểm thử từ chối khi thiếu hoặc sai token), RAG (chia đoạn, lọc phiên bản, RRF), vòng lặp Agent và cơ chế xác nhận (dùng LLM giả lập trả lời định sẵn, không tốn chi phí API), và các script thực nghiệm. Kiểm thử chạm CSDL chạy trong giao dịch rồi hoàn tác, nên không làm bẩn dữ liệu.
+**Kiểm thử tự động** (yêu cầu NF-05). Backend có 753 hàm kiểm thử, chia theo thành phần: nghiệp vụ QLSV (gồm kiểm thử khóa đồng thời với hai kết nối thật), MCP server (gồm kiểm thử từ chối khi thiếu hoặc sai token), RAG (chia đoạn, lọc phiên bản, RRF), vòng lặp Agent và cơ chế xác nhận (dùng LLM giả lập trả lời định sẵn, không tốn chi phí API), và các script thực nghiệm. Kiểm thử chạm CSDL chạy trong giao dịch rồi hoàn tác, nên không làm bẩn dữ liệu.
 
 ## 3.10. Kết chương
 

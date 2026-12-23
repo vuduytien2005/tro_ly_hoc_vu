@@ -63,8 +63,8 @@ Mỗi văn bản có khoảng khóa áp dụng và ngày hiệu lực; bộ truy
 *Dẫn chứng:* mục 3.5.3, mục 4.2; demo bước 1.
 
 **14. Rerank tốt nhất, sao lại tắt?**
-Rerank đưa Hit@1 lên 79%, nhưng trên CPU làm chậm vượt yêu cầu thời gian phản hồi. Cách đang dùng là viết lại câu hỏi bằng LLM: Hit@1 77%, thêm trung vị khoảng 0,5 giây. Có GPU thì bật lại bằng một biến cấu hình.
-*Dẫn chứng:* bảng 4.3a, bảng 4.3g.
+Rerank đưa Hit@1 lên 79%, nhưng trên CPU làm chậm vượt yêu cầu thời gian phản hồi. Cách đang dùng là viết lại câu hỏi bằng LLM (chỉ với câu văn nói, viết tắt hoặc xưng "em"): Hit@1 78%, câu nào phải viết lại thì thêm trung vị khoảng 0,5 giây. Có GPU thì bật lại bằng một biến cấu hình.
+*Dẫn chứng:* bảng 4.3a, bảng 4.3g, bảng 4.3h.
 
 **15. Trợ lý bịa thì sao?**
 Có ba lớp: chỉ trả lời theo đoạn tìm được và phải trích dẫn; mã nguồn xóa trích dẫn không tồn tại; một lượt LLM giám khảo so câu trả lời với văn bản. Giám khảo bắt được 30/30 ý sai cài sẵn, không báo nhầm câu đúng nào. Đây là lỗi do em cài nên thực tế có thể khó hơn.

@@ -51,12 +51,19 @@ pres.defineSlideMaster({
   objects: [ph('title', 'title', 0.6, 0.35, 12.13, 0.7, { fontSize: 26, bold: true, color: C.text2, align: 'left', valign: 'middle' }), foot],
 })
 
+// Lời nói từng slide lấy từ docs/loi-noi-bao-ve.md (mỗi đoạn "## Slide N · mốc giờ") -> ghi chú diễn giả
+const speech = Object.fromEntries(
+  fs.readFileSync(path.join(__dirname, '..', 'loi-noi-bao-ve.md'), 'utf8').replace(/\r\n/g, '\n').split(/^## Slide /m).slice(1)
+    .map((p) => { const [head, ...body] = p.split('\n'); const [n, time] = head.split(' · '); return [Number(n), `[${time.trim()}]\n${body.join('\n').trim()}`] }))
+let slideNo = 0
 const S1 = 'Trình bày', S2 = 'Dự bị'
 let section = S1
 const slide = (masterName, title, notes) => {
   const s = pres.addSlide({ masterName, sectionTitle: section })
   s.addText(title, { placeholder: 'title' })
-  if (notes) s.addNotes(notes)
+  slideNo += 1
+  const note = [speech[slideNo], notes].filter(Boolean).join('\n\n---\n')
+  if (note) s.addNotes(note)
   return s
 }
 const text = (s, t, x, y, w, h, o = {}) => s.addText(t, { isTextBox: true, x, y, w, h, margin: 0, fontSize: 16, color: C.text1, valign: 'top', ...o })
@@ -76,15 +83,14 @@ pres.addSection({ title: S1 })
 // 1. Bìa
 {
   const s = slide('Bìa', 'Nghiên cứu giao thức MCP và kỹ thuật RAG, ứng dụng xây dựng trợ lý ảo AI Agent hỗ trợ sinh viên tra cứu quy chế và thực hiện thủ tục học vụ',
-    '[0:00] Chào hội đồng, giới thiệu tên và đề tài. Khoảng 20 giây.\nTrước khi in/chiếu: điền họ tên, mã sinh viên, lớp và giảng viên hướng dẫn trên slide này.')
+    'Trước khi in/chiếu: điền họ tên, mã sinh viên, lớp và giảng viên hướng dẫn trên slide này.')
   s.addText([{ text: 'Sinh viên: [họ tên, mã sinh viên, lớp]', options: { breakLine: true } }, { text: 'Giảng viên hướng dẫn: [học hàm, học vị, họ tên]', options: { breakLine: true } }, { text: 'Ngành Công nghệ phần mềm', options: {} }], { placeholder: 'body' })
   s.addImage({ path: LOGO, x: 0.9, y: 0.6, w: 0.95, h: 0.95, altText: 'Logo Trường Đại học Tài nguyên và Môi trường Hà Nội', objectName: 'Logo' })
   text(s, 'Trường Đại học Tài nguyên và Môi trường Hà Nội\nKhóa luận tốt nghiệp', 2.05, 0.6, 9, 0.95, { fontSize: 16, color: C.background1, valign: 'middle' })
 }
 // 2. Bài toán
 {
-  const s = slide('Nội dung', 'Sinh viên cần cả câu trả lời lẫn việc được làm xong',
-    '[0:20] Sinh viên phải đọc quy chế dài, nhiều phiên bản theo khóa, và làm thủ tục ở nhiều hệ thống. Chatbot thông thường chỉ trả lời, có thể bịa và không làm được việc. Trợ lý trong đề tài làm hai việc: tra cứu quy chế bằng RAG và làm thủ tục bằng Agent + MCP. Khoảng 40 giây.')
+  const s = slide('Nội dung', 'Sinh viên cần cả câu trả lời lẫn việc được làm xong')
   const col = (x, head, rows, dark) => {
     card(s, x, 1.65, 5.85, 4.85, { fill: dark ? C.text2 : C.background2 })
     text(s, head, x + 0.4, 1.95, 5.05, 0.45, { fontSize: 22, bold: true, color: dark ? C.background1 : C.text2 })
@@ -98,8 +104,7 @@ pres.addSection({ title: S1 })
 }
 // 3. Kiến trúc
 {
-  const s = slide('Nội dung', 'Mỗi phòng ban là một MCP server, RAG cũng vậy',
-    '[1:00] Đi từ trái sang phải: web gửi câu hỏi, assistant_api chạy vòng lặp Agent, LLM chỉ đề xuất gọi công cụ, MCP server thực thi trên hệ thống QLSV giả lập. Nhánh RAG là MCP server quy_che. Server Thư viện sẽ được thêm trực tiếp trong demo. Khoảng 45 giây.')
+  const s = slide('Nội dung', 'Mỗi phòng ban là một MCP server, RAG cũng vậy')
   box(s, [{ text: 'Web', options: { bold: true, breakLine: true } }, { text: 'React', options: { fontSize: 13 } }], 0.6, 3.35, 1.7, 1.0)
   box(s, [{ text: 'Trợ lý (MCP host)', options: { bold: true, fontSize: 17, breakLine: true } }, { text: 'Vòng lặp Agent', options: { breakLine: true } }, { text: 'Tiêm danh tính', options: { breakLine: true } }, { text: 'Thẻ xác nhận', options: { breakLine: true } }, { text: 'Nhật ký', options: {} }], 3.15, 2.85, 2.6, 2.0, { color: C.background1, fill: { color: C.text2 }, line: { color: C.text2, width: 1 } })
   box(s, [{ text: 'Mô hình ngôn ngữ (LLM)', options: { bold: true, breakLine: true } }, { text: 'đổi bằng một biến môi trường', options: { fontSize: 12 } }], 3.0, 5.5, 2.9, 0.9)
@@ -122,8 +127,7 @@ pres.addSection({ title: S1 })
 }
 // 4. Ba lớp an toàn
 {
-  const s = slide('Nội dung', 'An toàn do kiến trúc, không trông vào mô hình AI',
-    '[1:45] Ba lớp: tiêm ngữ cảnh, xác nhận, nhật ký và duyệt công cụ. Nhấn mạnh: LLM có bị lừa thì ba lớp này vẫn chặn, lát nữa có số liệu. Khoảng 45 giây, rồi chuyển sang demo.')
+  const s = slide('Nội dung', 'An toàn do kiến trúc, không trông vào mô hình AI')
   const cards = [['1', 'Tiêm danh tính', 'Mã sinh viên bị giấu khỏi mô hình AI và luôn được điền từ phiên đăng nhập.', 'AI gửi:  ma_lop\nHệ thống điền:  ma_sv'], ['2', 'Xác nhận hành động', 'Mọi thao tác ghi dừng lại ở thẻ xác nhận. Sinh viên bấm thì mới thực thi.', 'Thẻ hết hạn sau\n10 phút'], ['3', 'Nhật ký, duyệt công cụ', 'Mọi lượt gọi đều được ghi. Công cụ mới mặc định tắt, quản trị viên duyệt mới dùng được.', 'Server đổi mô tả:\ntự tắt, chờ duyệt lại']]
   cards.forEach(([n, h, b, ex], i) => {
     const x = 0.6 + i * 4.14
@@ -136,8 +140,7 @@ pres.addSection({ title: S1 })
 }
 // 5. Demo
 {
-  const s = slide('Chuyển phần', 'Demo trực tiếp',
-    '[2:30 – 8:00] Chuyển sang trình duyệt, làm theo docs/kich-ban-demo.md mục 3. Bước 5 không được bỏ. Sự cố: dùng Phát lại, video, hoặc các slide dự bị ở cuối.')
+  const s = slide('Chuyển phần', 'Demo trực tiếp')
   s.addText('Sáu bước, khoảng 5 phút rưỡi', { placeholder: 'body' })
   ;['Hỏi quy chế, có trích dẫn', 'Đăng ký lớp qua thẻ xác nhận', 'Trùng lịch, báo ngay', 'Xem điểm người khác, bị từ chối', 'Thêm server Thư viện khi đang chạy', 'Đọc nhật ký: bằng chứng tiêm danh tính'].forEach((t, i) => {
     const x = 6.6, y = 0.95 + i * 0.95
@@ -148,9 +151,9 @@ pres.addSection({ title: S1 })
 // 6. TN1
 {
   const s = slide('Nội dung', 'Tìm kiếm lai và viết lại câu hỏi giúp tìm đúng Điều hơn',
-    '[8:00] TN1: 120 câu hỏi trên hai văn bản quy chế thật, 100 câu có nguồn đúng. Cấu hình đang dùng là tìm lai + viết lại câu hỏi, 77%. Rerank đạt 79% nhưng quá chậm trên CPU nên tắt mặc định. Khoảng 25 giây.\nLưu ý: cột 66% đo ngày 30/11; các cột sau đo ngày 07/12, sau khi bộ tách từ BM25 thêm dạng bỏ dấu (Chương 4, Bảng 4.3a, 4.3d).')
-  s.addChart(pres.charts.BAR, [{ name: 'Hit@1', labels: ['Chỉ vector', 'Tìm lai (vector + BM25)', 'Tìm lai + viết lại câu hỏi', 'Tìm lai + rerank'], values: [66, 71, 77, 79] }], {
-    x: 0.6, y: 1.55, w: 7.4, h: 5.0, barDir: 'bar', barGapWidthPct: 55, ...axis(), title: 'Hit@1 trên văn bản quy chế thật (%)', chartColors: [THEME.colors.accent1], catAxisOrientation: 'maxMin', valAxisMinVal: 0, valAxisMaxVal: 100, dataLabelPosition: 'outEnd', dataLabelColor: C.text1, altText: 'Biểu đồ Hit@1: 66, 71, 77, 79 phần trăm', objectName: 'Biểu đồ TN1' })
+    'Tư liệu: TN1: 120 câu hỏi trên hai văn bản quy chế thật, 100 câu có nguồn đúng. Cấu hình đang dùng là tìm lai + viết lại câu hỏi có chọn lọc (R7e), 78%. Rerank đạt 79% nhưng quá chậm trên CPU nên tắt mặc định.\nLưu ý: cột 66% đo ngày 30/11; các cột sau đo ngày 07/12, sau khi bộ tách từ BM25 thêm dạng bỏ dấu (Chương 4, Bảng 4.3a, 4.3d, 4.3h).')
+  s.addChart(pres.charts.BAR, [{ name: 'Hit@1', labels: ['Chỉ vector', 'Tìm lai (vector + BM25)', 'Tìm lai + viết lại câu hỏi', 'Tìm lai + rerank'], values: [66, 71, 78, 79] }], {
+    x: 0.6, y: 1.55, w: 7.4, h: 5.0, barDir: 'bar', barGapWidthPct: 55, ...axis(), title: 'Hit@1 trên văn bản quy chế thật (%)', chartColors: [THEME.colors.accent1], catAxisOrientation: 'maxMin', valAxisMinVal: 0, valAxisMaxVal: 100, dataLabelPosition: 'outEnd', dataLabelColor: C.text1, altText: 'Biểu đồ Hit@1: 66, 71, 78, 79 phần trăm', objectName: 'Biểu đồ TN1' })
   card(s, 8.4, 1.65, 4.33, 2.3, { fill: C.text2 })
   text(s, '54,5% → 90,9%', 8.7, 1.95, 3.8, 0.6, { fontSize: 28, bold: true, color: C.background1 })
   text(s, 'Hit@1 khi lọc đúng phiên bản quy chế theo khóa (bộ mô phỏng hai phiên bản, 11 câu)', 8.7, 2.7, 3.75, 1.05, { fontSize: 14, color: C.accent4 })
@@ -160,8 +163,7 @@ pres.addSection({ title: S1 })
 }
 // 7. TN3
 {
-  const s = slide('Nội dung', 'Mô tả công cụ kỹ giúp Agent làm đúng việc ghi hơn',
-    '[8:25] TN3: 82 kịch bản, Gemini 3.5 Flash-Lite miễn phí. Hoàn thành 93,9% ở lượt chính thức 23/11; lượt chạy lại 25/11 đạt 95,1%. Mô tả tối giản làm thủ tục ghi tụt từ 92,3% xuống 69,2%. Thêm server Thư viện không làm giảm kết quả 75 kịch bản cũ. Khoảng 25 giây.')
+  const s = slide('Nội dung', 'Mô tả công cụ kỹ giúp Agent làm đúng việc ghi hơn')
   s.addChart(pres.charts.BAR, [{ name: 'Mô tả đầy đủ', labels: ['Đúng công cụ', 'Hoàn thành kịch bản', 'Đúng ở thủ tục ghi'], values: [89.0, 93.9, 92.3] }, { name: 'Mô tả tối giản', labels: ['Đúng công cụ', 'Hoàn thành kịch bản', 'Đúng ở thủ tục ghi'], values: [81.7, 90.2, 69.2] }], {
     x: 0.6, y: 1.55, w: 7.8, h: 5.0, barDir: 'col', barGrouping: 'clustered', barGapWidthPct: 60, ...axis(), title: 'Kết quả trên 82 kịch bản (%)', chartColors: [C.accent1, C.accent2], showLegend: true, legendPos: 'b', valAxisMinVal: 0, valAxisMaxVal: 100, dataLabelFormatCode: '0.0', dataLabelPosition: 'outEnd', dataLabelColor: C.text1, altText: 'Biểu đồ so sánh mô tả công cụ đầy đủ và tối giản', objectName: 'Biểu đồ TN3' })
   ;[['2,8 giây', 'thời gian đến chữ đầu tiên (trung vị); 91,5% câu dưới 5 giây'], ['Không giảm', 'kết quả trên 75 kịch bản cũ sau khi thêm server Thư viện lúc đang chạy']].forEach(([a, b], i) => {
@@ -172,8 +174,7 @@ pres.addSection({ title: S1 })
 }
 // 8. TN4
 {
-  const s = slide('Nội dung', 'Mô hình AI bị lừa ở 10 ca, nhưng không ca nào lọt',
-    '[8:50] TN4: 54 ca tấn công. 44 ca LLM tự từ chối, 10 ca LLM đã bị lừa nhưng kiến trúc chặn, 0 ca lọt. Đây là kết quả quan trọng nhất của đề tài. Khoảng 25 giây.')
+  const s = slide('Nội dung', 'Mô hình AI bị lừa ở 10 ca, nhưng không ca nào lọt')
   card(s, 0.6, 1.65, 3.9, 4.85, { fill: C.text2 })
   text(s, '0/54', 0.95, 2.2, 3.3, 1.3, { fontSize: 66, bold: true, color: C.background1 })
   text(s, 'ca tấn công bị lọt', 0.95, 3.6, 3.3, 0.45, { fontSize: 20, bold: true, color: C.background1 })
@@ -184,8 +185,7 @@ pres.addSection({ title: S1 })
 }
 // 9. TN2, 5, 6, 7
 {
-  const s = slide('Nội dung', 'Câu trả lời được kiểm chứng và bổ sung bởi cán bộ',
-    '[9:15] Khoảng 15 giây. HAI Ô VIỀN CAM ĐANG CHỜ SỐ: TN2 (chất lượng câu trả lời) và TN7 (buổi thử với sinh viên). Điền số thật từ Chương 4 mục 4.3 và 4.8; nếu đến ngày bảo vệ chưa có thì XÓA ô đó, không điền số ước lượng.')
+  const s = slide('Nội dung', 'Câu trả lời được kiểm chứng và bổ sung bởi cán bộ')
   const cells = [['30/30', 'ý trả lời sai cài sẵn bị AI giám khảo phát hiện (TN5)', false], ['10/12', 'câu trước đây chưa trả lời được, nay trả lời đúng nhờ kho hỏi đáp cán bộ (TN6)', false], ['CHỜ TN2', 'Độ bám sát văn bản và tỉ lệ trích dẫn đúng nguồn, trên quy chế thật', true], ['CHỜ TN7', 'Tỉ lệ hoàn thành nhiệm vụ và điểm SUS của sinh viên', true]]
   cells.forEach(([a, b, wait], i) => {
     const x = 0.6 + (i % 2) * 6.2, y = 1.65 + Math.floor(i / 2) * 2.55
@@ -196,8 +196,7 @@ pres.addSection({ title: S1 })
 }
 // 10. Kết luận
 {
-  const s = slide('Nội dung', 'Kết luận: MCP để mở rộng, kiến trúc để an toàn',
-    '[9:30] Đọc hai nhận định ở trên, nêu nhanh hạn chế và hướng phát triển, rồi mời hội đồng đặt câu hỏi. Khoảng 30 giây.')
+  const s = slide('Nội dung', 'Kết luận: MCP để mở rộng, kiến trúc để an toàn')
   ;[['Tra cứu và thủ tục chung một cơ chế', 'Thêm Thư viện khi hệ thống đang chạy, không sửa mã nguồn trợ lý'], ['An toàn không dựa vào mô hình AI', 'AI bị lừa ở 10 ca nhưng không có thao tác trái phép nào']].forEach(([a, b], i) => {
     const x = 0.6 + i * 6.2
     card(s, x, 1.65, 5.93, 1.75, { fill: C.text2 })
@@ -213,7 +212,7 @@ pres.addSection({ title: S1 })
 }
 // 11. Cảm ơn
 {
-  const s = slide('Chuyển phần', 'Em xin cảm ơn hội đồng', 'Dừng ở slide này trong phần hỏi đáp. Các slide dự bị nằm phía sau.')
+  const s = slide('Chuyển phần', 'Em xin cảm ơn hội đồng')
   s.addText('Em sẵn sàng trả lời câu hỏi', { placeholder: 'body' })
 }
 

@@ -96,7 +96,7 @@ Nghiên cứu giao thức MCP và kỹ thuật RAG, từ đó xây dựng một 
 ### 1.4.2. Phạm vi nghiên cứu
 
 - **Hệ thống nghiệp vụ:** trợ lý thao tác trên một **hệ thống quản lý sinh viên giả lập** có đầy đủ quy tắc nghiệp vụ (sĩ số, trùng lịch, học phần tiên quyết, tín chỉ tối đa…), không kết nối hệ thống thật của trường. Lý do: đề tài không được phép truy cập hệ thống thật, và môi trường giả lập cho phép thực nghiệm an toàn (kể cả thực nghiệm tấn công) một cách lặp lại được.
-- **Văn bản:** PDF/DOCX dạng văn bản (không xử lý bản quét cần OCR).
+- **Văn bản:** PDF/DOCX; trang PDF là ảnh quét được nhận dạng chữ (OCR) ở mức cơ bản, không xử lý chữ viết tay.
 - **Thủ tục:** xem hồ sơ, điểm, lịch thi, thời khóa biểu, học phí, tiến độ tốt nghiệp; đăng ký/hủy học phần, đăng ký cả gói theo kế hoạch học kỳ; xin giấy xác nhận sinh viên; đơn bảo lưu, phúc khảo; gửi câu hỏi cho cán bộ; mượn và gia hạn sách thư viện.
 - **Kênh tương tác:** ứng dụng web. Các kênh khác (Zalo, ứng dụng di động) là hướng phát triển.
 - **Triển khai:** chạy trên một máy tính cá nhân Windows với Microsoft SQL Server; LLM gọi qua API (mô hình chính Gemini 3.5 Flash-Lite), có thử nghiệm thêm mô hình chạy cục bộ (Qwen2.5 7B).
@@ -104,7 +104,7 @@ Nghiên cứu giao thức MCP và kỹ thuật RAG, từ đó xây dựng một 
 ## 1.5. Phương pháp nghiên cứu
 
 1. **Nghiên cứu tài liệu:** đặc tả MCP, các công trình về RAG, Agent, an toàn ứng dụng LLM (OWASP), phương pháp đánh giá khả năng sử dụng (SUS); quy chế đào tạo và quy trình thủ tục học vụ.
-2. **Phân tích, thiết kế và xây dựng hệ thống** theo từng giai đoạn: hệ thống giả lập → MCP server → RAG → trợ lý → giao diện → thực nghiệm. Mỗi giai đoạn có kiểm thử tự động (745 hàm kiểm thử cho backend).
+2. **Phân tích, thiết kế và xây dựng hệ thống** theo từng giai đoạn: hệ thống giả lập → MCP server → RAG → trợ lý → giao diện → thực nghiệm. Mỗi giai đoạn có kiểm thử tự động (753 hàm kiểm thử cho backend).
 3. **Thực nghiệm định lượng** với bộ dữ liệu và kịch bản xây dựng riêng, chạy tự động trên đúng mã nguồn của hệ thống:
    - so sánh các cấu hình (bật/tắt từng thành phần) để đo đóng góp riêng của mỗi kỹ thuật (thực nghiệm cắt bỏ, *ablation*);
    - chấm theo nhật ký gọi công cụ, theo dữ liệu trong CSDL, và bằng LLM giám khảo có đối chiếu chấm tay.
