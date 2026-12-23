@@ -182,7 +182,8 @@ Slide nên có biểu đồ `tn4_an_toan.png` (thư mục `20261123-1114_tn4_an_
 - [ ] Quay 6 đoạn video dự phòng (mục 9), chạy `reset_demo.ps1` trước khi quay.
 - [ ] **Hội thoại diễn tập để phát lại:** chạy thử các bước 1–4 (mỗi bước một hội thoại), rồi đổi tên từng hội thoại thành `[Diễn tập] Bước n …` (nút đổi tên ở danh sách hội thoại). `reset_demo.ps1` **giữ** các hội thoại này → ngày bảo vệ bấm **▶ Phát lại** ở cột "Bên trong Agent" để sơ đồ chạy lại từ nhật ký, không tốn lượt LLM. Diễn tập xong thì chạy lại `reset_demo.ps1` (dữ liệu đăng ký về ban đầu, hội thoại diễn tập vẫn còn).
 - [ ] Chép video và ảnh chụp vào **USB** và một thư mục trên máy, mở thử từng file.
-- [ ] Slide dự bị có ảnh chụp từng bước: câu trả lời có trích dẫn, thẻ xác nhận, báo trùng lịch, từ chối, hộp thoại thêm server Thư viện + nhãn "Mới — cần duyệt" + thẻ gia hạn sách, nhật ký có nhãn "Đã tiêm ngữ cảnh".
+- [ ] Slide `docs/xuat_ban/slide_bao_ve.pptx`: điền tên ở slide 1, điền hoặc xóa hai ô "CHỜ TN2", "CHỜ TN7" ở slide 9, tập nói theo ghi chú diễn giả (có mốc thời gian).
+- [ ] Slide dự bị (slide 12–19 của cùng tệp) có ảnh chụp từng bước: câu trả lời có trích dẫn, thẻ xác nhận, báo trùng lịch, từ chối, hộp thoại thêm server Thư viện + nhãn "Mới — cần duyệt" + thẻ gia hạn sách, nhật ký có nhãn "Đã tiêm ngữ cảnh".
 - [ ] Sạc pin điện thoại, thử phát 4G cho laptop và chạy một câu hỏi qua 4G.
 - [ ] **Không chạy thực nghiệm trong ngày bảo vệ.** Gói miễn phí có hạn mức theo ngày: lượt chạy thực nghiệm ngày 20/11 đã làm hết hạn mức giữa chừng.
 
