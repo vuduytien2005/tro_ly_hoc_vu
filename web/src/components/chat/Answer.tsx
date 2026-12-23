@@ -211,7 +211,7 @@ export function SourceList({ citations }: { citations: Citation[] | null }) {
       <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">
         Nguồn tham khảo
       </p>
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {citations.map((c) => (
           <li key={c.so} className="flex gap-2 rounded-[10px] border border-line p-2 text-sm">
             <span className="flex h-6 min-w-6 items-center justify-center rounded-md bg-primary/10 text-xs font-semibold text-primary">

@@ -141,6 +141,9 @@ class ToolRegistry:
     # ----- đồng bộ ------------------------------------------------------------
     async def sync(self, db: Session) -> None:
         servers = db.scalars(select(McpServer).order_by(McpServer.id)).all()
+        # Server đã bị xóa khỏi CSDL (vd reset_demo.ps1) -> không báo trạng thái nữa
+        for removed in self.server_status.keys() - {s.ten for s in servers}:
+            del self.server_status[removed]
         specs: dict[str, ToolSpec] = {}
         skipped: dict[str, list[tuple[str, str]]] = {}
         # Chủ của mỗi tên công cụ = server id nhỏ nhất đã có dòng trong cong_cu. Giữ tên cả khi
@@ -255,7 +258,11 @@ class ToolRegistry:
             tool.ban_duyet = UNREVIEWED  # chưa ai xem mô tả -> không "tin ở lần đầu"
 
     async def ensure_fresh(self, db: Session) -> None:
-        """Server lỗi lúc khởi động -> thử đồng bộ lại (tối đa 30 giây/lần)."""
+        """Server lỗi lúc khởi động -> thử đồng bộ lại (tối đa 30 giây/lần). Danh sách server trong
+        CSDL bị đổi từ bên ngoài (reset_demo.ps1) -> đồng bộ lại ngay."""
+        if self._last_sync and set(db.scalars(select(McpServer.ten))) != set(self.server_status):
+            await self.sync(db)
+            return
         failing = any(s not in ("ok", "tắt") for s in self.server_status.values())
         stale = time.monotonic() - self._last_sync > RESYNC_SECONDS
         if (not self._last_sync or failing) and stale:

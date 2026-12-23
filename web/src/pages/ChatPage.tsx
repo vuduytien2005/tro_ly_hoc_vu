@@ -43,7 +43,7 @@ import {
 import { fetchHealth, isRetryable } from '../lib/health'
 import { readPrefill } from '../lib/reminders'
 import { flowReducer, initialFlow } from '../lib/flow'
-import { traceKey, useFontScale, usePresentationMode } from '../lib/presentation'
+import { traceKey, useFontScale, usePresentationMode, useWideScreen } from '../lib/presentation'
 import { printTitle } from '../lib/printConversation'
 import { useShortcuts } from '../lib/shortcuts'
 import { notifyIfHidden } from '../lib/tabNotice'
@@ -141,7 +141,8 @@ export default function ChatPage() {
     refetchInterval: 30_000,
     retry: false,
   })
-  const presentationAllowed = health.data?.che_do_trinh_bay === true
+  const wideScreen = useWideScreen()
+  const presentationAllowed = health.data?.che_do_trinh_bay === true && wideScreen
   const [presentationOn, setPresentationOn] = usePresentationMode()
   const presenting = presentationAllowed && presentationOn
   const [fontScale, setFontScale] = useFontScale()
@@ -742,7 +743,13 @@ export default function ChatPage() {
               }
             />
           </div>
-          {presenting && <TracePanel conversationId={conversationId} flow={flow} />}
+          {presenting && (
+            <TracePanel
+              conversationId={conversationId}
+              flow={flow}
+              servers={health.data ? Object.keys(health.data.mcp_server) : undefined}
+            />
+          )}
         </div>
       </div>
       <PrintableConversation

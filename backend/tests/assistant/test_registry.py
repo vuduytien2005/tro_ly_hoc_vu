@@ -229,6 +229,21 @@ def test_address_change_retargets(mcp_client: McpClient, db: Session) -> None:
     assert seen[-1] == "http://localhost:9105/mcp"
 
 
+def test_server_removed_from_database_is_forgotten(mcp_client: McpClient, db: Session) -> None:
+    """reset_demo.ps1 xóa server thu_vien thẳng trong CSDL khi trợ lý đang chạy."""
+    registry = ToolRegistry(mcp_client, resolve=lambda _url: thu_vien.mcp)
+    server = add_library(db)
+    anyio.run(registry.sync, db)
+    assert registry.server_status["thu_vien"] == "ok"
+    db.execute(delete(CongCu).where(CongCu.mcp_server_id == server.id))
+    db.execute(delete(McpServer).where(McpServer.id == server.id))
+    db.commit()
+    anyio.run(registry.ensure_fresh, db)
+    assert "thu_vien" not in registry.server_status
+    assert registry.server_status["dao_tao"] == "ok"
+    assert not LIBRARY & registry.available_tool_names()
+
+
 def test_offline_server_not_exposed(mcp_client: McpClient, db: Session) -> None:
     registry = ToolRegistry(mcp_client)  # không phân giải -> URL thật, không có tiến trình
     add_library(db, "http://127.0.0.1:9/mcp")

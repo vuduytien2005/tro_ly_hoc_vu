@@ -35,7 +35,16 @@ import type { TraceQuestion, TraceResponse, TraceStep } from '../../lib/types'
  * luot_goi_cong_cu. ChatPage gọi invalidate(traceKey) khi luồng báo tool_end / pending_action / done
  * và sau khi xác nhận / hủy thẻ — không poll.
  */
-export function TracePanel({ conversationId, flow }: { conversationId: number | null; flow?: FlowState }) {
+export function TracePanel({
+  conversationId,
+  flow,
+  servers,
+}: {
+  conversationId: number | null
+  flow?: FlowState
+  /** Tên các MCP server trợ lý đang biết (từ /health). */
+  servers?: string[]
+}) {
   const trace = useQuery({
     queryKey: traceKey(conversationId),
     queryFn: () => api<TraceResponse>(`/api/conversations/${conversationId}/trace`),
@@ -54,7 +63,7 @@ export function TracePanel({ conversationId, flow }: { conversationId: number | 
       <div className="flex items-center gap-2 border-b border-line px-4 py-3 font-semibold text-navy">
         <Workflow size={18} /> Bên trong Agent
       </div>
-      {flow && <FlowDiagram state={frame ? frame.state : flow} />}
+      {flow && <FlowDiagram state={frame ? frame.state : flow} known={servers} />}
       {replay.session && frame && (
         <div className="flex items-center gap-2 border-b border-line bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
           <span className="min-w-0 flex-1">

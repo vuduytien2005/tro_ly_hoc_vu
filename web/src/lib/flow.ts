@@ -30,6 +30,20 @@ export const initialFlow: FlowState = {
   awaitingConfirm: false,
 }
 
+/**
+ * Các ô MCP server vẽ trên sơ đồ: đúng những server trợ lý đang biết (/health), nên server Thư viện
+ * chỉ hiện ra sau khi quản trị viên thêm nó. Chưa có /health thì dùng danh sách mặc định; server
+ * đã gọi trong câu hỏi (vd phát lại nhật ký cũ) luôn được vẽ.
+ */
+export function flowServers(state: FlowState, known?: string[]): string[] {
+  const order = FLOW_SERVERS as readonly string[]
+  const base = known?.length
+    ? [...order.filter((s) => known.includes(s)), ...known.filter((s) => !order.includes(s))]
+    : [...order]
+  const called = [...state.used, state.server].filter((s): s is string => !!s)
+  return [...new Set([...base, ...called])]
+}
+
 /** Server gọi tiếp xuống đâu: quy_che tìm trong kho RAG, các server khác gọi qlsv_api. */
 export function downstream(server: string): 'qlsv' | 'rag' {
   return server === 'quy_che' ? 'rag' : 'qlsv'

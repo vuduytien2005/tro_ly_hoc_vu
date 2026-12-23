@@ -1,6 +1,6 @@
 // Chế độ trình bày (demo trước hội đồng): bật/tắt, cỡ chữ, định dạng một bước trong bảng
 // "Bên trong Agent". Chỉ hiện khi backend bật CHE_DO_TRINH_BAY (/health.che_do_trinh_bay).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { TracePassage, TraceQuestion, TraceResponse, TraceStep } from './types'
 
 const MODE_KEY = 'tlhv_trinh_bay'
@@ -21,6 +21,21 @@ export function usePresentationMode(): [boolean, (on: boolean) => void] {
     setOn(value)
   }
   return [on, set]
+}
+
+const WIDE = '(min-width: 768px)'
+
+/** Đủ rộng cho cột "Bên trong Agent": trên điện thoại cột này chiếm nửa màn hình chat nên ẩn đi.
+ *  Ngưỡng tính cả khi phóng to trang 150% trên laptop lúc demo. */
+export function useWideScreen(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(WIDE)
+      query.addEventListener('change', changed)
+      return () => query.removeEventListener('change', changed)
+    },
+    () => window.matchMedia(WIDE).matches,
+  )
 }
 
 /** Cỡ chữ gốc của trang (html font-size) — mọi kích thước rem phóng theo. */

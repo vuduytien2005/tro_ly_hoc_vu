@@ -1,4 +1,4 @@
-import { downstream, flowCaption, FLOW_SERVERS, type FlowState } from '../../lib/flow'
+import { downstream, flowCaption, flowServers, type FlowState } from '../../lib/flow'
 
 /**
  * Sơ đồ luồng trực tiếp (chế độ trình bày): Sinh viên ↔ assistant_api ↔ LLM, assistant_api →
@@ -29,17 +29,14 @@ const BOTTOM: Record<'qlsv' | 'rag', Box> = {
 
 const mid = (b: Box) => b.x + b.w / 2
 
-function serverBoxes(state: FlowState): Box[] {
-  const extra = [...state.used, state.server].filter(
-    (s): s is string => !!s && !(FLOW_SERVERS as readonly string[]).includes(s),
-  )
-  const names = [...FLOW_SERVERS, ...new Set(extra)]
+function serverBoxes(state: FlowState, known?: string[]): Box[] {
+  const names = flowServers(state, known)
   const w = (W - GAP * (names.length + 1)) / names.length
   return names.map((label, i) => ({ x: GAP + i * (w + GAP), y: SERVER_Y, w, label }))
 }
 
-export function FlowDiagram({ state }: { state: FlowState }) {
-  const servers = serverBoxes(state)
+export function FlowDiagram({ state, known }: { state: FlowState; known?: string[] }) {
+  const servers = serverBoxes(state, known)
   const active = servers.find((b) => b.label === state.server) ?? null
   const p = state.phase
   const on = {

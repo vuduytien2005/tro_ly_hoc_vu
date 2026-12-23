@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { downstream, flowCaption, flowReducer, initialFlow, replayFrames, type FlowAction, type FlowState, type ReplayFrame } from './flow'
+import { downstream, flowCaption, flowReducer, initialFlow, replayFrames, type FlowAction, type FlowState, type ReplayFrame, flowServers } from './flow'
 import type { TraceQuestion, TraceStep } from './types'
 
 const run = (actions: FlowAction[], from: FlowState = initialFlow) => actions.reduce(flowReducer, from)
@@ -175,5 +175,18 @@ describe('replayFrames', () => {
   it('không có lượt gọi / không có câu hỏi', () => {
     expect(phases(replayFrames({ question: question(true), steps: [] }))).toEqual(['thinking', 'answering', 'idle'])
     expect(phases(replayFrames({ question: null, steps: [step(4, 'x', 'ctsv', 'loi')] }))).toEqual(['thinking', 'tool', 'thinking'])
+  })
+})
+
+describe('flowServers', () => {
+  const four = ['ctsv', 'dao_tao', 'quy_che', 'tai_chinh']
+  it('chỉ vẽ server trợ lý đang biết, đúng thứ tự cố định', () => {
+    expect(flowServers(initialFlow, four)).toEqual(['dao_tao', 'ctsv', 'tai_chinh', 'quy_che'])
+    expect(flowServers(initialFlow, [...four, 'thu_vien']).at(-1)).toBe('thu_vien')
+  })
+  it('chưa có /health: danh sách mặc định; server lạ hoặc đã gọi vẫn được vẽ', () => {
+    expect(flowServers(initialFlow)).toHaveLength(5)
+    expect(flowServers({ ...initialFlow, used: ['thu_vien'] }, four)).toContain('thu_vien')
+    expect(flowServers(initialFlow, ['dao_tao', 'phong_khac'])).toEqual(['dao_tao', 'phong_khac'])
   })
 })
