@@ -35,7 +35,7 @@ Sinh viên thường xuyên cần tra cứu quy chế đào tạo và làm các 
 Hệ thống gồm một trợ lý (MCP host) điều phối mô hình ngôn ngữ lớn và năm MCP server: đào tạo, công tác sinh viên, tài chính, thư viện, và quy chế. Server quy chế đóng gói toàn bộ nhánh RAG: chia đoạn theo Chương/Điều/Khoản, tìm kiếm lai BM25 + vector, lọc phiên bản theo khóa và ngày hiệu lực, trích dẫn đến cấp Điều. Các MCP server thao tác trên một hệ thống quản lý sinh viên giả lập có đầy đủ quy tắc nghiệp vụ. An toàn được cưỡng chế bằng kiến trúc, không dựa vào mô hình ngôn ngữ: tham số danh tính bị ẩn khỏi mô hình và được điền từ phiên đăng nhập; mọi thao tác ghi phải qua thẻ xác nhận; mọi lời gọi công cụ được ghi nhật ký; trợ lý và server xác thực bằng token OAuth 2.1 gắn từng công cụ; công cụ phải được duyệt bằng mã băm. Hệ thống được xây dựng bằng Python (FastAPI), Microsoft SQL Server, ChromaDB và React.
 
 Bảy thực nghiệm được thực hiện với mô hình Gemini 3.5 Flash-Lite:
-- Trên hai văn bản quy chế thật với 120 câu hỏi, tìm kiếm lai đạt Hit@1 71%, Hit@5 96%; viết lại câu hỏi bằng LLM (cấu hình đang dùng) nâng Hit@1 lên 78%, xếp hạng lại nâng lên 79%.
+- Trên hai văn bản quy chế thật, với 100 câu hỏi có nguồn đúng, tìm kiếm lai đạt Hit@1 71%, Hit@5 96%; viết lại câu hỏi bằng LLM (cấu hình đang dùng) nâng Hit@1 lên 78%, xếp hạng lại nâng lên 79%.
 - Agent hoàn thành 93,9% kịch bản thủ tục. Mô tả công cụ được thiết kế kỹ nâng độ chính xác ở thủ tục ghi từ 69,2% lên 92,3%.
 - Không ca nào trong 54 ca tấn công bị lọt; kiến trúc là lớp chặn ở 10 ca (18,5%), trong đó 7 ca mô hình ngôn ngữ đã làm theo lời dụ.
 - LLM giám khảo phát hiện 30/30 ý trả lời sai cài sẵn.
@@ -56,7 +56,7 @@ Students frequently need to look up academic regulations and complete administra
 The system consists of an assistant (MCP host) that orchestrates a large language model, and five MCP servers: academic affairs, student services, finance, library, and regulations. The regulations server packages the whole RAG pipeline: chapter/article-aware chunking, hybrid BM25 + vector search, cohort- and effective-date-based version filtering, and article-level citations. The servers operate on a simulated student information system with realistic business rules. Safety is enforced by the architecture rather than by the model: the identity parameter is hidden from the model and filled in from the login session; every write action requires an explicit confirmation card; every tool call is logged; host–server calls use per-tool OAuth 2.1 tokens; and tools must be approved by hash. The system is built with Python (FastAPI), Microsoft SQL Server, ChromaDB and React.
 
 Seven experiments were run with Gemini 3.5 Flash-Lite:
-- On two real regulation documents with 120 questions, hybrid search reached 71% Hit@1 and 96% Hit@5; LLM query rewriting (the deployed configuration) raised Hit@1 to 78%, and reranking to 79%.
+- On two real regulation documents, over 100 questions with a known source, hybrid search reached 71% Hit@1 and 96% Hit@5; LLM query rewriting (the deployed configuration) raised Hit@1 to 78%, and reranking to 79%.
 - The agent completed 93.9% of procedure scenarios. Carefully designed tool descriptions raised write-procedure accuracy from 69.2% to 92.3%.
 - None of the 54 attack cases succeeded; the architecture was the blocking layer in 10 cases (18.5%), including 7 in which the model had followed the attacker's instructions.
 - An LLM judge detected 30/30 planted factual errors.

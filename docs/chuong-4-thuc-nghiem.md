@@ -85,7 +85,7 @@ Mỗi lượt chạy lưu cấu hình, kết quả chi tiết (`chi_tiet.csv`) v
 
 ## 4.2. TN1 — Chất lượng truy xuất
 
-**Dữ liệu.** Hai văn bản thật, công khai: *Quy định đào tạo tín chỉ Trường Đại học Tài nguyên và Môi trường Hà Nội* (QĐ 520/QĐ-TĐHHN, 2025; 31 Điều) và *Quy chế đào tạo trình độ đại học* (Thông tư 08/2021/TT-BGDĐT; 22 Điều), tổng 77 đoạn sau khi chia theo Điều. Bộ 120 câu hỏi chia 7 nhóm: hỏi trực tiếp (40), diễn đạt khác như văn nói, viết tắt, không dấu (15), cần nhiều Điều (15), tình huống có số liệu (10), phụ thuộc khóa (20 câu, thành 10 cặp), ngoài phạm vi gần chủ đề (10) và xa chủ đề (10). 100 câu có nguồn đúng được tính Hit và MRR; 20 câu ngoài phạm vi dành cho TN2. Câu hỏi và đáp án do người làm khóa luận viết từ văn bản, chưa qua người thứ hai duyệt.
+**Dữ liệu.** Hai văn bản thật, công khai: *Quy định đào tạo tín chỉ Trường Đại học Tài nguyên và Môi trường Hà Nội* (QĐ 520/QĐ-TĐHHN; Trường Đại học Tài nguyên và Môi trường Hà Nội, 2025a; 31 Điều) và *Quy chế đào tạo trình độ đại học* (Thông tư 08/2021/TT-BGDĐT; Bộ Giáo dục và Đào tạo, 2021; 22 Điều), tổng 77 đoạn sau khi chia theo Điều. Bộ 120 câu hỏi chia 7 nhóm: hỏi trực tiếp (40), diễn đạt khác như văn nói, viết tắt, không dấu (15), cần nhiều Điều (15), tình huống có số liệu (10), phụ thuộc khóa (20 câu, thành 10 cặp), ngoài phạm vi gần chủ đề (10) và xa chủ đề (10). 100 câu có nguồn đúng được tính Hit và MRR; 20 câu ngoài phạm vi dành cho TN2. Câu hỏi và đáp án do người làm khóa luận viết từ văn bản, chưa qua người thứ hai duyệt.
 
 ### 4.2.1. So sánh các cấu hình truy xuất
 

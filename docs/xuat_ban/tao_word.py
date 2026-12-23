@@ -282,8 +282,8 @@ class Builder:
         gap.paragraph_format.space_after = Pt(4)
         gap.paragraph_format.line_spacing = 0.6
 
-    def _numbering(self, ordered: bool) -> int:
-        """Một danh sách mới (đánh số lại từ 1) với 3 cấp."""
+    def _numbering(self, ordered: bool, start: int = 1) -> int:
+        """Một danh sách mới (đánh số từ `start`) với 3 cấp."""
         root = self.doc.part.numbering_part.element
         self.list_ids += 1
         aid = 900 + self.list_ids
@@ -291,7 +291,7 @@ class Builder:
         for lv in range(3):
             fmt, txt = ("decimal", f"%{lv + 1}.") if ordered and lv == 0 else ("bullet", "–" if lv == 0 else "+")
             levels += (
-                f'<w:lvl w:ilvl="{lv}"><w:start w:val="1"/><w:numFmt w:val="{fmt}"/><w:lvlText w:val="{txt}"/>'
+                f'<w:lvl w:ilvl="{lv}"><w:start w:val="{start if lv == 0 else 1}"/><w:numFmt w:val="{fmt}"/><w:lvlText w:val="{txt}"/>'
                 f'<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="{425 * (lv + 1)}" w:hanging="425"/></w:pPr>'
                 f'<w:rPr><w:rFonts w:ascii="{FONT}" w:hAnsi="{FONT}" w:cs="{FONT}"/></w:rPr></w:lvl>'
             )
@@ -410,7 +410,7 @@ class Builder:
                     body += " " + lines[i].strip()
                     i += 1
                 if level == 0 and (0 not in lists or lists[0][1] != ordered):
-                    lists[0] = (self._numbering(ordered), ordered)
+                    lists[0] = (self._numbering(ordered, int(m[2][:-1]) if ordered else 1), ordered)
                 if 0 not in lists:
                     lists[0] = (self._numbering(False), False)
                 self.item(body, lists[0][0], level)
