@@ -6,6 +6,7 @@
 | `slide_bao_ve.pptx` | Slide 10 phút (1–11) và slide dự bị (12–19), có ghi chú diễn giả | `tao_slide.cjs` |
 | `so_tay.docx` | Sổ tay cài đặt và sử dụng, từ `docs/so-tay.md` | `tao_word.py --so-tay` |
 | `poster.pptx`, `poster.pdf` | Poster A3 dọc tóm tắt đề tài | `tao_poster.cjs`, rồi xuất PDF từ PowerPoint |
+| `to_tom_tat.pptx`, `to_tom_tat.pdf` | Tờ A4 hai mặt phát cho hội đồng | `tao_to_tom_tat.cjs`, rồi xuất PDF từ PowerPoint |
 | `hinh/` | Ảnh sơ đồ mermaid, biểu đồ Chương 4, công thức | `dung_hinh.mjs` (khi sửa sơ đồ hoặc công thức) |
 | `anh_demo/` | Ảnh chụp 6 bước demo ngày 23/12/2026 | chụp lại bằng tay |
 
