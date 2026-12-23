@@ -23,7 +23,19 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'node',
-    include: ['src/**/*.test.ts'],
+    projects: [
+      // Hàm thuần: chạy nhanh trên Node
+      { extends: true, test: { name: 'lib', environment: 'node', include: ['src/**/*.test.ts'] } },
+      // Component: dựng trên trình duyệt giả lập (jsdom), dữ liệu giả, không gọi backend
+      {
+        extends: true,
+        test: {
+          name: 'giao-dien',
+          environment: 'jsdom',
+          include: ['src/**/*.test.tsx'],
+          setupFiles: ['src/test-setup.ts'],
+        },
+      },
+    ],
   },
 })
