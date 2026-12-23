@@ -75,6 +75,10 @@ Văn bản không có cấu trúc Điều (thông báo, hướng dẫn) → tự
    viết lại nếu có, vì câu đó dùng đúng thuật ngữ văn bản).
 6. Trả `top_k` đoạn, đánh số `so` = 1..top_k.
 7. Cờ cấu hình cho thực nghiệm: `use_vector`, `use_keyword`, `use_version_filter`, `use_rerank`, `use_query_rewrite`.
+8. **Nạp sẵn mô hình (bổ sung 09/12/2026, `RAG_PRELOAD`, mặc định `true`):** `quy_che` mở một luồng nền lúc khởi
+   động, embedding một câu ngắn (và chấm rerank một cặp nếu bật rerank) để mô hình nằm sẵn trong RAM. Server vẫn nhận
+   kết nối ngay; câu hỏi quy chế đầu tiên khi demo không phải chờ 10–30 giây nạp mô hình. Không chạy truy xuất đầy đủ
+   vì bước viết lại câu hỏi sẽ tốn một lượt LLM. Đổi lại: tốn ~0,6–1 GB RAM ngay từ đầu (đo 09/12: 612 MB).
 
 ### 3a. Viết lại câu hỏi bằng LLM (bổ sung 07/12/2026, `src/rag/rewriter.py`)
 - **Vì sao:** TN1 ngày 30/11/2026 (R4) cho nhóm `dien_dat_khac` Hit@1 chỉ 40% (nhóm `truc_tiep` 82,5%): sinh viên dùng

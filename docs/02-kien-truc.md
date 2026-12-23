@@ -171,7 +171,7 @@ Nguyên tắc:
 | event | data |
 |---|---|
 | `token` | `{"text": "..."}` |
-| `tool_start` | `{"ten": "get_transcript", "nhan": "Đang xem bảng điểm của em"}` |
+| `tool_start` | `{"ten": "get_transcript", "nhan": "Đang xem bảng điểm của em", "server": "dao_tao"}` (`server` bổ sung 16/12/2026 cho sơ đồ luồng) |
 | `tool_end` | `{"ten": "...", "trang_thai": "thanh_cong"\|"loi"}` |
 | `citations` | `[{"so":1,"doan_id":34,"van_ban_id":2,"van_ban":"...","phien_ban":"...","dieu":"...","khoan":"...","trang":12,"trich_doan":"≤300 ký tự đầu của đoạn, đã bỏ thẻ <tai_lieu>"}]` (cũng lưu ở `tin_nhan.trich_dan`; web hiện popover khi bấm `[n]`) |
 | `pending_action` | `{"ma":"uuid","ten_cong_cu":"register_course","mo_ta":"...","het_han_luc":"...+07:00","bo_sung":null,"canh_bao":null}` — `canh_bao: {ma, thong_diep}` khi trợ lý tự đề xuất mà sinh viên chưa yêu cầu (30/11/2026, `agent/intent.py`) |

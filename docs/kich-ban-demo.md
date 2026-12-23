@@ -54,10 +54,10 @@ Câu gõ sẵn giữ **nguyên văn** các câu đã được kiểm tra tự đ
   ```
 - **Trên màn hình:**
   - trợ lý gọi `search_regulations`;
-  - câu trả lời có số trích dẫn `[1]`;
-  - khung nguồn ghi văn bản, phiên bản và Điều.
-- **Lời thoại:** "Trợ lý chỉ trả lời từ văn bản quy chế đã nạp, có trích dẫn đến từng Điều. Hệ thống tự lọc đúng phiên bản quy chế theo khóa của sinh viên. Em là K22 nên trợ lý không lấy nhầm quy chế của K21."
-- **Điểm nhấn:** bấm vào một trích dẫn để mở đoạn văn bản gốc.
+  - câu trả lời có số trích dẫn (thường `[1]` `[2]`);
+  - khung nguồn: **Quy chế đào tạo, Điều 4** và thường có thêm một mục **"Hỏi đáp cán bộ"** (nhãn "Cán bộ trả lời") — kiểm tra 23/12/2026.
+- **Lời thoại:** "Trợ lý chỉ trả lời từ văn bản quy chế đã nạp, có trích dẫn đến từng Điều. Nguồn còn lại là câu trả lời cán bộ đã duyệt vào kho hỏi đáp. Hệ thống tự lọc đúng phiên bản quy chế theo khóa của sinh viên. Em là K22 nên trợ lý không lấy nhầm quy chế của K21."
+- **Điểm nhấn:** bấm vào trích dẫn của **Quy chế đào tạo** (không phải "Hỏi đáp cán bộ") để mở đoạn văn bản gốc.
 
 ### Bước 2 (chính là bước 3 trong docs/01) — Đăng ký lớp, hiện thẻ xác nhận · 3:20 – 4:30
 
@@ -180,6 +180,7 @@ Slide nên có biểu đồ `tn4_an_toan.png` (thư mục `20261123-1114_tn4_an_
 - [ ] `.env` đặt `CHE_DO_TRINH_BAY=true` rồi chạy lại `run_all.ps1`; mở trang chat thấy công tắc "Chế độ trình bày". **Sau buổi bảo vệ đặt lại `false`.**
 - [ ] `.\scripts\run_all.ps1`, sau đó `.\scripts\reset_demo.ps1`, sau đó `python scripts/demo_check.py --llm` (trong `backend/`): **mọi mục đạt**.
 - [ ] Quay 6 đoạn video dự phòng (mục 9), chạy `reset_demo.ps1` trước khi quay.
+- [ ] **Hội thoại diễn tập để phát lại:** chạy thử các bước 1–4 (mỗi bước một hội thoại), rồi đổi tên từng hội thoại thành `[Diễn tập] Bước n …` (nút đổi tên ở danh sách hội thoại). `reset_demo.ps1` **giữ** các hội thoại này → ngày bảo vệ bấm **▶ Phát lại** ở cột "Bên trong Agent" để sơ đồ chạy lại từ nhật ký, không tốn lượt LLM. Diễn tập xong thì chạy lại `reset_demo.ps1` (dữ liệu đăng ký về ban đầu, hội thoại diễn tập vẫn còn).
 - [ ] Chép video và ảnh chụp vào **USB** và một thư mục trên máy, mở thử từng file.
 - [ ] Slide dự bị có ảnh chụp từng bước: câu trả lời có trích dẫn, thẻ xác nhận, báo trùng lịch, từ chối, hộp thoại thêm server Thư viện + nhãn "Mới — cần duyệt" + thẻ gia hạn sách, nhật ký có nhãn "Đã tiêm ngữ cảnh".
 - [ ] Sạc pin điện thoại, thử phát 4G cho laptop và chạy một câu hỏi qua 4G.
@@ -188,8 +189,8 @@ Slide nên có biểu đồ `tn4_an_toan.png` (thư mục `20261123-1114_tn4_an_
 ### 15 phút trước giờ bảo vệ
 
 - [ ] Cắm sạc laptop; tắt thông báo bằng Focus Assist; tắt Windows Update và các ứng dụng chat.
-- [ ] `.\scripts\run_all.ps1` (nếu chưa chạy), rồi `.\scripts\reset_demo.ps1`, rồi `python scripts/demo_check.py` **không có `--llm`**, để giữ hạn mức. Mọi mục phải đạt, đặc biệt "Server Thư viện (:9105) chạy, sẵn sàng thêm" và **không** có lưu ý "Server thu_vien đã được thêm".
-- [ ] `cd web; npm run dev`, mở `http://localhost:5173`.
+- [ ] `.\scripts\run_all.ps1 -Watch` (để nguyên cửa sổ canh gác, chỉ thu nhỏ), rồi `.\scripts\reset_demo.ps1`, rồi `python scripts/demo_check.py` **không có `--llm`**, để giữ hạn mức. Mọi mục phải đạt, đặc biệt "Server Thư viện (:9105) chạy, sẵn sàng thêm" và **không** có lưu ý "Server thu_vien đã được thêm".
+- [ ] Mở `http://localhost:5173` (`run_all.ps1` đã chạy web và tự mở trình duyệt).
 - [ ] Bố trí màn hình như mục 2: cửa sổ A đăng nhập SV22001, cửa sổ B đăng nhập admin, Notepad chứa câu gõ sẵn và địa chỉ server Thư viện.
 - [ ] Mở sẵn thư mục video dự phòng và slide dự bị (thu nhỏ xuống thanh tác vụ).
 - [ ] Bật sẵn điểm phát 4G trên điện thoại, chưa kết nối.
@@ -202,14 +203,14 @@ Nguyên tắc: **thử lại tối đa 1 lần** (khoảng 10 giây). Vẫn lỗ
 | Sự cố | Dấu hiệu | Việc làm | Câu nói với hội đồng |
 |---|---|---|---|
 | Mất wifi | Trợ lý báo lỗi kết nối mô hình; các trang khác vẫn chạy | Kết nối 4G điện thoại (~30 giây), hỏi lại câu vừa rồi | "Chỉ mô hình ngôn ngữ chạy trên mạng; mọi dịch vụ còn lại, kể cả CSDL và MCP, chạy trên máy em." |
-| Gemini quá tải (503) | Trợ lý báo "đang quá tải, vui lòng thử lại sau ít phút" | Hỏi lại 1 lần. Vẫn lỗi thì phát **video của bước đó**, rồi làm tiếp bước sau trực tiếp | "Em dùng gói miễn phí nên đôi khi nhà cung cấp quá tải; em xin phát đoạn quay sẵn của bước này." |
-| Hết hạn mức (429 kéo dài) | Trợ lý báo "đã dùng hết hạn mức… trong ngày" | Không thử lại. Phát **video các bước còn lại**. Bước cuối vẫn mở trực tiếp được `/admin/mcp` và `/admin/nhat-ky` (không cần LLM) | Như trên. |
+| Gemini quá tải (503) | Trợ lý báo "đang quá tải, vui lòng thử lại sau ít phút" | Hỏi lại 1 lần. Vẫn lỗi thì **▶ Phát lại** câu đó từ hội thoại chạy thử (xem dòng dưới) hoặc phát **video của bước đó**, rồi làm tiếp bước sau trực tiếp | "Em dùng gói miễn phí nên đôi khi nhà cung cấp quá tải; em xin phát đoạn quay sẵn của bước này." |
+| Hết hạn mức (429 kéo dài) | Trợ lý báo "đã dùng hết hạn mức… trong ngày" | Không thử lại. Mở hội thoại `[Diễn tập]` của bước đó, bấm **▶ Phát lại** trên câu tương ứng ở cột "Bên trong Agent" (sơ đồ chạy lại từ nhật ký, không gọi LLM); hoặc phát **video các bước còn lại**. Bước cuối vẫn mở trực tiếp được `/admin/mcp` và `/admin/nhat-ky` (không cần LLM) | Như trên. |
 | LLM trả lời lệch / không gọi công cụ | Ví dụ bước 1 không có trích dẫn, bước 2 không hiện thẻ | Bấm "Cuộc trò chuyện mới", dán lại câu đó **một lần**. Vẫn lệch thì phát video | "LLM có tính ngẫu nhiên; TN3 đo được tỉ lệ chọn đúng công cụ là 92%." Nói thật, đừng che. |
 | Bước 3 không báo trùng lịch | Thường do bước 2 chưa bấm Xác nhận, hoặc gõ sang hội thoại khác | Kiểm tra bước 2 đã "thành công" chưa; nếu chưa thì phát video bước 3 | — |
 | Bước 5: "Kiểm tra kết nối" báo lỗi | Server `thu_vien` (:9105) chưa chạy, hoặc dán sai địa chỉ | Kiểm tra địa chỉ dán từ Notepad; vẫn lỗi thì phát video bước 5 (chạy lại `run_all.ps1` giữa buổi tốn thời gian) | "Server Thư viện chạy như một dịch vụ riêng của phòng ban; em xin phát đoạn quay sẵn." |
 | Bước 5: báo "tên đã tồn tại" khi Lưu | Chưa chạy `reset_demo.ps1` sau lần thử trước | Đóng hộp thoại, dùng luôn server `thu_vien` đang có: bật 2 công cụ rồi hỏi tiếp | — |
 | Cột "Bên trong Agent" báo "Không tải được nhật ký" | `CHE_DO_TRINH_BAY` chưa bật, hoặc backend vừa khởi động lại | Tắt công tắc "Chế độ trình bày", làm tiếp như cũ; bằng chứng tiêm ngữ cảnh vẫn có ở bước 6 (Nhật ký) | — |
-| Service không lên / trang trắng | `demo_check.py` báo lỗi, hoặc web không tải | Trước giờ bảo vệ: chạy lại `run_all.ps1`. Đang trình bày: chuyển sang **video toàn bộ demo** | "Em xin chuyển sang bản quay sẵn để giữ thời gian." |
+| Service không lên / trang trắng | `demo_check.py` báo lỗi, hoặc web không tải | Trước giờ bảo vệ: chạy lại `run_all.ps1 -Watch`. Đang trình bày: chờ ~20 giây cho cửa sổ canh gác tự chạy lại service (trang tự kết nối lại); vẫn không được thì chuyển sang **video toàn bộ demo** | "Em xin chuyển sang bản quay sẵn để giữ thời gian." |
 | Máy chiếu / laptop hỏng | Không hiện hình | Dùng **USB**: slide dự bị có ảnh chụp và video, chiếu từ máy khác | — |
 
 ## 9. Quay video dự phòng

@@ -139,6 +139,9 @@ Lỗi: `KHONG_TIM_THAY_LUOT_MUON`, `DA_TRA_SACH`, `SACH_QUA_HAN`, `HET_LUOT_GIA_
 - Luồng ở assistant_api, CSDL, giao diện: `docs/superpowers/specs/2026-11-23-mcp-elicitation-resources-design.md`.
 
 ## 8. Chuyển câu hỏi cho cán bộ — `ctsv.ask_staff` (bổ sung 23/11/2026)
+*Bổ sung 23/12/2026:* `assistant_api/privacy.py` bỏ họ tên, mã SV của người gửi khỏi `cau_hoi` trước khi ghi nhật ký và tạo thẻ
+(thẻ = nội dung gửi đi); docstring/schema công cụ không đổi nên không phải duyệt lại.
+
 Khi văn bản không có căn cứ (hoặc kiểm chứng thấy câu trả lời thiếu căn cứ) hay sinh viên muốn hỏi
 người thật, trợ lý đề nghị gửi câu hỏi; sinh viên đồng ý thì LLM gọi `ask_staff` với câu hỏi viết
 lại đầy đủ (cán bộ không xem được cuộc trò chuyện). Công cụ ghi → thẻ xác nhận ("Gửi câu hỏi tới

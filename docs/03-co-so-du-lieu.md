@@ -191,6 +191,16 @@ cài mới chạy 01, 02, 04 là có). Thiết kế: `docs/superpowers/specs/202
   `{tong, co_can_cu, y: [{cau, ket_luan, doan, ly_do}], mo_hinh, thoi_gian_ms}`; NULL = không kiểm
   chứng (lượt không tra cứu quy chế, `ANSWER_VERIFY=false`, hoặc giám khảo lỗi).
 
+## Nâng cấp 17 — Công cụ đưa LLM theo câu hỏi (16/12/2026)
+Script `database/17_nang_cap_cong_cu_dua_llm.sql` (chạy lại an toàn; `02` đã có sẵn cho máy cài mới;
+`setup.ps1` tự chạy với CSDL cũ):
+- `tlhv_assistant.tin_nhan.cong_cu_dua_llm NVARCHAR(MAX) NULL CHECK ISJSON` — chỉ ghi ở tin `user`:
+  ảnh chụp danh sách công cụ Agent đưa cho LLM khi trả lời câu đó
+  (`{"dua": [{"ten","server","tham_so_an"}], "bi_loai": [{"ten","server","ly_do": "tat"|"khong_cung_cap"}]}`,
+  `ToolRegistry.tools_snapshot`). Ghi một lần (tiếp tục sau thẻ xác nhận không ghi đè). NULL = tin cũ.
+  Dùng cho bảng "Bên trong Agent" (chế độ trình bày): thấy `ma_sv` đã bị giấu khỏi schema và công cụ
+  tắt không được đưa — và khác biệt giữa hai câu khi quản trị viên bật công cụ mới (bước demo 5).
+
 ## Nâng cấp 16 — Xác nhận kết quả đăng ký lớp nhà trường xếp (02/12/2026)
 
 Theo khảo sát cổng sinh viên HUNRE (student.hunre.edu.vn): mỗi học kỳ nhà trường tự xếp lớp các học

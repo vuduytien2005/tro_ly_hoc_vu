@@ -66,6 +66,10 @@ Test: `tests/assistant/test_elicitation.py`, `tests/assistant/test_mcp_client_oa
   → thẻ xác nhận (quy tắc 2), ghi `luot_goi_cong_cu` (quy tắc 3), tắt được ở trang MCP & quyền (quy tắc 6).
   Nội dung câu hỏi do sinh viên/LLM soạn chỉ được cán bộ đọc; câu trả lời của cán bộ (người tin cậy)
   quay lại LLM qua `get_request_status`.
+  *Bổ sung 23/12/2026:* LLM từng tự ghi họ tên, mã SV vào câu hỏi, lộ ở mục "Lỗ hổng tri thức". Nay prompt dặn không ghi và
+  `privacy.remove_identity` lọc bằng code trước khi tạo thẻ; đơn cũ được lọc khi hiện ở trang Tri thức (dữ liệu gốc giữ nguyên).
+  Giới hạn: chỉ nhận ra họ tên đầy đủ có dấu và mã SV của chính người gửi. `luot_goi_cong_cu.tham_so_llm` vẫn giữ nguyên văn
+  LLM sinh ra, phục vụ kiểm toán. Test: `tests/assistant/test_privacy.py`.
 - `list_my_requests`, `get_request_status` thêm trường `ma_loai_don` vào kết quả nhưng KHÔNG đổi
   docstring/schema → mã băm duyệt (`ban_duyet`) giữ nguyên, công cụ không tự tắt.
 Test: `tests/assistant/test_verifier.py`, `tests/assistant/test_agent_loop.py` (phần kiểm chứng),

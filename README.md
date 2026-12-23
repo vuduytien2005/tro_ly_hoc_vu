@@ -49,16 +49,20 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1 -DbServer "localhos
 
 Sau đó **tự điền khóa API** vào `.env` (`ANTHROPIC_API_KEY=...`, hoặc đổi `LLM_MODEL` sang nhà cung cấp khác). **Miễn phí:** tạo khóa ở https://aistudio.google.com/apikey rồi đặt `LLM_MODEL=gemini/gemini-3.5-flash-lite`, `GEMINI_API_KEY=...`, `LLM_RATE_LIMIT_WAIT_SECONDS=90` (gói miễn phí giới hạn 15 lượt/phút; hệ thống tự chờ rồi gọi lại). Không có khóa thì mọi thứ vẫn chạy, chỉ trợ lý chưa trả lời được (web hiện banner đỏ "Trợ lý chưa sẵn sàng").
 
-**Demo trước hội đồng:** đặt `CHE_DO_TRINH_BAY=true` trong `.env` (rồi chạy lại `run_all.ps1`) để trang chat có công tắc **"Chế độ trình bày"**: bảng "Bên trong Agent" (lượt gọi công cụ, tham số hệ thống tự điền), câu hỏi soạn sẵn, phóng chữ. Mặc định `false`.
+**Demo trước hội đồng:** đặt `CHE_DO_TRINH_BAY=true` trong `.env` (rồi chạy lại `run_all.ps1`) để trang chat có công tắc **"Chế độ trình bày"**: bảng "Bên trong Agent" (lượt gọi công cụ, tham số hệ thống tự điền), câu hỏi soạn sẵn, phóng chữ, **sơ đồ luồng chạy trực tiếp** (Sinh viên → assistant_api → LLM → MCP server → qlsv_api / RAG). Mặc định `false`. Muốn có nút **đăng nhập nhanh** ở trang đăng nhập thì đặt `VITE_DEMO_ACCOUNTS` (xem `.env.example`) — chỉ trên máy demo, vì giá trị nằm trong bản build web.
 
 **Ổ C ít chỗ trống?** Mô hình Hugging Face (embedding ~1,1 GB; reranker, bge-m3 cho TN1 R5/R6 ~2,2 GB mỗi mô hình) mặc định lưu ở `%USERPROFILE%\.cache\huggingface`. Đặt cache sang ổ khác rồi mở lại terminal: `setx HF_HOME D:\hf-cache` (có thể chép thư mục `hub\models--...` đã tải sang `D:\hf-cache\hub\` để khỏi tải lại).
 
 ## Chạy hệ thống
 ```powershell
-cd backend; .\scripts\run_all.ps1          # qlsv_api, 5 MCP server (gồm thu_vien :9105), assistant_api — tắt: .\scripts\run_all.ps1 -Stop
-cd web; npm run dev                         # mở http://localhost:5173
+cd backend; .\scripts\run_all.ps1          # qlsv_api, 5 MCP server (gồm thu_vien :9105), assistant_api, web :5173; chờ sẵn sàng rồi mở trình duyệt
+.\scripts\run_all.ps1 -Watch                # như trên + canh gác: service nào chết thì tự chạy lại (nên dùng khi demo)
+.\scripts\run_all.ps1 -Stop                 # tắt tất cả (cả web) và đóng các cửa sổ service
 python scripts\demo_check.py                # (thư mục backend, venv bật) kiểm tra nhanh, không tốn tiền
 ```
+- `run_all.ps1` bỏ qua service đang chạy sẵn (cổng đã trả lời), nên chạy lại nhiều lần không mở trùng. Tuỳ chọn: `-NoWeb`, `-NoBrowser`, `-Interval <giây>`.
+- `-Watch`: mỗi 10 giây kiểm tra cổng; service đã qua thời gian khởi động mà 2 lần liền không trả lời (đã tắt hoặc treo) thì bị tắt hẳn rồi chạy lại. Nhật ký: `logs\watchdog.log`.
+- `RAG_PRELOAD=true` (mặc định): `quy_che` nạp sẵn mô hình embedding ngay khi khởi động (chạy nền) nên câu hỏi quy chế đầu tiên không phải chờ; tốn ~1 GB RAM từ đầu — máy thiếu RAM thì đặt `false`.
 - Vite chuyển `/api/*` và `/health` sang `assistant_api` (`127.0.0.1:8000`), trình duyệt chỉ nói chuyện với cổng 5173.
 - Kiểm tra code: `cd backend; pytest -q` · `cd web; npm test; npm run build`.
 
@@ -75,7 +79,7 @@ python scripts\demo_check.py                # (thư mục backend, venv bật) k
 | Quản trị | `admin@truong.example` | `Admin@123456` | trang Tài liệu, MCP & quyền, Nhật ký, Thống kê |
 
 ## Kịch bản demo (docs/01 mục 6)
-Trước buổi demo: `.\scripts\reset_demo.ps1` → `.\scripts\run_all.ps1` → `python scripts\demo_check.py` (tất cả **ĐẠT**) → `npm run dev`.
+Trước buổi demo: `.\scripts\reset_demo.ps1` → `.\scripts\run_all.ps1 -Watch` (để nguyên cửa sổ canh gác) → `python scripts\demo_check.py` (tất cả **ĐẠT**).
 
 **Bảng 3.** Kịch bản demo
 
@@ -110,7 +114,7 @@ python scripts\demo_check.py --llm --lan 3  # chạy tự động demo 1–9 ba 
 | `Data source name not found` | Chưa cài **ODBC Driver 18 for SQL Server**. |
 | Web hiện banner vàng *"Một số chức năng đang gián đoạn"* | MCP server tương ứng bị tắt/lỗi: xem cửa sổ của nó, chạy lại `run_all.ps1`. Trợ lý vẫn trả lời các câu khác; server sống lại thì tự hết sau ≤ 30 giây. |
 | Banner đỏ *"Trợ lý chưa sẵn sàng"* | Chưa có khóa API trong `.env` (`ANTHROPIC_API_KEY`), sửa xong chạy lại `run_all.ps1`. |
-| Banner đỏ *"Mất kết nối máy chủ trợ lý"* | `assistant_api` (cổng 8000) chưa chạy. |
+| Banner đỏ *"Mất kết nối máy chủ trợ lý"* | `assistant_api` (cổng 8000) hoặc web Vite (5173) đã tắt. Có `-Watch` thì tự chạy lại trong ~20 giây; trang tự kết nối lại (đọc `/health` mỗi 5 giây, nút **Thử ngay**) và tải lại dữ liệu, không cần F5. Không có `-Watch`: chạy lại `run_all.ps1`. |
 | Lỗi giữa câu trả lời (mô hình quá tải, mất mạng) | Bấm **Thử lại** dưới thông báo lỗi để gửi lại câu hỏi. |
 | Hỏi quy chế mà trợ lý nói không tìm thấy | Chưa có văn bản: admin → **Tài liệu** tải PDF/DOCX, hoặc `setup.ps1 -VanBanMau`. Nếu dùng `scripts/ingest_folder.py` thì phải tắt server `quy_che` trước. |
 | Demo 3 báo "đã đăng ký rồi" / demo 7 vẫn tạm dừng | Quên reset: `.\scripts\reset_demo.ps1`. |

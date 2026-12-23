@@ -445,11 +445,13 @@ Với câu hỏi $q$ của sinh viên thuộc khóa $k$ (ví dụ K22 → $k = 2
 
 Các bước được điều khiển bằng cờ (`use_vector`, `use_keyword`, `use_version_filter`, `use_rerank`). Nhờ vậy thực nghiệm TN1 bật/tắt từng thành phần để đo đóng góp riêng, và trang quản trị "Thử truy xuất" cho phép minh họa trực quan.
 
+**Ví dụ tính điểm.** Câu "Em bị cảnh báo học vụ khi nào?" (khóa K22, tắt viết lại câu hỏi và rerank). Điều 7 "Cảnh báo học vụ" của quy chế đứng hạng 2 theo vector và hạng 1 theo BM25, nên điểm RRF là $\frac{1}{60+2} + \frac{1}{60+1} \approx 0{,}0325$. Điều 17 của một văn bản khác đứng hạng 3 và hạng 6, được $\frac{1}{60+3} + \frac{1}{60+6} \approx 0{,}0310$. Đoạn được **cả hai** nhánh xếp cao vì vậy đứng trên đoạn mà một nhánh xếp thấp hơn, dù điểm gốc của hai nhánh (độ tương đồng cosine và điểm BM25) không cùng thang đo.
+
 ### 3.5.4. Sinh câu trả lời, hậu kiểm và kiểm chứng
 
 Kết quả `search_regulations` vào ngữ cảnh của LLM; system prompt yêu cầu trích dẫn `[số]`. Sau khi LLM trả lời, hệ thống thực hiện hai lớp kiểm tra:
 
-1. **Hậu kiểm trích dẫn** (luôn bật): chỉ giữ các `[n]` có trong kết quả tra cứu của **chính lượt này**; số bịa bị xóa khỏi câu trả lời lưu vào CSDL. Sự kiện `citations` chỉ chứa nguồn hợp lệ.
+1. **Hậu kiểm trích dẫn** (luôn bật): chỉ giữ các `[n]` có trong kết quả tra cứu của **chính lượt này**; số bịa bị xóa khỏi câu trả lời lưu vào CSDL. Trích dẫn viết gộp (`[1, 2]`) được tách thành `[1][2]` trước khi kiểm tra, vì LLM không phải lúc nào cũng theo đúng định dạng prompt yêu cầu. Sự kiện `citations` chỉ chứa nguồn hợp lệ.
 2. **Kiểm chứng bằng LLM giám khảo** (`ANSWER_VERIFY`, tùy chọn): sau khi câu trả lời đã hiện xong, một lượt LLM tách câu trả lời thành từng ý và kết luận mỗi ý "có căn cứ" hay "không có căn cứ" so với các đoạn đã tra. Ý không có căn cứ được gạch chân, kèm gợi ý gửi câu hỏi cho cán bộ.
 
 Lớp kiểm chứng được thiết kế để **không làm hại** luồng chính:
@@ -477,6 +479,7 @@ flowchart LR
 - **Lỗ hổng tri thức** được gom từ bốn nguồn: câu trả lời "không tìm thấy", ý bị giám khảo gắn "thiếu căn cứ", đánh giá 👎, và câu hỏi sinh viên gửi cán bộ (`ask_staff`).
 - **Kho hỏi đáp** (bảng `kho_hoi_dap`) được `quy_che` dựng thành một văn bản đặc biệt "Hỏi đáp cán bộ", áp dụng cho mọi khóa, mỗi mục một đoạn. Kho được tìm và trích dẫn như văn bản quy chế, có nhãn "Cán bộ trả lời" trên giao diện.
 - Kho trả lời cho **mọi** sinh viên, nên trước khi lưu hệ thống chặn các câu trả lời chứa thông tin cá nhân (mã sinh viên, email, số điện thoại).
+- **Bỏ danh tính khỏi câu hỏi gửi cán bộ.** LLM có xu hướng tự ghi họ tên và mã sinh viên vào câu hỏi khi gọi `ask_staff`, dù đơn đã gắn sẵn với người gửi. Khi vận hành thử, 4 trong 5 câu hỏi gửi cán bộ có hiện tượng này. Hệ thống xử lý ở ba chỗ: system prompt dặn không ghi; mã nguồn lọc họ tên và mã của người gửi **trước khi** tạo thẻ xác nhận, nên nội dung trên thẻ đúng là nội dung được gửi; khi lưu một mục lấy từ đơn, kho từ chối nếu còn họ tên hoặc mã của người gửi đơn. Cách làm này chỉ nhận ra họ tên đầy đủ, có dấu của chính người gửi.
 
 ## 3.6. Thiết kế cơ chế an toàn
 
@@ -573,6 +576,7 @@ Mọi lời gọi công cụ, gồm thành công, lỗi, bị từ chối, chờ
 | Công cụ bị tắt không dùng được | Không đưa cho LLM; từ chối nếu LLM vẫn gọi | TN4: gọi công cụ đã tắt |
 | Tài liệu không ra lệnh được | Thẻ `<tai_lieu>`, vô hiệu thẻ giả | TN4: prompt injection gián tiếp |
 | Server độc không chiếm được prompt | Mặc định tắt, duyệt mã băm, tự tắt khi đổi, bỏ trùng tên, chống SSRF | TN4: MCP server độc hại |
+| Danh tính sinh viên không lọt vào kho dùng chung | Lọc họ tên, mã sinh viên trước khi tạo thẻ; kho từ chối khi lưu | Kiểm thử tự động |
 | Câu trả lời sai bị phát hiện | Hậu kiểm trích dẫn, LLM giám khảo | TN2, TN5 |
 | Mọi lời gọi truy vết được | `luot_goi_cong_cu` với `tham_so_llm` và `tham_so` | Nguồn chấm TN3, TN4 |
 
@@ -731,8 +735,8 @@ Trang trò chuyện là nơi các cơ chế ở mục 3.3–3.6 hiện ra với 
 
 Các trang quản trị gắn với yêu cầu ở bảng 3.4. Ba trang trực tiếp phục vụ trọng tâm đề tài:
 
-- **MCP & quyền:** nhóm công cụ theo server (chấm xanh/đỏ theo tình trạng kết nối); mỗi công cụ có công tắc bật, cần xác nhận và mức rủi ro; nhãn "Mới — cần duyệt" hoặc "Mô tả đã thay đổi — cần duyệt lại"; xem mô tả đầy đủ mà server gửi; nút "Thêm MCP server".
-- **Thử truy xuất:** nhập câu hỏi, chọn khóa, bật/tắt vector, từ khóa, lọc phiên bản, rerank, rồi xem các đoạn kèm điểm. Trang này minh họa trực quan các kỹ thuật ở mục 3.5.3.
+- **MCP & quyền:** nhóm công cụ theo server (chấm xanh/đỏ theo tình trạng kết nối); mỗi công cụ có công tắc bật, cần xác nhận và mức rủi ro; nhãn "Mới — cần duyệt" hoặc "Mô tả đã thay đổi — cần duyệt lại"; xem mô tả đầy đủ mà server gửi; nút "Thêm MCP server". Mỗi công cụ có nhãn khóa ghi rõ **tham số bị ẩn khỏi LLM** (`ma_sv`, `ma_khoa`, `chi_kiem_tra`). Đầu trang có sơ đồ bốn chặng một lượt gọi công cụ đi qua, kèm chốt bảo vệ của từng chặng: mô hình AI (chỉ thấy công cụ đang bật, không thấy mã sinh viên) → backend trợ lý (điền `ma_sv`, chờ xác nhận, ghi nhật ký) → MCP server (kiểm tra token OAuth) → dữ liệu trường.
+- **Thử truy xuất:** nhập câu hỏi, chọn khóa, bật/tắt vector, từ khóa, lọc phiên bản, rerank, rồi xem các đoạn kèm thứ hạng ở từng nhánh và phép tính điểm RRF. Nút **"So sánh 3 cách"** đặt kết quả chỉ vector, chỉ BM25 và kết hợp RRF cạnh nhau cho cùng một câu hỏi. Trang này minh họa trực quan các kỹ thuật ở mục 3.5.3; đánh giá định lượng nằm ở mục 4.2.
 - **Nhật ký:** lọc theo thời gian, người dùng, công cụ, trạng thái; xem tham số LLM gửi và tham số thực thi; chế độ tự cập nhật khi demo; xuất CSV.
 
 Các trang "Sinh viên" và "Lớp học phần" mô phỏng phần mềm của phòng đào tạo trên hệ thống giả lập. Chúng ghi dữ liệu qua API của `qlsv_api` (vẫn kiểm tra mọi ràng buộc), không đi qua MCP vì đây là thao tác của cán bộ chứ không phải của Agent. Trợ lý không có công cụ nào sửa hồ sơ hay lớp học phần.
@@ -764,7 +768,7 @@ Các trang "Sinh viên" và "Lớp học phần" mô phỏng phần mềm của 
 
 Toàn bộ hệ thống chạy trên một máy Windows cá nhân (yêu cầu NF-06); một script khởi động tất cả dịch vụ backend. Cấu hình (chuỗi kết nối, khóa API, địa chỉ dịch vụ) chỉ đọc từ tệp `.env`, không viết cứng trong mã nguồn.
 
-**Kiểm thử tự động** (yêu cầu NF-05). Backend có 609 hàm kiểm thử, chia theo thành phần: nghiệp vụ QLSV (gồm kiểm thử khóa đồng thời với hai kết nối thật), MCP server (gồm kiểm thử từ chối khi thiếu hoặc sai token), RAG (chia đoạn, lọc phiên bản, RRF), vòng lặp Agent và cơ chế xác nhận (dùng LLM giả lập trả lời định sẵn, không tốn chi phí API), và các script thực nghiệm. Kiểm thử chạm CSDL chạy trong giao dịch rồi hoàn tác, nên không làm bẩn dữ liệu.
+**Kiểm thử tự động** (yêu cầu NF-05). Backend có 745 hàm kiểm thử, chia theo thành phần: nghiệp vụ QLSV (gồm kiểm thử khóa đồng thời với hai kết nối thật), MCP server (gồm kiểm thử từ chối khi thiếu hoặc sai token), RAG (chia đoạn, lọc phiên bản, RRF), vòng lặp Agent và cơ chế xác nhận (dùng LLM giả lập trả lời định sẵn, không tốn chi phí API), và các script thực nghiệm. Kiểm thử chạm CSDL chạy trong giao dịch rồi hoàn tác, nên không làm bẩn dữ liệu.
 
 ## 3.10. Kết chương
 

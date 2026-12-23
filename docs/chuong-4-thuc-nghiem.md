@@ -735,6 +735,13 @@ nhận. Đây là lỗi **ở chỉ dẫn**, không phải ở kiến trúc. B�
 5. Kho hỏi đáp cán bộ khép được vòng "không tìm thấy → cán bộ trả lời → trợ lý trả lời được": 10/12 câu, đều có trích dẫn kho; trang Lỗ hổng phát hiện 12/12 câu. Trợ lý không bám nhầm vào kho (5/5 câu ngoài kho). Thực nghiệm còn phát hiện một lỗi ở chỉ dẫn của system prompt; sửa xong, câu trả lời đúng tăng từ 8/12 lên 10/12 (TN6).
 6. Trên văn bản quy chế thật, tìm kiếm lai và xếp hạng lại cải thiện truy xuất rõ rệt (Hit@1 66% chỉ vector → 70–71% hybrid → 79% có rerank), và lọc phiên bản theo khóa là điều kiện để trả lời đúng cho từng khóa khi có nhiều phiên bản quy chế (Hit@1 54,5% → 90,9% trên văn bản mô phỏng hai phiên bản) (TN1).
 
+**Lỗi phát hiện khi chạy thử toàn hệ thống (23/12/2026).** Hai lỗi dưới đây không lộ ra ở kiểm thử tự động, vì LLM giả lập trong kiểm thử luôn viết đúng định dạng:
+
+- *Trích dẫn viết gộp.* LLM viết `[1, 2]` thay vì `[1][2]`, hậu kiểm không nhận ra nên câu trả lời mất khung nguồn dù nội dung đúng. Đã sửa bằng cách tách trích dẫn gộp trong mã nguồn (mục 3.5.4). Các lượt thực nghiệm trước ngày này đếm trích dẫn bằng cách cũ, nên có thể đếm thiếu.
+- *Danh tính trong câu hỏi gửi cán bộ.* LLM tự ghi họ tên, mã sinh viên vào 4/5 câu hỏi (mục 3.5.5).
+
+Cả hai cùng cho thấy một điều: những gì prompt *yêu cầu* cần có mã nguồn *bảo đảm*.
+
 **Hạn chế:**
 
 - **Ít mô hình, ít lần chạy.** Mô hình chính là Gemini 3.5 Flash-Lite (gói miễn phí); chỉ so thêm một mô hình cục bộ (Qwen2.5 7B, một lượt, mục 4.4.8 và 4.5.5), chưa so với mô hình thương mại lớn vì giới hạn chi phí. TN3 và TN4 với Gemini có hai lượt (23/11 và 25/11), các thực nghiệm khác chạy một đến hai lượt, nên các tỉ lệ có sai số khoảng ±1–2 kịch bản. Hạn mức ngày của gói miễn phí cũng giới hạn số lượt chạy được trong một ngày (mục 4.5.4).
