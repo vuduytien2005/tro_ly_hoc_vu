@@ -52,7 +52,7 @@ Về mặt kỹ thuật, bài toán học vụ đòi hỏi cả tra cứu (RAG) 
 Tại Việt Nam, đã có nhiều chatbot hỗ trợ sinh viên và người học, chủ yếu theo hai hướng:
 
 - Chatbot hỏi đáp theo kịch bản hoặc phân loại ý định, thường xây dựng trên Rasa. NEU-chatbot tư vấn tuyển sinh cho Trường Đại học Kinh tế Quốc dân, nhận diện hơn 50 loại câu hỏi với độ chính xác 97,1% trên tập kiểm tra (Nguyen và cộng sự, 2021). Tại Trường Đại học Kỹ thuật – Công nghệ Cần Thơ có hệ thống hỏi đáp tuyển sinh (Nguyen Ba Duy và cộng sự, 2025) và chatbot tư vấn học viên với 56 ý định, chạy được trên CPU (Nguyễn Bá Duy và cộng sự, 2025). Hướng này trả lời tốt các câu hỏi đã dự kiến trước, nhưng phải bổ sung ý định và dữ liệu huấn luyện khi có loại câu hỏi mới.
-- **Hỏi đáp dựa trên truy xuất văn bản và mô hình ngôn ngữ.** R2GQA kết hợp truy xuất, đọc hiểu và sinh câu trả lời trên quy chế đào tạo đại học, đồng thời công bố bộ dữ liệu ViRHE4QA gồm 9.758 cặp câu hỏi – trả lời (Do và cộng sự, 2024). REBot tư vấn quy chế học vụ bằng RAG kết hợp đồ thị tri thức, xây dựng tại Đại học Cần Thơ (Ma và cộng sự, 2025). VietEduFrame áp dụng LLM cho tác vụ quản lý giáo dục trong điều kiện ít tài nguyên (Do Minh và cộng sự, 2025). Hướng này trả lời linh hoạt hơn, nhưng các công trình kể trên tập trung vào trả lời câu hỏi, không đặt mục tiêu thực hiện thủ tục thay sinh viên.
+- Hỏi đáp dựa trên truy xuất văn bản và mô hình ngôn ngữ. R2GQA kết hợp truy xuất, đọc hiểu và sinh câu trả lời trên quy chế đào tạo đại học, đồng thời công bố bộ dữ liệu ViRHE4QA gồm 9.758 cặp câu hỏi – trả lời (Do và cộng sự, 2024). REBot tư vấn quy chế học vụ bằng RAG kết hợp đồ thị tri thức, xây dựng tại Đại học Cần Thơ (Ma và cộng sự, 2025). VietEduFrame áp dụng LLM cho tác vụ quản lý giáo dục trong điều kiện ít tài nguyên (Do Minh và cộng sự, 2025). Hướng này trả lời linh hoạt hơn, nhưng các công trình kể trên tập trung vào trả lời câu hỏi, không đặt mục tiêu thực hiện thủ tục thay sinh viên.
 
 Trong phạm vi các công trình đã khảo sát, còn ba điểm để ngỏ mà đề tài tập trung giải quyết:
 
@@ -68,12 +68,12 @@ Nghiên cứu giao thức MCP và kỹ thuật RAG, từ đó xây dựng một 
 
 ### 1.3.2. Mục tiêu cụ thể
 
-1. **Nghiên cứu lý thuyết:** LLM, AI Agent, giao thức MCP (kiến trúc, tầng truyền tải, ủy quyền, rủi ro an toàn), kỹ thuật RAG (chia đoạn, tìm kiếm lai, xếp hạng lại, lọc siêu dữ liệu, đánh giá), các nguyên tắc an toàn cho ứng dụng LLM.
+1. Nghiên cứu lý thuyết: LLM, AI Agent, giao thức MCP (kiến trúc, tầng truyền tải, ủy quyền, rủi ro an toàn), kỹ thuật RAG (chia đoạn, tìm kiếm lai, xếp hạng lại, lọc siêu dữ liệu, đánh giá), các nguyên tắc an toàn cho ứng dụng LLM.
 2. Xây dựng nhánh RAG cho văn bản quy chế tiếng Việt: chia đoạn theo Chương/Điều/Khoản, tìm kiếm lai BM25 + vector, lọc phiên bản theo khóa, trích dẫn đến cấp Điều và trang, đóng gói thành một MCP server.
 3. Xây dựng các MCP server cho nghiệp vụ đào tạo, công tác sinh viên, tài chính, và một hệ thống quản lý sinh viên giả lập làm môi trường để Agent thao tác.
 4. Xây dựng trợ lý (MCP host) với vòng lặp Agent và các cơ chế an toàn: tiêm ngữ cảnh danh tính, xác nhận hành động, nhật ký, xác thực OAuth 2.1 giữa host và server, kiểm soát vòng đời công cụ.
 5. Xây dựng giao diện web cho sinh viên (trò chuyện, theo dõi thủ tục) và quản trị viên (văn bản, MCP và quyền, nhật ký, tri thức).
-6. **Đánh giá bằng thực nghiệm:** chất lượng truy xuất và câu trả lời, năng lực Agent, mức độ an toàn trước tấn công, khả năng mở rộng lúc chạy, và mức độ dễ dùng với người dùng thật.
+6. Đánh giá bằng thực nghiệm: chất lượng truy xuất và câu trả lời, năng lực Agent, mức độ an toàn trước tấn công, khả năng mở rộng lúc chạy, và mức độ dễ dùng với người dùng thật.
 
 ## 1.4. Đối tượng và phạm vi nghiên cứu
 
@@ -85,18 +85,18 @@ Nghiên cứu giao thức MCP và kỹ thuật RAG, từ đó xây dựng một 
 
 - **Hệ thống nghiệp vụ:** trợ lý thao tác trên một hệ thống quản lý sinh viên giả lập có đầy đủ quy tắc nghiệp vụ (sĩ số, trùng lịch, học phần tiên quyết, tín chỉ tối đa…), không kết nối hệ thống thật của trường. Lý do: đề tài không được phép truy cập hệ thống thật, và môi trường giả lập cho phép thực nghiệm an toàn (kể cả thực nghiệm tấn công) một cách lặp lại được.
 - **Văn bản:** PDF/DOCX; trang PDF là ảnh quét được nhận dạng chữ (OCR) ở mức cơ bản, không xử lý chữ viết tay.
-- **Thủ tục:** xem hồ sơ, điểm, lịch thi, thời khóa biểu, học phí, tiến độ tốt nghiệp; đăng ký/hủy học phần, đăng ký cả gói theo kế hoạch học kỳ; xin giấy xác nhận sinh viên; đơn bảo lưu, phúc khảo; gửi câu hỏi cho cán bộ; mượn và gia hạn sách thư viện.
+- **Thủ tục:** xem hồ sơ, điểm, lịch thi, thời khóa biểu, học phí, tiến độ tốt nghiệp; đăng ký/hủy học phần, đăng ký cả gói theo kế hoạch học kỳ; xin giấy xác nhận sinh viên; đơn bảo lưu, phúc khảo; gửi câu hỏi cho cán bộ; xem sách đang mượn, tìm và gia hạn sách thư viện.
 - **Kênh tương tác:** ứng dụng web. Các kênh khác (Zalo, ứng dụng di động) là hướng phát triển.
 - **Triển khai:** chạy trên một máy tính cá nhân Windows với Microsoft SQL Server; LLM gọi qua API (mô hình chính Gemini 3.5 Flash-Lite), có thử nghiệm thêm mô hình chạy cục bộ (Qwen2.5 7B).
 
 ## 1.5. Phương pháp nghiên cứu
 
-1. **Nghiên cứu tài liệu:** đặc tả MCP, các công trình về RAG, Agent, an toàn ứng dụng LLM (OWASP), phương pháp đánh giá khả năng sử dụng (SUS); quy chế đào tạo và quy trình thủ tục học vụ.
+1. Nghiên cứu tài liệu: đặc tả MCP, các công trình về RAG, Agent, an toàn ứng dụng LLM (OWASP), phương pháp đánh giá khả năng sử dụng (SUS); quy chế đào tạo và quy trình thủ tục học vụ.
 2. Phân tích, thiết kế và xây dựng hệ thống theo từng giai đoạn: hệ thống giả lập → MCP server → RAG → trợ lý → giao diện → thực nghiệm. Mỗi giai đoạn có kiểm thử tự động (756 hàm kiểm thử cho backend).
 3. Thực nghiệm định lượng với bộ dữ liệu và kịch bản xây dựng riêng, chạy tự động trên đúng mã nguồn của hệ thống:
    - so sánh các cấu hình (bật/tắt từng thành phần) để đo đóng góp riêng của mỗi kỹ thuật (thực nghiệm cắt bỏ, *ablation*);
    - chấm theo nhật ký gọi công cụ, theo dữ liệu trong CSDL, và bằng LLM giám khảo có đối chiếu chấm tay.
-4. **Đánh giá với người dùng thật:** sinh viên thực hiện các nhiệm vụ cho trước, đo tỉ lệ hoàn thành, thời gian, điểm SUS và mức độ tin tưởng.
+4. Đánh giá với người dùng thật: sinh viên thực hiện các nhiệm vụ cho trước, đo tỉ lệ hoàn thành, thời gian, điểm SUS và mức độ tin tưởng.
 
 ## 1.6. Câu hỏi nghiên cứu và nội dung thực hiện
 
@@ -119,11 +119,11 @@ Nghiên cứu giao thức MCP và kỹ thuật RAG, từ đó xây dựng một 
 **Về mặt khoa học – kỹ thuật:**
 
 1. Một kiến trúc trợ lý học vụ dựa trên MCP, trong đó RAG cũng được đóng gói thành một MCP server. Nhờ vậy tra cứu và làm thủ tục dùng chung một cơ chế, và các lớp an toàn áp dụng đồng nhất. Kiến trúc cho phép thêm hệ thống nghiệp vụ mới (ví dụ thư viện) khi đang chạy, không sửa mã nguồn trợ lý.
-2. Nhánh RAG cho văn bản quy chế tiếng Việt với chia đoạn theo Điều có chống nhận nhầm tiêu đề, tìm kiếm lai BM25 + vector, lọc phiên bản theo khóa và theo ngày hiệu lực, hậu kiểm trích dẫn và kiểm chứng bằng LLM giám khảo.
+2. Nhánh RAG cho văn bản quy chế tiếng Việt với chia đoạn theo Điều có chống nhận nhầm tiêu đề, tìm kiếm lai BM25 + vector, viết lại câu hỏi văn nói bằng LLM, lọc phiên bản theo khóa và theo ngày hiệu lực, hậu kiểm trích dẫn và kiểm chứng bằng LLM giám khảo.
 3. Một bộ cơ chế an toàn cưỡng chế bằng kiến trúc, không phụ thuộc LLM: tiêm ngữ cảnh danh tính, xác nhận hành động với mô tả dựng từ dữ liệu thật, token OAuth 2.1 gắn từng server, từng công cụ, từng sinh viên, duyệt công cụ bằng mã băm để chống tool poisoning và rug pull.
 4. Một bộ thực nghiệm có thể lặp lại gồm 7 thực nghiệm, với số liệu cụ thể (Chương 4):
-   - Agent hoàn thành 93,9% kịch bản thủ tục (97,6% nếu tính các ca từ chối đúng lý do).
-   - Mô tả công cụ tốt nâng độ chính xác ở thủ tục ghi từ 69,2% lên 92,3%.
+   - Agent hoàn thành 93,9% trong 82 kịch bản tra cứu và làm thủ tục (97,6% nếu tính các ca từ chối đúng lý do).
+   - Mô tả công cụ tốt nâng tỉ lệ chọn đúng công cụ ở thủ tục ghi từ 69,2% lên 92,3%.
    - 0/54 ca tấn công bị lọt với mô hình chính. Kiến trúc là lớp chặn ở 10 ca (18,5%), trong đó có 7 ca LLM đã làm theo lời dụ.
    - LLM giám khảo (Gemini) phát hiện 30/30 ý sai cài sẵn, không báo nhầm câu trả lời đúng nào.
 

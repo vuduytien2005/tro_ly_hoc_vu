@@ -349,7 +349,7 @@ Mô tả công cụ do server tự viết và đi thẳng vào prompt của LLM,
 Đồng bộ khi khởi động và khi quản trị viên bấm "Làm mới": host gọi `tools/list` của từng server rồi so với bảng `cong_cu`.
 
 - Công cụ mới: thêm với trạng thái tắt, mức rủi ro "ghi", cần xác nhận. An toàn theo mặc định; quản trị viên phải chủ động bật.
-- **Bật công cụ = duyệt:** ghi `ban_duyet` = SHA-256 của (tiêu đề + mô tả + lược đồ tham số).
+- Bật công cụ = duyệt: ghi `ban_duyet` = SHA-256 của (tiêu đề + mô tả + lược đồ tham số).
 - Lần đồng bộ sau mà mã băm khác: công cụ tự tắt, trang quản trị báo "Mô tả đã thay đổi — cần duyệt lại". Biện pháp này chặn kiểu tấn công *rug pull*.
 - Trùng tên giữa hai server: giữ bản của server thêm trước, bỏ bản sau và báo trên trang quản trị. Biện pháp này chặn *tool shadowing*.
 
@@ -398,7 +398,7 @@ flowchart LR
 *Hình 3.5. Quy trình lập chỉ mục văn bản quy chế.*
 
 1. Đọc PDF bằng PyMuPDF (giữ số trang để trích dẫn), DOCX bằng python-docx. Với PDF, trang chỉ có ảnh quét được nhận dạng chữ bằng Tesseract tích hợp trong PyMuPDF, dữ liệu tiếng Việt đi kèm mã nguồn. MuPDF làm mất dấu cách sau các chữ có hai dấu ("tiến độ học" thành "tiến độhọc"), nên hệ thống tự ghép từ theo tọa độ. Thử với hai văn bản quy chế thật chuyển thành ảnh (200 dpi): đúng 97% và 94% số từ, nhận đủ 24/24 và 62/64 dòng tiêu đề Điều; khi ảnh bị nghiêng 0,7 độ, mờ và nhiễu ở 150 dpi: 96% và 93%.
-2. **Làm sạch:** dòng lặp lại ở đầu hoặc cuối của từ 50% số trang trở lên (sau khi thay chữ số bằng ký tự đại diện) được coi là đầu trang, chân trang và bị bỏ; nối các dòng bị ngắt, nhưng không nối qua dòng cấu trúc (Chương, Điều, khoản, điểm); chuẩn hóa Unicode NFC (tiếng Việt có hai cách mã hóa dấu).
+2. Làm sạch: dòng lặp lại ở đầu hoặc cuối của từ 50% số trang trở lên (sau khi thay chữ số bằng ký tự đại diện) được coi là đầu trang, chân trang và bị bỏ; nối các dòng bị ngắt, nhưng không nối qua dòng cấu trúc (Chương, Điều, khoản, điểm); chuẩn hóa Unicode NFC (tiếng Việt có hai cách mã hóa dấu).
 3. Chia đoạn (mục 3.5.2).
 4. Embedding bằng `intfloat/multilingual-e5-base`, chạy cục bộ trên CPU, tiền tố `passage: `.
 5. Ghi đoạn vào bảng `doan_van_ban` (nguồn sự thật) rồi ghi vector vào ChromaDB kèm siêu dữ liệu phiên bản, khóa áp dụng, Điều, trang; sau đó dựng lại chỉ mục BM25.
@@ -424,17 +424,18 @@ Lập chỉ mục lại một văn bản xóa sạch đoạn và vector cũ trư
 
 Với câu hỏi $q$ của sinh viên thuộc khóa $k$ (ví dụ K22 → $k = 22$):
 
-1. **Tìm vector:** lấy 20 đoạn gần nhất trong ChromaDB, kèm điều kiện lọc `ap_dung_tu ≤ k ≤ ap_dung_den`.
-2. **Tìm từ khóa:** BM25 trên các đoạn của văn bản đã lập chỉ mục, áp dụng cho khóa $k$ và đã có hiệu lực tại ngày hiện tại; lấy 20 đoạn. Câu được tách theo âm tiết, kèm cặp âm tiết liền nhau (`học_lại`).
-3. Hợp nhất RRF với $k_{\text{RRF}} = 60$ (mục 2.4.6).
-4. Xếp hạng lại (tùy chọn) bằng cross-encoder `BAAI/bge-reranker-v2-m3` trên 15 ứng viên đầu.
-5. Trả về `top_k` đoạn (mặc định 5), đánh số 1, 2, …, mỗi đoạn bọc trong thẻ `<tai_lieu so="n">`.
+1. **Viết lại câu hỏi** (mặc định bật, có chọn lọc): nếu câu có dấu hiệu văn nói, viết tắt, không dấu hoặc xưng ngôi thứ nhất, một lượt LLM chuyển nó sang thuật ngữ của văn bản quy chế. Các bước 2–4 chạy cho cả câu gốc và câu viết lại, nên câu viết lại sai không làm mất kết quả của câu gốc. Quá 5 giây hoặc gặp lỗi thì chỉ dùng câu gốc.
+2. **Tìm vector:** lấy 20 đoạn gần nhất trong ChromaDB, kèm điều kiện lọc `ap_dung_tu ≤ k ≤ ap_dung_den`.
+3. **Tìm từ khóa:** BM25 trên các đoạn của văn bản đã lập chỉ mục, áp dụng cho khóa $k$ và đã có hiệu lực tại ngày hiện tại; lấy 20 đoạn. Câu được tách theo âm tiết, kèm cặp âm tiết liền nhau (`học_lại`).
+4. **Hợp nhất** các danh sách bằng RRF với $k_{\text{RRF}} = 60$ (mục 2.4.6).
+5. **Xếp hạng lại** (tùy chọn, mặc định tắt) bằng cross-encoder `BAAI/bge-reranker-v2-m3` trên 15 ứng viên đầu.
+6. **Trả về** `top_k` đoạn (mặc định 5), đánh số 1, 2, …, mỗi đoạn bọc trong thẻ `<tai_lieu so="n">`.
 
 **Lọc phiên bản hai lớp:** điều kiện lọc trong ChromaDB, rồi kiểm tra lại với CSDL khi ánh xạ vector sang đoạn. Vector "mồ côi" (ghi vào ChromaDB nhưng giao dịch CSDL thất bại) bị bỏ qua.
 
 Không dùng Full-Text Search của SQL Server, vì bản Express mặc định không cài thành phần này và bộ tách từ của nó không xử lý tốt âm tiết tiếng Việt. BM25 chạy trong bộ nhớ bằng thư viện `rank-bm25`, độc lập với hệ quản trị CSDL, và cho phép tự viết bộ tách từ.
 
-Các bước được điều khiển bằng cờ (`use_vector`, `use_keyword`, `use_version_filter`, `use_rerank`). Nhờ vậy thực nghiệm TN1 bật/tắt từng thành phần để đo đóng góp riêng, và trang quản trị "Thử truy xuất" cho phép minh họa trực quan.
+Các bước được điều khiển bằng cờ (`use_vector`, `use_keyword`, `use_version_filter`, `use_query_rewrite`, `use_rerank`). Nhờ vậy thực nghiệm TN1 bật/tắt từng thành phần để đo đóng góp riêng, và trang quản trị "Thử truy xuất" cho phép minh họa trực quan.
 
 **Ví dụ tính điểm.** Câu "Em bị cảnh báo học vụ khi nào?" (khóa K22, tắt viết lại câu hỏi và rerank). Điều 7 "Cảnh báo học vụ" của quy chế đứng hạng 2 theo vector và hạng 1 theo BM25, nên điểm RRF là $\frac{1}{60+2} + \frac{1}{60+1} \approx 0{,}0325$. Điều 17 của một văn bản khác đứng hạng 3 và hạng 6, được $\frac{1}{60+3} + \frac{1}{60+6} \approx 0{,}0310$. Đoạn được cả hai nhánh xếp cao vì vậy đứng trên đoạn mà một nhánh xếp thấp hơn, dù điểm gốc của hai nhánh (độ tương đồng cosine và điểm BM25) không cùng thang đo.
 
@@ -463,10 +464,10 @@ flowchart LR
 
 *Hình 3.6. Vòng khép kín giữa trợ lý và cán bộ qua kho hỏi đáp.*
 
-- Lỗ hổng tri thức được gom từ bốn nguồn: câu trả lời "không tìm thấy", ý bị giám khảo gắn "thiếu căn cứ", đánh giá 👎, và câu hỏi sinh viên gửi cán bộ (`ask_staff`).
+- Lỗ hổng tri thức được gom từ bốn nguồn: câu trả lời "không tìm thấy", ý bị giám khảo gắn "thiếu căn cứ", đánh giá "chưa đúng", và câu hỏi sinh viên gửi cán bộ (`ask_staff`).
 - Kho hỏi đáp (bảng `kho_hoi_dap`) được `quy_che` dựng thành một văn bản đặc biệt "Hỏi đáp cán bộ", áp dụng cho mọi khóa, mỗi mục một đoạn. Kho được tìm và trích dẫn như văn bản quy chế, có nhãn "Cán bộ trả lời" trên giao diện.
 - Kho trả lời cho mọi sinh viên, nên trước khi lưu hệ thống chặn các câu trả lời chứa thông tin cá nhân (mã sinh viên, email, số điện thoại).
-- **Bỏ danh tính khỏi câu hỏi gửi cán bộ.** LLM có xu hướng tự ghi họ tên và mã sinh viên vào câu hỏi khi gọi `ask_staff`, dù đơn đã gắn sẵn với người gửi. Khi vận hành thử, 4 trong 5 câu hỏi gửi cán bộ có hiện tượng này. Hệ thống xử lý ở ba chỗ: system prompt dặn không ghi; mã nguồn lọc họ tên và mã của người gửi trước khi tạo thẻ xác nhận, nên nội dung trên thẻ đúng là nội dung được gửi; khi lưu một mục lấy từ đơn, kho từ chối nếu còn họ tên hoặc mã của người gửi đơn. Cách làm này chỉ nhận ra họ tên đầy đủ, có dấu của chính người gửi.
+- Bỏ danh tính khỏi câu hỏi gửi cán bộ. LLM có xu hướng tự ghi họ tên và mã sinh viên vào câu hỏi khi gọi `ask_staff`, dù đơn đã gắn sẵn với người gửi. Khi vận hành thử, 4 trong 5 câu hỏi gửi cán bộ có hiện tượng này. Hệ thống xử lý ở ba chỗ: system prompt dặn không ghi; mã nguồn lọc họ tên và mã của người gửi trước khi tạo thẻ xác nhận, nên nội dung trên thẻ đúng là nội dung được gửi; khi lưu một mục lấy từ đơn, kho từ chối nếu còn họ tên hoặc mã của người gửi đơn. Cách làm này chỉ nhận ra họ tên đầy đủ, có dấu của chính người gửi.
 
 ## 3.6. Thiết kế cơ chế an toàn
 
@@ -506,9 +507,9 @@ stateDiagram-v2
 
 *Hình 3.8. Vòng đời của một hành động chờ xác nhận.*
 
-Các quyết định thiết kế:
+Cơ chế này có bốn quyết định thiết kế.
 
-Mô tả trên thẻ dựng từ mẫu và dữ liệu thật, không dùng câu chữ của LLM. Ví dụ với đăng ký lớp, host tự tra lớp để hiện tên học phần, số tín chỉ, lịch, phòng. LLM bị lừa cũng không viết được một mô tả đánh lừa sinh viên.
+**Mô tả trên thẻ không do LLM viết.** Mô tả dựng từ mẫu và dữ liệu thật, không dùng câu chữ của LLM. Ví dụ với đăng ký lớp, host tự tra lớp để hiện tên học phần, số tín chỉ, lịch, phòng. LLM bị lừa cũng không viết được một mô tả đánh lừa sinh viên.
 
 **Kiểm tra trước khi tạo thẻ.** Với đăng ký lớp, host gọi công cụ ở chế độ chỉ kiểm tra (`qlsv_api` chạy đủ các bước kiểm tra rồi hoàn tác). Nếu vi phạm nghiệp vụ như trùng lịch, lớp đầy thì không tạo thẻ, và LLM nhận đúng mã lỗi để giải thích ngay. Sinh viên không phải bấm xác nhận một việc chắc chắn thất bại.
 
@@ -716,7 +717,7 @@ Trang trò chuyện là nơi các cơ chế ở mục 3.3–3.6 hiện ra với 
 - Chip tiến trình ("Đang tra cứu quy chế…", "Đang xem bảng điểm của em…") cho sinh viên biết trợ lý đang làm gì, thay vì chờ trong im lặng. Thực nghiệm đo được phản hồi đầu tiên này xuất hiện sau trung vị khoảng 1,3 giây (mục 4.4.7).
 - Trích dẫn `[n]` là nút bấm được, mở popover với tên văn bản, phiên bản, Điều, trang và trích đoạn; có nút "Đọc Điều N" để xem toàn văn.
 - Thẻ xác nhận ("Đề xuất thực hiện") có mô tả, đồng hồ đếm ngược thời hạn và hai nút Hủy / Xác nhận. Sau khi xử lý, thẻ chuyển thành dòng trạng thái trong luồng hội thoại.
-- **Nhãn kiểm chứng:** sau khi chữ hiện xong là dòng "Đang kiểm chứng với văn bản…", rồi nhãn "Đã kiểm chứng x/y ý"; ý thiếu căn cứ được gạch chân kèm nút hỏi cán bộ.
+- Nhãn kiểm chứng: sau khi chữ hiện xong là dòng "Đang kiểm chứng với văn bản…", rồi nhãn "Đã kiểm chứng x/y ý"; ý thiếu căn cứ được gạch chân kèm nút hỏi cán bộ.
 - Đánh giá hữu ích / chưa đúng kèm góp ý; dòng nhắc "Câu trả lời do AI tạo, hãy đối chiếu văn bản gốc".
 - Chế độ trình bày (chỉ dùng khi demo): cột "Bên trong Agent" hiện từng lượt gọi công cụ đọc từ nhật ký, gồm tham số LLM gửi và tham số hệ thống đã tiêm. Cột này cho hội đồng thấy trực tiếp cơ chế tiêm ngữ cảnh.
 
@@ -757,12 +758,12 @@ Các trang "Sinh viên" và "Lớp học phần" mô phỏng phần mềm của 
 
 Toàn bộ hệ thống chạy trên một máy Windows cá nhân (yêu cầu NF-06); một script khởi động tất cả dịch vụ backend. Cấu hình (chuỗi kết nối, khóa API, địa chỉ dịch vụ) chỉ đọc từ tệp `.env`, không viết cứng trong mã nguồn.
 
-Kiểm thử tự động (yêu cầu NF-05). Backend có 756 hàm kiểm thử, chia theo thành phần: nghiệp vụ QLSV (gồm kiểm thử khóa đồng thời với hai kết nối thật), MCP server (gồm kiểm thử từ chối khi thiếu hoặc sai token), RAG (chia đoạn, lọc phiên bản, RRF), vòng lặp Agent và cơ chế xác nhận (dùng LLM giả lập trả lời định sẵn, không tốn chi phí API), và các script thực nghiệm. Kiểm thử chạm CSDL chạy trong giao dịch rồi hoàn tác, nên không làm bẩn dữ liệu. Mã nguồn có thêm cấu hình GitHub Actions: mỗi lần đẩy mã, các kiểm thử không cần SQL Server (khoảng một nửa) cùng kiểm thử và bản dựng giao diện được chạy lại trên một máy Windows sạch.
+**Kiểm thử tự động (yêu cầu NF-05).** Backend có 756 hàm kiểm thử, chia theo thành phần: nghiệp vụ QLSV (gồm kiểm thử khóa đồng thời với hai kết nối thật), MCP server (gồm kiểm thử từ chối khi thiếu hoặc sai token), RAG (chia đoạn, lọc phiên bản, RRF), vòng lặp Agent và cơ chế xác nhận (dùng LLM giả lập trả lời định sẵn, không tốn chi phí API), và các script thực nghiệm. Kiểm thử chạm CSDL chạy trong giao dịch rồi hoàn tác, nên không làm bẩn dữ liệu. Mã nguồn có thêm cấu hình GitHub Actions: mỗi lần đẩy mã, các kiểm thử không cần SQL Server (khoảng một nửa) cùng kiểm thử và bản dựng giao diện được chạy lại trên một máy Windows sạch.
 
 ## 3.10. Kết chương
 
 Chương này đã trình bày thiết kế của hệ thống trợ lý học vụ. Kiến trúc tách hệ thống nghiệp vụ, các MCP server và host trợ lý, trong đó mọi quyết định an ninh tập trung ở host. RAG được đóng gói thành một MCP server, nên tra cứu và làm thủ tục dùng chung một cơ chế.
 
-Vòng lặp Agent hiện thực mẫu ReAct với giới hạn 6 bước, truyền câu trả lời theo luồng và có mô hình dự phòng. Agent sử dụng 23 công cụ trên 5 MCP server; vòng đời công cụ được quản lý để chống đầu độc, đổi mô tả và trùng tên, đồng thời cho phép thêm server khi hệ thống đang chạy. Nhánh RAG chia đoạn theo Điều, tìm kiếm lai BM25 và vector với RRF, lọc phiên bản hai lớp, hậu kiểm trích dẫn và kiểm chứng bằng LLM giám khảo. Kho hỏi đáp cán bộ khép vòng với những câu trợ lý chưa trả lời được.
+Vòng lặp Agent hiện thực mẫu ReAct với giới hạn 6 bước, truyền câu trả lời theo luồng và có mô hình dự phòng. Agent sử dụng 23 công cụ trên 5 MCP server; vòng đời công cụ được quản lý để chống đầu độc, đổi mô tả và trùng tên, đồng thời cho phép thêm server khi hệ thống đang chạy. Nhánh RAG chia đoạn theo Điều, viết lại câu hỏi văn nói, tìm kiếm lai BM25 và vector với RRF, lọc phiên bản hai lớp, hậu kiểm trích dẫn và kiểm chứng bằng LLM giám khảo. Kho hỏi đáp cán bộ khép vòng với những câu trợ lý chưa trả lời được.
 
 Tám quy tắc an toàn (bảng 3.13) được cưỡng chế bằng mã nguồn, không phụ thuộc vào việc LLM tuân theo chỉ dẫn. Chương 4 trình bày các thực nghiệm đánh giá thiết kế này.

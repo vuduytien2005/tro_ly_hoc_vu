@@ -318,6 +318,7 @@ Bảng 2.5 tóm tắt các kỹ thuật RAG được dùng và lý do. Thực ng
 | Embedding | `intfloat/multilingual-e5-base`, chạy cục bộ; so sánh với `BAAI/bge-m3` | Hỗ trợ tiếng Việt, chạy được trên CPU, dữ liệu không rời máy (mục 2.4.4) |
 | Chỉ mục vector | ChromaDB (chế độ lưu trên đĩa, dùng HNSW) | Không cần dựng máy chủ riêng |
 | Từ khóa | BM25 (`rank-bm25`), tách theo âm tiết kèm bigram | Bắt số hiệu, thuật ngữ; không phụ thuộc Full-Text Search của SQL Server (mục 2.4.5) |
+| Viết lại câu hỏi | LLM chuyển câu văn nói, viết tắt sang thuật ngữ quy chế; tìm bằng cả câu gốc và câu viết lại | Bù cho câu diễn đạt khác văn bản (mục 3.5.3, mục 4.2.2) |
 | Hợp nhất | RRF, $k = 60$ | Không cần chuẩn hóa điểm (mục 2.4.6) |
 | Xếp hạng lại | Cross-encoder `BAAI/bge-reranker-v2-m3` (tùy chọn) | Tăng độ chính xác ở đầu danh sách (mục 2.4.7) |
 | Lọc | Theo khóa áp dụng và ngày hiệu lực, ở cả nhánh vector và BM25 | Trả đúng phiên bản quy chế của sinh viên (mục 2.4.8) |

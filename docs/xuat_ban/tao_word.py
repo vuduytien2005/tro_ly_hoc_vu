@@ -84,6 +84,8 @@ class Builder:
         self.doc = Document()
         self.size = size
         self.line = line
+        self.text_w: float = TEXT_W
+        self.cell_size: float | None = None  # None = theo số cột
         self.math: dict[str, str] = json.loads((FIGURES / "cong_thuc.json").read_text("utf-8"))
         self.missing: list[str] = []
         self.list_ids = 0
@@ -246,13 +248,26 @@ class Builder:
     def table(self, rows: list[list[str]], aligns: list[str]) -> None:
         n = len(rows[0])
         rows = [(r + [""] * n)[:n] for r in rows]
-        size = 11 if n <= 5 else 10 if n <= 7 else 8.5
+        size = self.cell_size or (11 if n <= 5 else 10 if n <= 7 else 8.5)
         plain = [[re.sub(r"[*`$]", "", c) for c in r] for r in rows]
         need = [max(max((len(w) for w in r[i].split()), default=1) for r in plain) for i in range(n)]
         weight = [
             max(need[i] * 1.15, min(38, sum(len(r[i]) for r in plain) / len(plain) * 0.8 + 3), 4) for i in range(n)
         ]
-        widths = [TEXT_W * w / sum(weight) for w in weight]
+        # Bề rộng tối thiểu để không ngắt giữa chữ: mọi chữ ở tiêu đề, và chữ tới 14 ký tự trong thân bảng
+        char = 0.0195 * size
+        least = [
+            max(max(len(w) * (1.12 if k == 0 else 1.0) for w in r[i].split() if k == 0 or len(w) <= 14) * char
+                if any(k == 0 or len(w) <= 14 for w in r[i].split()) else 0
+                for k, r in enumerate(plain)) + 0.45
+            for i in range(n)
+        ]
+        spare = self.text_w - sum(least)
+        if spare > 0:
+            extra = [max(self.text_w * w / sum(weight) - m, 0) for w, m in zip(weight, least, strict=True)]
+            widths = [m + spare * e / (sum(extra) or 1) for m, e in zip(least, extra, strict=True)]
+        else:
+            widths = [self.text_w * m / sum(least) for m in least]
         t = self.doc.add_table(rows=len(rows), cols=n, style="Table Grid")
         t.alignment, t.autofit = WD_TABLE_ALIGNMENT.CENTER, False
         for i, row in enumerate(rows):
@@ -483,7 +498,9 @@ def thesis(out: Path) -> list[str]:
         ("DANH MỤC BẢNG", 'TOC \\h \\z \\t "Chú thích bảng,1"'),
     ):
         b.markdown(f"## {title}", front=True)
-        field(b.doc.add_paragraph(), code, "Nhấn Ctrl+A rồi F9 để cập nhật.")
+        p = b.doc.add_paragraph()
+        p.paragraph_format.space_after, p.paragraph_format.line_spacing = Pt(0), Pt(1)  # đoạn cuối mục lục, tránh trang trắng
+        field(p, code, "Nhấn Ctrl+A rồi F9 để cập nhật.")
     b.markdown(parts["DANH MỤC TỪ VIẾT TẮT"], front=True)
     b.footer(b.doc.add_section(WD_SECTION.NEW_PAGE), "decimal", 1)
     for name in CHAPTERS:
@@ -517,10 +534,27 @@ def manual(out: Path) -> list[str]:
     return b.missing
 
 
+def cue_card(out: Path) -> list[str]:
+    """Tờ cầm tay khi demo: một trang A4 ngang, lề hẹp."""
+    b = Builder(size=12, line=1.0)
+    s = b.doc.sections[0]
+    b._page(s, landscape=True)
+    s.left_margin = s.right_margin = Cm(1.2)
+    s.top_margin = s.bottom_margin = Cm(0.9)
+    b.text_w, b.cell_size = 27.3, 12
+    b.doc.styles["Normal"].paragraph_format.space_after = Pt(3)
+    b.markdown((DOCS / "the-cam-tay-demo.md").read_text("utf-8"))
+    b.doc.core_properties.title = "Tờ cầm tay khi demo"
+    b.doc.core_properties.author = ""
+    b.doc.save(str(out))
+    return b.missing
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--phieu", action="store_true", help="xuất phiếu người tham gia TN7")
     parser.add_argument("--so-tay", action="store_true", help="xuất sổ tay cài đặt và sử dụng")
+    parser.add_argument("--the-demo", action="store_true", help="xuất tờ cầm tay khi demo")
     parser.add_argument("--ra", type=Path, help="đường dẫn file .docx")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
@@ -530,6 +564,9 @@ def main() -> int:
     elif args.so_tay:
         out = args.ra or HERE / "so_tay.docx"
         missing = manual(out)
+    elif args.the_demo:
+        out = args.ra or HERE / "the_cam_tay_demo.docx"
+        missing = cue_card(out)
     else:
         out = args.ra or HERE / "khoa_luan.docx"
         missing = thesis(out)

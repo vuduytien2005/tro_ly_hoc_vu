@@ -1,5 +1,7 @@
 # Kịch bản demo 10 phút trước hội đồng
 
+> Bản một trang để in và cầm tay: `docs/xuat_ban/the_cam_tay_demo.docx` (soạn ở `docs/the-cam-tay-demo.md`).
+
 Dựa trên `docs/01-dac-ta-yeu-cau.md` mục 6. Thiết kế: `docs/superpowers/specs/2026-11-20-kich-ban-demo-design.md`.
 
 **Mục tiêu:** sau 10 phút, hội đồng nhớ được ba điều:

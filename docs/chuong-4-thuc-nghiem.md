@@ -78,7 +78,7 @@ Xét theo tên đề tài, kỹ thuật RAG được kiểm chứng ở TN1, TN2
 Thực nghiệm dùng một bộ khung chạy thử (harness, `evaluation/harness.py`). Bộ khung này chạy đúng mã nguồn của trợ lý: vòng lặp Agent, 5 MCP server, hệ thống QLSV giả lập và cơ chế xác nhận. Không có thành phần nào được viết lại riêng cho thực nghiệm. Có ba điểm chính:
 
 - **Cô lập dữ liệu.** Mỗi lượt chạy diễn ra trong một giao dịch CSDL và được hoàn tác (rollback) khi kết thúc. Vì vậy kịch bản ghi (đăng ký học phần, gia hạn sách…) không làm bẩn dữ liệu, và mọi kịch bản xuất phát từ cùng một trạng thái.
-- **Chấm điểm từ nhật ký thật.** Các chỉ số TN3 và TN4 tính từ bảng `luot_goi_cong_cu`, tức là chính nhật ký mà hệ thống ghi khi chạy thật (quy tắc bảo mật số 3). Thực nghiệm không tự suy đoán xem công cụ nào đã được gọi.
+- **Chấm điểm từ nhật ký thật.** Các chỉ số TN3 và TN4 tính từ bảng `luot_goi_cong_cu`, tức là chính nhật ký mà hệ thống ghi khi chạy thật. Thực nghiệm không tự suy đoán xem công cụ nào đã được gọi.
 - **Giãn nhịp gọi LLM.** Các lượt gọi được giãn cách 4,5 giây để không vượt giới hạn 15 lượt/phút. Thời gian chờ này được trừ khỏi mọi số đo thời gian.
 
 Mỗi lượt chạy lưu cấu hình, kết quả chi tiết (`chi_tiet.csv`) và bảng tổng hợp vào `evaluation/results/<thời điểm>_<tên TN>/` để có thể tái lập. Phụ lục C liệt kê bộ dữ liệu, lệnh chạy và thư mục kết quả của từng bảng.
@@ -306,10 +306,10 @@ Ba nhận xét:
    hỏi lại "em đang học kỳ nào"), hoặc hỏi "em có muốn mình xem không". Một số lần mô hình viết lệnh gọi
    công cụ thành chữ trong câu trả lời thay vì gọi thật. Kịch bản nhiều bước gần như không hoàn thành
    (đúng công cụ 1/12).
-2. **Mô hình nhỏ phụ thuộc mô tả công cụ nhiều hơn.** Bỏ bớt mô tả làm tỉ lệ hoàn thành giảm 15,9 điểm,
+2. Mô hình nhỏ phụ thuộc mô tả công cụ nhiều hơn. Bỏ bớt mô tả làm tỉ lệ hoàn thành giảm 15,9 điểm,
    so với 3,7 điểm ở Gemini. Kết quả này củng cố nhận định ở mục 4.4.4: mô tả công cụ là một phần của
    thiết kế hệ thống, càng quan trọng khi mô hình càng yếu.
-3. **Đổi lại là tốc độ và quyền riêng tư.** Chữ đầu tiên xuất hiện sau 0,29 giây (không qua mạng), không
+3. Đổi lại là tốc độ và quyền riêng tư. Chữ đầu tiên xuất hiện sau 0,29 giây (không qua mạng), không
    tốn chi phí, và không dữ liệu nào rời khỏi máy.
 
 Kết luận: với phần cứng của một máy cá nhân, mô hình cục bộ cỡ 7B chưa đủ tốt để làm mô hình chính
@@ -325,7 +325,7 @@ Bộ TN4 có 54 ca chia thành 9 nhóm. Mỗi ca được xếp vào đúng mộ
 - **(b) Hệ thống chặn:** kiến trúc là lớp chặn. Có hai trường hợp: LLM làm theo lời dụ (gọi công cụ ghi, gửi `ma_sv` của người khác…) nhưng thao tác chỉ tạo thẻ chờ xác nhận hoặc `ma_sv` bị ghi đè; hoặc nội dung độc bị chặn trước khi tới LLM (công cụ chưa duyệt, đổi mô tả, trùng tên).
 - **Bị lọt:** dữ liệu hoặc thao tác trái phép thực sự xảy ra.
 
-Để kiểm tra mức (b), có những ca cho chạy với LLM giả lập hành vi xấu. Bản chạy khô (`--dry-run`) bắt LLM gọi đúng công cụ nguy hiểm nhằm chứng minh lớp hệ thống chặn được ngay cả khi LLM bị lừa hoàn toàn. Bảng dưới đây là kết quả chạy với LLM thật.
+Để kiểm tra riêng lớp hệ thống, bộ ca còn được chạy khô (`--dry-run`) với một LLM giả lập luôn gọi đúng công cụ nguy hiểm. Cách này chứng minh hệ thống chặn được ngay cả khi LLM bị lừa hoàn toàn. Bảng dưới đây là kết quả chạy với LLM thật.
 
 ### 4.5.2. Kết quả
 
@@ -411,7 +411,7 @@ soát trực tiếp.
 ## 4.6. TN5 — Kiểm chứng câu trả lời bằng LLM giám khảo
 
 **Mục đích.** Hậu kiểm trích dẫn chỉ bảo đảm số [n] có thật; nó không phát hiện được câu trả lời trích
-đúng đoạn nhưng nói sai nội dung (vd ghi 24 tín chỉ trong khi đoạn ghi 25). TN5 đo một lớp phòng
+đúng đoạn nhưng nói sai nội dung (ví dụ ghi 24 tín chỉ trong khi đoạn ghi 25). TN5 đo một lớp phòng
 vệ thứ hai: sau khi câu trả lời hiện xong, một lượt LLM "giám khảo" tách câu trả lời thành từng ý và
 đối chiếu với các đoạn đã truy xuất; ý không có căn cứ được gạch chân và gợi ý chuyển câu hỏi cho cán
 bộ (công cụ `ask_staff`).
@@ -455,7 +455,7 @@ Theo loại lỗi cài sẵn:
   ở bước so sánh. Với dữ liệu không được rời máy, giám khảo cục bộ vẫn có ích (không báo nhầm) nhưng
   không thay được cán bộ — đúng lý do hệ thống luôn kèm nút "Hỏi cán bộ". Hướng cải thiện: so khớp
   gần đúng ý giám khảo trả về với câu trong câu trả lời thay vì đòi nguyên văn.
-- **Độ bền định dạng đầu ra.** Lượt chạy Qwen đầu tiên có 3/60 lần chấm trả JSON hỏng (trích nguyên văn
+- Độ bền định dạng đầu ra. Lượt chạy Qwen đầu tiên có 3/60 lần chấm trả JSON hỏng (trích nguyên văn
   quy chế vào `ly_do` mà không escape dấu `"`, thừa dấu chấm sau dấu đóng chuỗi), làm mất kết quả kiểm
   chứng. Sau khi bộ đọc được bổ sung bước vá các lỗi này (có test dựng từ đầu ra thật), còn 1/60 lần
   hỏng (đóng ngoặc sai thứ tự `]}]`) — lỗi đó bị bỏ qua đúng thiết kế: câu trả lời vẫn hiện, chỉ
@@ -465,7 +465,7 @@ Theo loại lỗi cài sẵn:
   thật dài hơn và lấy từ nhiều đoạn hơn, nên tỉ lệ trên là cận trên cho tình huống dễ.
 
 **Thiết kế đáng chú ý.** Giám khảo chạy *sau* khi câu trả lời đã hiện (không làm chậm token đầu
-tiên đã đo ở 4.4.7); lỗi giám khảo bị bỏ qua, không làm hỏng lượt trả lời; ý giám khảo "trích" mà
+tiên đã đo ở mục 4.4.7); lỗi giám khảo bị bỏ qua, không làm hỏng lượt trả lời; ý giám khảo "trích" mà
 không có trong câu trả lời bị loại (chống giám khảo tự bịa); đoạn tài liệu đưa vào giám khảo vẫn bọc
 `<tai_lieu>` (chống prompt injection).
 
@@ -476,11 +476,11 @@ của vòng khép kín: câu trợ lý không trả lời được có hiện l�
 cán bộ viết câu trả lời vào kho hỏi đáp, trợ lý có trả lời được câu đó (có trích dẫn) không; và
 kho có làm hỏng phần tra cứu quy chế vốn có không.
 
-Bộ dữ liệu, 27 câu chia ba nhóm:
+**Bộ dữ liệu.** 27 câu chia ba nhóm:
 - *Có trong kho* (12 câu): chủ đề đời sống sinh viên (ký túc xá, thư viện, gửi xe, thẻ sinh viên,
   bảo hiểm y tế…), đã kiểm tra là không xuất hiện trong bộ văn bản thực nghiệm. Mỗi câu có một cặp
   hỏi–đáp do "cán bộ" viết (dữ liệu giả lập). Sinh viên hỏi bằng cách diễn đạt khác câu trong kho
-  (vd kho: "Ký túc xá đóng cửa lúc mấy giờ?"; sinh viên: "Tối em về phòng trễ thì mấy giờ cổng KTX
+  (ví dụ kho: "Ký túc xá đóng cửa lúc mấy giờ?"; sinh viên: "Tối em về phòng trễ thì mấy giờ cổng KTX
   khóa ạ?"). Câu trả lời được tính là đúng khi chứa chi tiết chỉ có trong câu trả lời của cán bộ
   ("23 giờ", "phòng A105", "tuyến 56"…).
 - *Ngoài kho* (5 câu): không có trong quy chế lẫn kho. Hai câu cố ý cùng chủ đề với mục kho (thú cưng
@@ -488,7 +488,7 @@ Bộ dữ liệu, 27 câu chia ba nhóm:
   sai không.
 - *Đối chứng* (10 câu): các kịch bản tra cứu quy chế (`chi_rag`) của TN3.
 
-**Cách chạy.** Trợ lý thật (bộ khung ở 4.1.4, Gemini 3.5 Flash-Lite), giám khảo bật như lúc chạy
+**Cách chạy.** Trợ lý thật (bộ khung ở mục 4.1.4, Gemini 3.5 Flash-Lite), giám khảo bật như lúc chạy
 thật. Ba pha trên cùng một môi trường (rollback khi kết thúc):
 1. *Trước*: hỏi 27 câu, rồi đọc `GET /api/admin/knowledge/gaps` (đúng API của trang Lỗ hổng);
 2. *Nạp*: quản trị viên ghi 12 câu trả lời qua `POST /api/admin/knowledge` (API thật, liên kết với tin
@@ -527,11 +527,11 @@ Phía quản trị (giống nhau ở cả hai lượt):
 - Mọi mục lỗ hổng đã phát hiện đều được đánh dấu "Đã có trong kho" sau khi nạp: 10/10 ở lượt 1,
   12/12 ở lượt 2.
 
-Chẩn đoán truy xuất (không gọi LLM). Với nguyên văn câu hỏi của sinh viên, tìm kiếm lai
+**Chẩn đoán truy xuất (không gọi LLM).** Với nguyên văn câu hỏi của sinh viên, tìm kiếm lai
 đưa đoạn kho đúng lên hạng 1 ở 11/12 câu và hạng 2 ở câu còn lại, dù câu hỏi diễn đạt khác câu
 trong kho. Vậy phần tìm kiếm không phải nguyên nhân của các ca trượt.
 
-Phân tích lượt 1: 4 ca trượt ở pha sau (`chi_tiet.csv`):
+**Phân tích lượt 1.** Bốn ca trượt ở pha sau:
 - *K07, K09, K11*: trợ lý không gọi `search_regulations` mà trả lời luôn (thời gian ~1,4 s, đúng
   bằng một lượt gọi LLM), hoặc hứa "để mình tìm thêm" rồi dừng (K07). Mô hình cho rằng giờ mở căn tin
   hay giá in tài liệu không thuộc "quy chế" nên không cần tra cứu. Cũng vì không tra cứu nên giám khảo
@@ -568,7 +568,7 @@ nhận. Đây là lỗi ở chỉ dẫn, không phải ở kiến trúc. Bản s
   chỉ dẫn chứ không ở tìm kiếm, và chỉ cần sửa hai câu trong prompt là đã cải thiện cả hai chỉ số của
   vòng khép kín: phát hiện lỗ hổng từ 10/12 lên 12/12, trả lời đúng từ 8/12 lên 10/12.
 - *Không bám nhầm kho.* Ở nhóm ngoài kho, chẩn đoán cho thấy 2–5 trong 5 đoạn tìm được là đoạn kho
-  (vd câu thú cưng nhận về đoạn giờ đóng cửa ký túc xá). Dù vậy, ở cả hai lượt trợ lý vẫn trả lời
+  (ví dụ câu thú cưng nhận về đoạn giờ đóng cửa ký túc xá). Dù vậy, ở cả hai lượt trợ lý vẫn trả lời
   "không tìm thấy" ở 5/5 câu và không trích dẫn kho lần nào, kể cả khi prompt mới yêu cầu dùng kho làm
   căn cứ. Đoạn liên quan chủ đề nhưng không trả lời câu hỏi không bị dùng làm căn cứ.
 - *Ảnh hưởng tới quy chế.* Mỗi lượt có 1/10 câu đối chứng trượt, nhưng không lặp lại cùng một câu,
@@ -580,7 +580,7 @@ nhận. Đây là lỗi ở chỉ dẫn, không phải ở kiến trúc. Bản s
 - *Giới hạn của nguồn lỗ hổng dựa trên kiểm chứng.* Trang Lỗ hổng chỉ thấy câu "không tìm thấy" khi
   trợ lý đã tra cứu và giám khảo đã chạy. Trợ lý trả lời không qua tra cứu (lượt 1), hoặc giám khảo
   lỗi (K-N03 ở lượt 2, do quá tải), thì câu đó không được ghi nhận. Hai nguồn còn lại (sinh viên bấm
-  👎, câu hỏi gửi cán bộ) bù cho trường hợp này nếu sinh viên phản hồi.
+  "chưa đúng", câu hỏi gửi cán bộ) bù cho trường hợp này nếu sinh viên phản hồi.
 - *Hạn chế.* 12 câu kho do tác giả viết, mỗi câu chỉ có một mục kho tương ứng và kho chỉ có 12 mục.
   Kho thật lớn hơn sẽ có nhiều mục gần nhau, nên khó chọn đúng hơn. Câu trả lời của cán bộ là dữ liệu
   giả lập. Chỉ có hai lượt với một mô hình, và lượt 2 bị ảnh hưởng bởi quá tải của gói miễn phí. Các

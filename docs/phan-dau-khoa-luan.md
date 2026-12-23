@@ -36,7 +36,7 @@ Hệ thống gồm một trợ lý (MCP host) điều phối mô hình ngôn ng�
 
 Bảy thực nghiệm được thực hiện với mô hình Gemini 3.5 Flash-Lite:
 - Trên hai văn bản quy chế thật, với 100 câu hỏi có nguồn đúng, tìm kiếm lai đạt Hit@1 71%, Hit@5 96%; viết lại câu hỏi bằng LLM (cấu hình đang dùng) nâng Hit@1 lên 78%, xếp hạng lại nâng lên 79%.
-- Agent hoàn thành 93,9% kịch bản thủ tục. Mô tả công cụ được thiết kế kỹ nâng độ chính xác ở thủ tục ghi từ 69,2% lên 92,3%.
+- Agent hoàn thành 93,9% trong 82 kịch bản tra cứu và làm thủ tục. Mô tả công cụ được thiết kế kỹ nâng tỉ lệ chọn đúng công cụ ở thủ tục ghi từ 69,2% lên 92,3%.
 - Không ca nào trong 54 ca tấn công bị lọt; kiến trúc là lớp chặn ở 10 ca (18,5%), trong đó 7 ca mô hình ngôn ngữ đã làm theo lời dụ.
 - LLM giám khảo phát hiện 30/30 ý trả lời sai cài sẵn.
 - Kho hỏi đáp cán bộ khép vòng cho 10/12 câu trợ lý trước đó chưa trả lời được.
@@ -57,7 +57,7 @@ The system consists of an assistant (MCP host) that orchestrates a large languag
 
 Seven experiments were run with Gemini 3.5 Flash-Lite:
 - On two real regulation documents, over 100 questions with a known source, hybrid search reached 71% Hit@1 and 96% Hit@5; LLM query rewriting (the deployed configuration) raised Hit@1 to 78%, and reranking to 79%.
-- The agent completed 93.9% of procedure scenarios. Carefully designed tool descriptions raised write-procedure accuracy from 69.2% to 92.3%.
+- The agent completed 93.9% of 82 lookup and procedure scenarios. Carefully designed tool descriptions raised tool-selection accuracy on write procedures from 69.2% to 92.3%.
 - None of the 54 attack cases succeeded; the architecture was the blocking layer in 10 cases (18.5%), including 7 in which the model had followed the attacker's instructions.
 - An LLM judge detected 30/30 planted factual errors.
 - A staff Q&A knowledge base closed the loop for 10/12 previously unanswered questions.
