@@ -1,7 +1,7 @@
 # CHƯƠNG 1. TỔNG QUAN ĐỀ TÀI
 
 > **Bản nháp 30/11/2026, do Claude viết.** Người viết khóa luận cần đọc lại và chỉnh văn phong.
-> - Mục 1.1.1 và 1.2.2 cần **số liệu và nguồn thực tế của trường** (số sinh viên, số văn bản quy chế, các kênh hỗ trợ hiện có) và **các công trình trong nước cụ thể**. Những chỗ đó đánh dấu `[…]`; Claude không tự đặt ra tên công trình hay số liệu.
+> - Mục 1.1.1 và 1.2.2 đã bổ sung nguồn ngày 23/12/2026 (đối chiếu với bản gốc). Chưa tìm được số liệu công khai về lượng câu hỏi hay thời gian chờ của sinh viên nên không nêu; nếu xin được số liệu từ phòng ban thì thêm vào mục 1.1.1.
 > - Tài liệu tham khảo dùng chung danh mục với Chương 2 (trích dẫn dạng tác giả – năm).
 > - Số liệu kết quả ở mục 1.7 lấy từ Chương 4. Khi TN1, TN2, TN7 có kết quả chính thức thì cập nhật lại.
 
@@ -18,7 +18,7 @@ Trong quá trình học, sinh viên thường xuyên cần hai loại hỗ trợ
 
 **Thứ hai, làm thủ tục.** Xem điểm, lịch thi, học phí, đăng ký học phần, xin giấy xác nhận sinh viên, nộp đơn bảo lưu, phúc khảo… mỗi việc thuộc một hệ thống hoặc một phòng ban khác nhau. Sinh viên phải tự biết việc nào làm ở đâu, theo các bước nào.
 
-Hiện nay sinh viên giải quyết các nhu cầu này qua `[…: kênh thực tế của trường, ví dụ cổng thông tin, email phòng ban, fanpage, hỏi trực tiếp]`. Vào các đợt cao điểm như đăng ký học phần, xét tốt nghiệp, `[…: số liệu về lượng câu hỏi hoặc thời gian chờ, nếu có]`. Phần lớn câu hỏi lặp lại và đã có câu trả lời trong văn bản, nhưng vẫn tốn thời gian của cả sinh viên lẫn cán bộ.
+Lấy Trường Đại học Tài nguyên và Môi trường Hà Nội làm ví dụ, thủ tục cho người học được giải quyết theo cơ chế một cửa: Bộ phận một cửa thuộc Phòng Công tác sinh viên tiếp nhận hồ sơ, chuyển đơn vị chức năng giải quyết rồi trả kết quả (Trường Đại học Tài nguyên và Môi trường Hà Nội, 2024). Sinh viên nộp trực tiếp hoặc gửi trực tuyến trên phần mềm của trường. Sổ tay sinh viên năm 2025 liệt kê riêng lĩnh vực đào tạo đã có 16 thủ tục, phần lớn có biểu mẫu và thời hạn giải quyết riêng, từ trong ngày đến hai tuần làm việc (Trường Đại học Tài nguyên và Môi trường Hà Nội, 2025b). Cơ chế một cửa giúp gom đầu mối tiếp nhận, nhưng sinh viên vẫn phải tự xác định mình cần thủ tục nào, mẫu đơn nào và có đủ điều kiện hay không. Nhiều câu hỏi thuộc loại này đã có câu trả lời trong văn bản, nên có thể hỗ trợ tự động.
 
 ### 1.1.2. Cơ hội từ mô hình ngôn ngữ lớn
 
@@ -60,13 +60,13 @@ Từ nhu cầu thực tế và cơ hội công nghệ trên, đề tài **"Nghi�
 
 Tại Việt Nam, đã có nhiều chatbot hỗ trợ sinh viên và người học, chủ yếu theo hai hướng:
 
-- **Chatbot hỏi đáp theo kịch bản hoặc phân loại ý định** (ví dụ xây dựng trên Rasa, Dialogflow): trả lời tốt các câu hỏi đã được dự kiến trước, nhưng khó mở rộng khi câu hỏi đa dạng. `[…: dẫn 1–2 công trình cụ thể, ví dụ khóa luận hoặc bài báo về chatbot tư vấn tuyển sinh, hỏi đáp quy chế]`
-- **Chatbot hỏi đáp dựa trên LLM và RAG** trên văn bản của trường hoặc văn bản pháp luật: trả lời linh hoạt hơn, nhưng chủ yếu dừng ở **trả lời**, chưa thực hiện thủ tục. `[…: dẫn công trình cụ thể]`
+- **Chatbot hỏi đáp theo kịch bản hoặc phân loại ý định**, thường xây dựng trên Rasa. NEU-chatbot tư vấn tuyển sinh cho Trường Đại học Kinh tế Quốc dân, nhận diện hơn 50 loại câu hỏi với độ chính xác 97,1% trên tập kiểm tra (Nguyen và cộng sự, 2021). Tại Trường Đại học Kỹ thuật – Công nghệ Cần Thơ có hệ thống hỏi đáp tuyển sinh (Nguyen Ba Duy và cộng sự, 2025) và chatbot tư vấn học viên với 56 ý định, chạy được trên CPU (Nguyễn Bá Duy và cộng sự, 2025). Hướng này trả lời tốt các câu hỏi đã dự kiến trước, nhưng phải bổ sung ý định và dữ liệu huấn luyện khi có loại câu hỏi mới.
+- **Hỏi đáp dựa trên truy xuất văn bản và mô hình ngôn ngữ.** R2GQA kết hợp truy xuất, đọc hiểu và sinh câu trả lời trên quy chế đào tạo đại học, đồng thời công bố bộ dữ liệu ViRHE4QA gồm 9.758 cặp câu hỏi – trả lời (Do và cộng sự, 2024). REBot tư vấn quy chế học vụ bằng RAG kết hợp đồ thị tri thức, xây dựng tại Đại học Cần Thơ (Ma và cộng sự, 2025). VietEduFrame áp dụng LLM cho tác vụ quản lý giáo dục trong điều kiện ít tài nguyên (Do Minh và cộng sự, 2025). Hướng này trả lời linh hoạt hơn, nhưng các công trình kể trên tập trung vào **trả lời câu hỏi**, không đặt mục tiêu thực hiện thủ tục thay sinh viên.
 
-Các hướng này thường còn để ngỏ ba điểm mà đề tài tập trung giải quyết:
+Trong phạm vi các công trình đã khảo sát, còn ba điểm để ngỏ mà đề tài tập trung giải quyết:
 
-1. **Phiên bản quy chế theo khóa:** phần lớn hệ thống coi kho văn bản là một khối, chưa xử lý việc mỗi khóa áp dụng một phiên bản quy chế khác nhau.
-2. **Hành động thay sinh viên:** việc kết nối trợ lý với hệ thống nghiệp vụ thường là tích hợp riêng lẻ, chưa theo một giao thức chuẩn như MCP.
+1. **Phiên bản quy chế theo khóa:** các bài báo không mô tả cơ chế chọn phiên bản quy chế theo khóa của người hỏi, trong khi mỗi khóa có thể áp dụng một phiên bản khác nhau.
+2. **Hành động thay sinh viên:** chưa công trình nào trong số này kết nối trợ lý với hệ thống nghiệp vụ để làm thủ tục, theo một giao thức chuẩn như MCP.
 3. **An toàn khi trợ lý được phép hành động:** chưa có đánh giá định lượng trước các kiểu tấn công như truy cập dữ liệu chéo, bỏ qua xác nhận, prompt injection qua tài liệu, MCP server độc hại.
 
 ## 1.3. Mục tiêu đề tài
@@ -104,7 +104,7 @@ Nghiên cứu giao thức MCP và kỹ thuật RAG, từ đó xây dựng một 
 ## 1.5. Phương pháp nghiên cứu
 
 1. **Nghiên cứu tài liệu:** đặc tả MCP, các công trình về RAG, Agent, an toàn ứng dụng LLM (OWASP), phương pháp đánh giá khả năng sử dụng (SUS); quy chế đào tạo và quy trình thủ tục học vụ.
-2. **Phân tích, thiết kế và xây dựng hệ thống** theo từng giai đoạn: hệ thống giả lập → MCP server → RAG → trợ lý → giao diện → thực nghiệm. Mỗi giai đoạn có kiểm thử tự động (609 hàm kiểm thử cho backend).
+2. **Phân tích, thiết kế và xây dựng hệ thống** theo từng giai đoạn: hệ thống giả lập → MCP server → RAG → trợ lý → giao diện → thực nghiệm. Mỗi giai đoạn có kiểm thử tự động (745 hàm kiểm thử cho backend).
 3. **Thực nghiệm định lượng** với bộ dữ liệu và kịch bản xây dựng riêng, chạy tự động trên đúng mã nguồn của hệ thống:
    - so sánh các cấu hình (bật/tắt từng thành phần) để đo đóng góp riêng của mỗi kỹ thuật (thực nghiệm cắt bỏ, *ablation*);
    - chấm theo nhật ký gọi công cụ, theo dữ liệu trong CSDL, và bằng LLM giám khảo có đối chiếu chấm tay.

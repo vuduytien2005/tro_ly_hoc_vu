@@ -15,7 +15,7 @@ Bộ thiết kế này dùng để làm dự án bằng **VS Code + Claude Code 
 | `docs/02-kien-truc.md` | Kiến trúc, luồng xử lý, vòng lặp Agent, system prompt, sự kiện SSE |
 | `docs/03-co-so-du-lieu.md` | Hướng dẫn cài SQL Server, sơ đồ CSDL, quy tắc nghiệp vụ, tài khoản mẫu |
 | `docs/04-api.md` | Đặc tả API của qlsv_api và assistant_api |
-| `docs/05-mcp-servers.md` | 5 MCP server (4 có sẵn + `thu_vien` thêm khi demo) và 21 công cụ |
+| `docs/05-mcp-servers.md` | 5 MCP server (4 có sẵn + `thu_vien` thêm khi demo) và 23 công cụ |
 | `docs/06-rag.md` | Pipeline RAG: chia đoạn theo Điều, hybrid search, lọc phiên bản theo khóa |
 | `docs/07-ke-hoach-va-prompt.md` | **10 giai đoạn + câu lệnh dán sẵn cho Claude** |
 | `docs/08-giao-dien.md` | Thiết kế giao diện |

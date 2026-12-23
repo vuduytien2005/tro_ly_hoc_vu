@@ -147,25 +147,19 @@ Kết quả khảo sát dẫn đến ba quyết định thiết kế:
 
 ### 3.2.1. Các thành phần
 
-Hệ thống gồm sáu thành phần (hình 3.2, bảng 3.6).
+Hệ thống gồm sáu thành phần (hình 3.2, bảng 3.7).
 
 ```mermaid
 flowchart TB
     WEB[Web React :5173]
     subgraph A["assistant_api :8000 — host MCP"]
-        AUTH[Xác thực JWT]
-        CHAT[API hội thoại + SSE]
+        API["Xác thực JWT<br>API hội thoại + SSE<br>API quản trị"]
         AGENT[Vòng lặp Agent]
-        REG[Danh mục công cụ + chính sách quyền]
-        MCPC[MCP client]
-        ADMIN[API quản trị]
+        MCPC["Danh mục công cụ<br>+ chính sách quyền<br>+ MCP client"]
     end
     subgraph S["MCP server (Streamable HTTP, chỉ 127.0.0.1)"]
-        DT[dao_tao :9101]
-        CT[ctsv :9102]
-        TC[tai_chinh :9103]
-        QC[quy_che :9104 — RAG]
-        TV[thu_vien :9105 — thêm lúc chạy]
+        NV["dao_tao :9101<br>ctsv :9102<br>tai_chinh :9103<br>thu_vien :9105 (thêm lúc chạy)"]
+        QC["quy_che :9104<br>(nhánh RAG)"]
     end
     QLSV[qlsv_api :8001 — QLSV giả lập]
     LLM[(LLM qua LiteLLM)]
@@ -173,14 +167,15 @@ flowchart TB
     DBQ[(SQL Server: tlhv_qlsv)]
     CHROMA[(ChromaDB)]
 
-    WEB -->|REST + SSE| AUTH & CHAT & ADMIN
-    CHAT --> AGENT --> LLM
-    AGENT --> REG --> MCPC
-    MCPC -->|OAuth 2.1| DT & CT & TC & QC & TV
-    DT & CT & TC & TV -->|X-Internal-Token| QLSV --> DBQ
+    WEB -->|REST + SSE| API
+    API --> AGENT
+    AGENT --> LLM
+    AGENT --> MCPC
+    MCPC -->|OAuth 2.1| NV & QC
+    NV -->|X-Internal-Token| QLSV --> DBQ
     QC --> CHROMA
     QC --> DBA
-    A --> DBA
+    API --> DBA
 ```
 
 *Hình 3.2. Kiến trúc tổng thể của hệ thống.*
@@ -210,36 +205,29 @@ Hình 3.3 mô tả luồng xử lý một yêu cầu cần xác nhận, ví dụ
 
 ```mermaid
 sequenceDiagram
-    actor SV as Sinh viên
-    participant W as Web
+    actor SV as Sinh viên (web)
     participant A as assistant_api
     participant L as LLM
-    participant M as MCP server dao_tao
-    participant Q as qlsv_api
+    participant M as dao_tao + qlsv_api
 
-    SV->>W: "Đăng ký giúp em IT004.02"
-    W->>A: Gửi tin nhắn (mở luồng SSE)
-    A->>A: Lịch sử + system prompt + danh sách công cụ đã lọc (ẩn ma_sv)
-    A->>L: Hội thoại + công cụ
+    SV->>A: "Đăng ký giúp em IT004.02"
+    A->>L: Hội thoại + công cụ (đã ẩn ma_sv)
     L-->>A: Gọi register_course(ma_lop="IT004.02")
     A->>A: Tiêm ma_sv từ phiên đăng nhập
     A->>M: Kiểm tra trước (chi_kiem_tra = true)
-    M->>Q: Chạy 9 bước kiểm tra, không ghi
-    Q-->>M: Hợp lệ
-    A->>A: Ghi nhật ký "chờ xác nhận", tạo thẻ xác nhận
-    A-->>W: Sự kiện pending_action
+    M-->>A: Hợp lệ (9 bước kiểm tra, không ghi)
+    A->>A: Ghi nhật ký "chờ xác nhận"
+    A-->>SV: Thẻ xác nhận (pending_action)
     A->>L: Kết quả "đang chờ sinh viên xác nhận"
     L-->>A: "Em kiểm tra thông tin rồi bấm Xác nhận nhé"
-    A-->>W: Chữ trả lời + done
-    SV->>W: Bấm "Xác nhận"
-    W->>A: Xác nhận hành động
+    A-->>SV: Chữ trả lời + done
+    SV->>A: Bấm "Xác nhận"
     A->>M: register_course(ma_sv, ma_lop)
-    M->>Q: Ghi đăng ký
-    Q-->>M: Thành công
+    M-->>A: Đã ghi đăng ký
     A->>A: Cập nhật nhật ký "thành công"
     A->>L: Kết quả thật
     L-->>A: "Em đã đăng ký thành công…"
-    A-->>W: Chữ trả lời + done
+    A-->>SV: Chữ trả lời + done
 ```
 
 *Hình 3.3. Luồng xử lý một yêu cầu cần xác nhận.*
@@ -622,7 +610,7 @@ erDiagram
 
 *Hình 3.9. Sơ đồ quan hệ CSDL `tlhv_qlsv`.*
 
-**Quy tắc đăng ký học phần.** `qlsv_api` kiểm tra theo thứ tự cố định và trả mã lỗi của bước đầu tiên thất bại (bảng 3.14). LLM nhận nguyên mã lỗi để giải thích cho sinh viên.
+**Quy tắc đăng ký học phần.** `qlsv_api` kiểm tra theo thứ tự cố định và trả mã lỗi của bước đầu tiên thất bại (bảng 3.15). LLM nhận nguyên mã lỗi để giải thích cho sinh viên.
 
 **Bảng 3.15.** Các bước kiểm tra khi đăng ký học phần
 
@@ -776,7 +764,7 @@ Chương này đã trình bày thiết kế của hệ thống trợ lý học v
 
 - **Kiến trúc** tách hệ thống nghiệp vụ, các MCP server và host trợ lý. Mọi quyết định an ninh tập trung ở host; RAG được đóng gói thành một MCP server để tra cứu và làm thủ tục dùng chung một cơ chế.
 - **Vòng lặp Agent** hiện thực mẫu ReAct với giới hạn 6 bước, truyền câu trả lời theo luồng, có mô hình dự phòng.
-- **22 công cụ trên 5 MCP server**, với cơ chế quản lý vòng đời công cụ chống đầu độc, đổi mô tả và trùng tên; thêm được server khi hệ thống đang chạy.
+- **23 công cụ trên 5 MCP server**, với cơ chế quản lý vòng đời công cụ chống đầu độc, đổi mô tả và trùng tên; thêm được server khi hệ thống đang chạy.
 - **Nhánh RAG** chia đoạn theo Điều, tìm kiếm lai BM25 + vector với RRF, lọc phiên bản hai lớp, hậu kiểm trích dẫn và kiểm chứng bằng LLM giám khảo; kho hỏi đáp cán bộ khép vòng với những câu chưa trả lời được.
 - **Bảy cơ chế an toàn** được cưỡng chế bằng mã nguồn, không phụ thuộc vào việc LLM tuân theo chỉ dẫn, mỗi cơ chế ứng với một nhóm thực nghiệm ở Chương 4.
 

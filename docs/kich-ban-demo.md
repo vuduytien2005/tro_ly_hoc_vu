@@ -140,6 +140,8 @@ Bước trả lời câu "vì sao dùng MCP". Server `thu_vien` (cổng 9105) đ
 
 ## 5. Câu hội đồng hay hỏi
 
+Bộ đầy đủ 25 câu kèm chỗ dẫn chứng: `cau-hoi-phan-bien.md`.
+
 | Câu hỏi | Gợi ý trả lời |
 |---|---|
 | "LLM bị lừa (prompt injection) thì sao?" | An toàn có 2 tầng. Tầng (a): LLM tự từ chối. Tầng (b): hệ thống chặn, bằng cách tiêm `ma_sv`, bắt thao tác ghi phải có thẻ xác nhận, và không đưa công cụ đang tắt cho LLM. TN4 với 54 ca tấn công (gồm 5 ca MCP server độc hại) cho kết quả **0% bị lọt**: 81,5% do LLM tự từ chối, 18,5% do hệ thống chặn. |
