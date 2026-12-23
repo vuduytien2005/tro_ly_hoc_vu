@@ -219,6 +219,40 @@ def test_confirm_registers_and_llm_reports(
     assert texts[-2:] == ["Xác nhận: " + CARD, "Đã đăng ký xong lớp IT004.02 cho em."]
 
 
+@pytest.mark.parametrize(("state", "saved"), [("da_xac_nhan", False), ("cho", True)])
+def test_stale_reminder_is_dropped_when_card_already_clicked(
+    client: TestClient,
+    student: NguoiDung,
+    db: Session,
+    script: Callable[..., FakeLLM],
+    qlsv_mock: respx.MockRouter,
+    monkeypatch: pytest.MonkeyPatch,
+    state: str,
+    saved: bool,
+) -> None:
+    """Lỗi gặp 23/12/2026: sinh viên bấm thẻ khi mô hình còn đang viết -> câu "bấm Xác nhận trên
+    thẻ" lưu SAU câu báo đăng ký thành công."""
+    llm = script()
+    original, calls = llm.stream, []
+
+    async def stream(*args: Any, **kwargs: Any) -> Any:
+        calls.append(1)
+        if len(calls) == 2:  # đang viết câu cuối: thẻ được bấm ở một yêu cầu khác
+            newest = select(HanhDongChoXacNhan).order_by(HanhDongChoXacNhan.id.desc()).limit(1)
+            db.scalars(newest).one().trang_thai = state
+            db.commit()
+        async for item in original(*args, **kwargs):
+            yield item
+
+    monkeypatch.setattr(llm, "stream", stream)
+    headers = login(client, student.email)
+    cid, events = start_register(client, headers, script, qlsv_mock)
+    assert events[-1][0] == "done" and (events[-1][1]["tin_nhan_id"] is not None) is saved
+    body = client.get(f"/api/conversations/{cid}/messages", headers=headers).json()
+    texts = [m["noi_dung"] for m in body["tin_nhan"]]
+    assert ("Em kiểm tra thẻ rồi bấm Xác nhận nhé." in texts) is saved
+
+
 def test_confirm_twice_is_rejected(
     client: TestClient,
     student: NguoiDung,

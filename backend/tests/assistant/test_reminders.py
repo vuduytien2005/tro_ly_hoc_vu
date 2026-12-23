@@ -283,6 +283,6 @@ def test_class_request_fulfilled_suggests_registering() -> None:
         "lop_da_mo": "SE102.01",
     }
     [r] = build_reminders(None, None, None, TODAY, {"don": [question]})
-    assert r["tieu_de"] == "Đã mở lớp SE102.01 em đề nghị"
+    assert r["tieu_de"] == "Lớp SE102.01 em đề nghị đã có chỗ"
     assert "DT-10" in r["chi_tiet"] and "hôm nay" in r["chi_tiet"]
     assert r["cau_hoi"] == "Đăng ký giúp em lớp SE102.01."

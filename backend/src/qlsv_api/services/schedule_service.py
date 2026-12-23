@@ -17,7 +17,7 @@ from src.qlsv_api.schemas import (
     SectionOut,
     TuitionOut,
 )
-from src.qlsv_api.services import semester_service
+from src.qlsv_api.services import semester_service, tuition_estimate
 from src.qlsv_api.services.common import get_student_or_404, schedule_label
 
 MAX_SECTIONS = 50
@@ -89,9 +89,23 @@ def get_tuition(db: Session, ma_sv: str, ma_hoc_ky: str | None, now: datetime) -
     hk = _semester_or_current(db, ma_hoc_ky, now)
     fee = tuition_repo.get_for_semester(db, sv.id, hk.id)
     if fee is None:
-        raise not_found(
-            "HOC_PHI_KHONG_TON_TAI", f"Chưa có thông tin học phí học kỳ {hk.ten} của em."
-        )
+        # Chưa có thông báo thu: học kỳ chưa kết thúc và đã đăng ký lớp thì trả số tạm tính
+        if hk.ngay_ket_thuc >= now.date():
+            rows = registration_repo.list_active_in_semester(db, sv.id, hk.id)
+            credits = sum(r.lop_hoc_phan.hoc_phan.so_tin_chi for r in rows)
+            est = tuition_estimate.estimate(sv.nganh.ma_nganh, credits, hk.ma_hoc_ky)
+            if est is not None:
+                return TuitionOut(
+                    ma_sv=sv.ma_sv,
+                    ma_hoc_ky=hk.ma_hoc_ky,
+                    phai_nop=0,
+                    da_nop=0,
+                    con_no=0,
+                    han_nop=None,
+                    trang_thai="tam_tinh",
+                    tam_tinh=est,
+                )
+        raise not_found("HOC_PHI_KHONG_TON_TAI", f"Chưa có thông tin học phí {hk.ten} của em.")
     return TuitionOut(
         ma_sv=sv.ma_sv,
         ma_hoc_ky=hk.ma_hoc_ky,

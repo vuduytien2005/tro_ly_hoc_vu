@@ -373,7 +373,14 @@ export default function ProceduresPage() {
         </section>
       </div>
 
-      {selected && <RequestDetailPanel maDon={selected} onClose={close} />}
+      {selected && (
+        <RequestDetailPanel
+          maDon={selected}
+          openClass={all.data?.don.find((d) => d.ma_don === selected)?.lop_da_mo}
+          onRegister={ask}
+          onClose={close}
+        />
+      )}
     </div>
   )
 }
@@ -396,13 +403,25 @@ const FIELD_LABELS: Record<string, string> = {
   phong_ban: 'Gửi tới',
   noi_nhan: 'Nơi nhận',
   den_hoc_ky: 'Đến học kỳ',
+  lop_da_mo: 'Lớp đã có chỗ',
 }
 
 function fieldLabel(key: string): string {
   return FIELD_LABELS[key] ?? key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 }
 
-function RequestDetailPanel({ maDon, onClose }: { maDon: string; onClose: () => void }) {
+function RequestDetailPanel({
+  maDon,
+  openClass,
+  onRegister,
+  onClose,
+}: {
+  maDon: string
+  /** Lớp đã có chỗ theo đề nghị này mà em chưa đăng ký. */
+  openClass?: string
+  onRegister: (prompt: string) => void
+  onClose: () => void
+}) {
   const detail = useQuery({
     queryKey: ['my-request', maDon],
     queryFn: () => api<RequestDetail>(`/api/my/requests/${encodeURIComponent(maDon)}`),
@@ -493,6 +512,20 @@ function RequestDetailPanel({ maDon, onClose }: { maDon: string; onClose: () => 
                   {d.ghi_chu_xu_ly}
                 </p>
               </section>
+            )}
+            {openClass && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => onRegister(`Đăng ký giúp em lớp ${openClass}.`)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-primary px-4 text-sm font-medium text-white hover:opacity-90"
+                >
+                  <Bot size={16} /> Nhờ trợ lý đăng ký lớp {openClass}
+                </button>
+                <p className="mt-1 text-xs text-slate-500">
+                  Mở khung chat với câu soạn sẵn; chỉ đăng ký sau khi em bấm Xác nhận.
+                </p>
+              </div>
             )}
             {d.thong_bao && <p className="text-xs text-slate-400">{d.thong_bao}</p>}
           </div>

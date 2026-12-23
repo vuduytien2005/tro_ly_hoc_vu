@@ -30,6 +30,7 @@ LoaiDon = Literal["giay_xac_nhan_sv", "bao_luu", "phuc_khao", "hoi_dap"]
 class ReviewIn(BaseModel):
     trang_thai: Literal["dang_xu_ly", "da_duyet", "tu_choi", "hoan_tat", "moi_tao"]
     ghi_chu_xu_ly: Annotated[str | None, Field(max_length=2000)] = None
+    lop_da_mo: Annotated[str | None, Field(max_length=20)] = None  # lớp vừa mở / thêm chỗ
 
 
 @router.get("", summary="Danh sách đơn của mọi sinh viên (mới nhất trước)")

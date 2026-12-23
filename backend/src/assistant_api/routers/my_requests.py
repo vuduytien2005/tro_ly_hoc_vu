@@ -227,6 +227,7 @@ async def get_overview(
     # trang mặc định hiện kỳ hiện tại -> sinh viên tưởng đăng ký không ăn. Lấy thêm TKB kỳ sau để
     # giao diện báo "em đã đăng ký n lớp học kỳ tới". Chỉ khi không chọn kỳ cụ thể.
     body["thoi_khoa_bieu_ky_toi"] = None
+    body["hoc_phi_ky_toi"] = None  # học phí (thường là tạm tính) của các lớp vừa đăng ký
     current = (results.get("get_current_schedule") or {}).get("hoc_ky")
     upcoming = next_semester(str(current)) if current and not ma_hoc_ky else None
     if upcoming:
@@ -234,11 +235,12 @@ async def get_overview(
             request,
             db,
             user,
-            ("get_current_schedule",),
+            ("get_current_schedule", "get_tuition_status"),
             OVERVIEW_REASON,
-            {"get_current_schedule": {"ma_hoc_ky": upcoming}},
+            {tool: {"ma_hoc_ky": upcoming} for tool in SEMESTER_TOOLS},
         )
         body["thoi_khoa_bieu_ky_toi"] = nxt["get_current_schedule"]
+        body["hoc_phi_ky_toi"] = nxt["get_tuition_status"]
     body["nguon_loi"] = failed
     body["tam_dung"] = paused
     body["khong_co_du_lieu"] = missing

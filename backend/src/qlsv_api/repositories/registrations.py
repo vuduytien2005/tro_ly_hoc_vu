@@ -23,6 +23,23 @@ def list_active_in_semester(db: Session, sinh_vien_id: int, hoc_ky_id: int) -> l
     )
 
 
+def registered_codes(db: Session, sinh_vien_id: int, ma_lops: set[str]) -> set[str]:
+    """Trong các mã lớp cho trước, những lớp sinh viên đang đăng ký (chưa hủy)."""
+    if not ma_lops:
+        return set()
+    return set(
+        db.scalars(
+            select(LopHocPhan.ma_lop)
+            .join(DangKyHocPhan, DangKyHocPhan.lop_hoc_phan_id == LopHocPhan.id)
+            .where(
+                DangKyHocPhan.sinh_vien_id == sinh_vien_id,
+                DangKyHocPhan.trang_thai == "da_dang_ky",
+                LopHocPhan.ma_lop.in_(ma_lops),
+            )
+        )
+    )
+
+
 def get(db: Session, sinh_vien_id: int, lop_hoc_phan_id: int) -> DangKyHocPhan | None:
     """Bản ghi đăng ký (kể cả đã hủy) — ràng buộc UNIQUE (sinh_vien_id, lop_hoc_phan_id)."""
     return db.scalar(

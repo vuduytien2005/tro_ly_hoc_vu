@@ -1,6 +1,8 @@
 ﻿# Chạy toàn bộ hệ thống (7 service backend + web Vite), mỗi service một cửa sổ PowerShell riêng.
 #   .\scripts\run_all.ps1              # khởi động, chờ sẵn sàng, mở trình duyệt
 #   .\scripts\run_all.ps1 -Watch       # như trên rồi canh gác: service nào chết thì tự chạy lại
+#   .\scripts\run_all.ps1 -DongGoi     # web bản đóng gói: mở nhanh, nhẹ (nên dùng khi demo); sửa code
+#                                      # web thì chạy lại lệnh để đóng gói lại
 #   .\scripts\run_all.ps1 -Stop        # tắt tất cả service (cả web) và cửa sổ của chúng
 # Tuỳ chọn: -NoWeb (không chạy web), -NoBrowser (không mở trình duyệt), -Interval 10 (giây giữa
 # hai lần kiểm tra khi -Watch). Service đang chạy sẵn (cổng đã trả lời) thì không mở thêm.
@@ -8,6 +10,7 @@
 param(
     [switch]$Stop,
     [switch]$Watch,
+    [switch]$DongGoi,
     [switch]$NoWeb,
     [switch]$NoBrowser,
     [ValidateRange(3, 300)][int]$Interval = 10
@@ -23,6 +26,7 @@ $LogFile = Join-Path $LogDir "watchdog.log"
 $WebUrl = "http://localhost:5173/"
 # Dấu nhận biết cửa sổ do script này mở (dùng khi -Stop đóng cửa sổ).
 $Marker = "tlhv"
+$WebCommand = "npm run dev"
 
 # Thứ tự: qlsv_api trước (MCP server gọi vào nó), assistant_api, web sau cùng.
 # Grace = số giây sau khi khởi động chưa coi là "chết" (quy_che nạp mô hình lâu hơn).
@@ -84,7 +88,7 @@ $Shell = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "
 function Start-TlhvService([hashtable]$s) {
     $title = "$Marker | $($s.Name) :$($s.Port)"
     if ($s.Web) {
-        $command = "`$Host.UI.RawUI.WindowTitle = '$title'; Set-Location '$WebDir'; npm run dev"
+        $command = "`$Host.UI.RawUI.WindowTitle = '$title'; Set-Location '$WebDir'; $WebCommand"
     } else {
         $command = "`$Host.UI.RawUI.WindowTitle = '$title'; Set-Location '$Backend'; & '$Python' -m $($s.Module)"
     }
@@ -142,6 +146,43 @@ if (-not (Test-Path $Python)) {
 }
 if (-not (Test-Path (Join-Path $Root ".env"))) {
     Write-Warning "Chưa có file .env ở thư mục gốc dự án (sao chép từ .env.example)."
+}
+
+# Đóng gói web TRƯỚC khi mở service. Đóng gói vào thư mục tạm rồi mới thay web\dist: đóng gói lỗi thì
+# bản cũ còn nguyên và quay về bản lập trình, không làm hỏng buổi demo.
+if ($DongGoi -and -not $NoWeb -and (Test-Path (Join-Path $WebDir "node_modules"))) {
+    Write-Host "Đang đóng gói web..." -NoNewline
+    Push-Location $WebDir
+    try {
+        $log = & npm run build -- --outDir dist-moi --emptyOutDir 2>&1
+        $built = ($LASTEXITCODE -eq 0) -and (Test-Path "dist-moi\index.html")
+        if ($built) {
+            # Chép chứ không đổi tên thư mục: Vite đang chạy giữ thư mục nên Windows từ chối đổi tên.
+            # index.html chép sau cùng, khi mọi tệp nó cần đã có; rồi mới dọn tệp của bản cũ.
+            New-Item -ItemType Directory -Force "dist" | Out-Null
+            Get-ChildItem "dist-moi" -Exclude "index.html" | Copy-Item -Destination "dist" -Recurse -Force
+            Copy-Item "dist-moi\index.html" "dist\index.html" -Force
+            $keep = @(Get-ChildItem "dist-moi\assets" -File | ForEach-Object { $_.Name })
+            Get-ChildItem "dist\assets" -File | Where-Object { $_.Name -notin $keep } |
+                Remove-Item -Force -ErrorAction SilentlyContinue
+            Remove-Item "dist-moi" -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    } finally {
+        Pop-Location
+    }
+    if ($built) {
+        Write-Host " xong." -ForegroundColor Green
+        $WebCommand = "npm run preview"
+        $web = $Services | Where-Object { $_.Web }
+        # Cổng 5173 đang là bản lập trình thì tắt để thay; đang là bản đóng gói thì tự nhận tệp mới
+        if ((Test-ServicePort $web) -and -not (Get-ServiceProcesses $web | Where-Object { $_.CommandLine -match "preview" })) {
+            Stop-TlhvService $web
+            Start-Sleep -Seconds 1
+        }
+    } else {
+        Write-Host " LỖI, dùng bản lập trình thay thế. Chi tiết:" -ForegroundColor Yellow
+        $log | Select-Object -Last 15 | ForEach-Object { Write-Host "    $_" }
+    }
 }
 
 $Active = @()

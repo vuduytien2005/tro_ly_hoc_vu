@@ -111,6 +111,8 @@ export interface RequestSummary {
   tao_boi: string
   ngay_tao: string
   ngay_cap_nhat?: string
+  /** Lớp đã có chỗ theo đề nghị của em (chưa đăng ký lớp đó). */
+  lop_da_mo?: string
 }
 
 export interface RequestListResponse {

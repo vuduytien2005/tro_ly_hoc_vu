@@ -241,14 +241,27 @@ class ExamScheduleOut(Schema):
     lich_thi: list[ExamRow]
 
 
+class TuitionEstimate(Schema):
+    """Học phí tạm tính theo tín chỉ đang đăng ký — tham khảo, không phải khoản nợ."""
+
+    tin_chi: int
+    don_gia_tu: int
+    don_gia_den: int
+    so_tien_tu: int
+    so_tien_den: int
+    can_cu: str
+    thong_bao: str
+
+
 class TuitionOut(Schema):
     ma_sv: str
     ma_hoc_ky: str
     phai_nop: int
     da_nop: int
     con_no: int
-    han_nop: date
-    trang_thai: str
+    han_nop: date | None
+    trang_thai: str  # da_nop | nop_mot_phan | chua_nop | tam_tinh (chưa có thông báo thu)
+    tam_tinh: TuitionEstimate | None = None
 
 
 # ---------- Đăng ký học phần ----------
@@ -265,6 +278,7 @@ class RegistrationOut(Schema):
     hoc_ky: str
     lich: str
     trang_thai: str
+    hoc_phi_tam_tinh: TuitionEstimate | None = None  # cả học kỳ, chỉ có khi vừa đăng ký xong
 
 
 # ---------- Đơn từ ----------
@@ -338,7 +352,8 @@ class RequestSummaryOut(Schema):
     tao_boi: str
     created_at: datetime
     updated_at: datetime
-    lop_da_mo: str | None = None  # hoi_dap: lớp đã mở theo đề nghị (trả lời tự động)
+    # hoi_dap: lớp đã mở / đã thêm chỗ theo đề nghị; None nếu sinh viên đã đăng ký lớp đó rồi
+    lop_da_mo: str | None = None
 
 
 class StaffRequestOut(RequestOut):
@@ -358,6 +373,7 @@ class StaffRequestListOut(Schema):
 class RequestUpdateIn(Schema):
     trang_thai: TrangThaiDon
     ghi_chu_xu_ly: str | None = None
+    lop_da_mo: str | None = None  # câu hỏi xin lớp: lớp vừa mở / vừa thêm chỗ cho đơn này
 
 
 # ----- Thư viện ------------------------------------------------------------------
@@ -429,6 +445,7 @@ class BundleOut(Schema):
     trang_thai: str  # da_dang_ky | hop_le (chỉ kiểm tra)
     lop: list[RegistrationOut]
     tong_tin_chi: int
+    hoc_phi_tam_tinh: TuitionEstimate | None = None
 
 
 class ConfirmIn(Schema):

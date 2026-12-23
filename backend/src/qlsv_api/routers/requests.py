@@ -75,5 +75,7 @@ def list_all_requests(
 def update_request(ma_don: str, body: RequestUpdateIn, db: DbSession, now: Now) -> RequestOut:
     return run_in_transaction(
         db,
-        lambda: request_service.update_status(db, ma_don, body.trang_thai, body.ghi_chu_xu_ly, now),
+        lambda: request_service.update_status(
+            db, ma_don, body.trang_thai, body.ghi_chu_xu_ly, now, body.lop_da_mo
+        ),
     )

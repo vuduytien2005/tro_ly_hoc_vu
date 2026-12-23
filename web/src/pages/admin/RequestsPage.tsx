@@ -43,7 +43,13 @@ import {
 } from '../../lib/adminTypes'
 import { OPEN_REQUEST_STATUSES } from '../../lib/adminOverview'
 import { ApiError, api } from '../../lib/api'
-import { noSeatWarning, seatsAddedReply } from '../../lib/classRequests'
+import {
+  noSeatWarning,
+  seatsAddedReply,
+  sectionOpenedReply,
+  sectionToExtend,
+} from '../../lib/classRequests'
+import type { Section } from '../../lib/sections'
 import { useCounts } from '../../lib/useCounts'
 import { formatDateTime } from '../../lib/format'
 import { requestToDraft } from '../../lib/knowledge'
@@ -308,12 +314,26 @@ export function ReviewDrawer({ request, onClose }: { request: StaffRequest; onCl
   const classInfo = useClassRequest(current)
   const [editing, setEditing] = useState<SectionEditing | null>(null)
   const [seatWarning, setSeatWarning] = useState<string | null>(null)
+  // Lớp vừa mở / thêm chỗ cho đơn này: gửi kèm khi trả lời để sinh viên được nhắc đăng ký
+  const [readyClass, setReadyClass] = useState<string | null>(null)
 
   const review = useMutation({
-    mutationFn: (trang_thai: string) =>
+    mutationFn: ({
+      trang_thai,
+      loi_nhan,
+      lop = readyClass,
+    }: {
+      trang_thai: string
+      loi_nhan?: string
+      lop?: string | null
+    }) =>
       api<StaffRequest>(`/api/admin/requests/${encodeURIComponent(current.ma_don)}`, {
         method: 'PATCH',
-        json: { trang_thai, ghi_chu_xu_ly: note.trim() || null },
+        json: {
+          trang_thai,
+          ghi_chu_xu_ly: (loi_nhan ?? note).trim() || null,
+          ...(lop && trang_thai === 'hoan_tat' ? { lop_da_mo: lop } : {}),
+        },
       }),
     onSuccess: (updated) => {
       setCurrent((c) => ({ ...c, ...updated }))
@@ -328,8 +348,26 @@ export function ReviewDrawer({ request, onClose }: { request: StaffRequest; onCl
     // Trả lời "đã mở lớp" mà lớp vẫn đầy thì sinh viên vẫn không đăng ký được -> hỏi lại một lần
     const w = !p && !confirmed && target === 'hoan_tat' ? noSeatWarning(classInfo.seats) : null
     setSeatWarning(w)
-    if (!p && !w) review.mutate(target)
+    if (!p && !w) review.mutate({ trang_thai: target })
   }
+
+  // "Thêm 1 chỗ và trả lời": thêm chỗ THÀNH CÔNG rồi mới gửi lời nhắn, để không báo sai cho sinh viên
+  const extendTarget = sectionToExtend(classInfo.seats, current.noi_dung.cau_hoi)
+  const extend = useMutation({
+    mutationFn: (s: Section) =>
+      api<Section>(`/api/admin/sections/${encodeURIComponent(s.ma_lop)}`, {
+        method: 'PATCH',
+        json: { si_so_toi_da: s.da_dang_ky + 1 },
+      }),
+    onSuccess: (saved) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'sections'] })
+      setSeatWarning(null)
+      const text = insertTemplate(note, seatsAddedReply(saved))
+      setNote(text) // gửi lỗi thì lời nhắn vẫn còn trong ô để bấm Trả lời lại
+      setReadyClass(saved.ma_lop)
+      review.mutate({ trang_thai: 'hoan_tat', loi_nhan: text, lop: saved.ma_lop })
+    },
+  })
 
   const sectionSaved = async (saved: SavedSection) => {
     setSeatWarning(null)
@@ -341,8 +379,10 @@ export function ReviewDrawer({ request, onClose }: { request: StaffRequest; onCl
       ).catch(() => null)
       const fresh = done?.don.find((d) => d.ma_don === current.ma_don)
       if (fresh) setCurrent((c) => ({ ...c, ...fresh }))
-    } else if (editing?.mode === 'edit' && saved.con_trong > 0 && steps.includes('hoan_tat')) {
-      setNote((n) => insertTemplate(n, seatsAddedReply(saved)))
+    } else if (saved.con_trong > 0 && steps.includes('hoan_tat')) {
+      const reply = editing?.mode === 'edit' ? seatsAddedReply(saved) : sectionOpenedReply(saved)
+      setNote((n) => insertTemplate(n, reply))
+      setReadyClass(saved.ma_lop)
     }
   }
 
@@ -438,13 +478,32 @@ export function ReviewDrawer({ request, onClose }: { request: StaffRequest; onCl
           {seatWarning && (
             <div role="alert" className="rounded-[10px] bg-warn-bg px-3 py-2 text-sm text-warn">
               <p>{seatWarning}</p>
-              <button
-                type="button"
-                className={`${secondaryButton} mt-2`}
-                onClick={() => act('hoan_tat', true)}
-              >
-                Vẫn trả lời
-              </button>
+              {extend.isError && (
+                <p className="mt-1 text-err">
+                  {errorText(extend.error, 'Không thêm được chỗ, chưa gửi trả lời.')}
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {extendTarget && (
+                  <button
+                    type="button"
+                    className={primaryButton}
+                    disabled={extend.isPending || review.isPending}
+                    onClick={() => extend.mutate(extendTarget)}
+                  >
+                    {extend.isPending && <LoaderCircle size={15} className="animate-spin" />}
+                    Thêm 1 chỗ vào {extendTarget.ma_lop} và trả lời
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  disabled={extend.isPending || review.isPending}
+                  onClick={() => act('hoan_tat', true)}
+                >
+                  Chỉ trả lời, không thêm chỗ
+                </button>
+              </div>
             </div>
           )}
           <div className="flex flex-wrap gap-2">
@@ -461,7 +520,7 @@ export function ReviewDrawer({ request, onClose }: { request: StaffRequest; onCl
                       : primaryButton
                 }
               >
-                {review.isPending && review.variables === s && (
+                {review.isPending && review.variables.trang_thai === s && (
                   <LoaderCircle size={15} className="animate-spin" />
                 )}
                 {isQuestion && s === 'hoan_tat' ? 'Trả lời' : (ACTION_LABELS[s] ?? s)}

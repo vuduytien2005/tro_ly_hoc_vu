@@ -12,6 +12,8 @@ from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -27,6 +29,20 @@ DEMO_NOW = datetime(2026, 11, 20, 9, 0, tzinfo=VN_TZ)
 AFTER_REGISTRATION = datetime(2026, 12, 25, 9, 0, tzinfo=VN_TZ)
 
 
+def _restore_full_class(connection: Connection) -> None:
+    """Đưa SE202.01 về dữ liệu mẫu (sĩ số 2, đã đầy): dùng thử web (thêm chỗ, đăng ký) làm lớp này
+    khác đi thì test "lớp hết chỗ" vẫn đúng. Nằm trong transaction của test nên được rollback."""
+    connection.execute(text("UPDATE lop_hoc_phan SET si_so_toi_da = 2 WHERE ma_lop = N'SE202.01'"))
+    connection.execute(
+        text(
+            "DELETE d FROM dang_ky_hoc_phan d"
+            " JOIN lop_hoc_phan l ON l.id = d.lop_hoc_phan_id"
+            " JOIN sinh_vien s ON s.id = d.sinh_vien_id"
+            " WHERE l.ma_lop = N'SE202.01' AND s.ma_sv NOT IN (N'SV22002', N'SV23001')"
+        )
+    )
+
+
 @pytest.fixture
 def db() -> Iterator[Session]:
     engine = get_qlsv_engine()
@@ -35,6 +51,7 @@ def db() -> Iterator[Session]:
     except DBAPIError as exc:
         pytest.fail(f"Không kết nối được CSDL tlhv_qlsv. Kiểm tra SQL Server và .env: {exc.orig}")
     outer = connection.begin()
+    _restore_full_class(connection)
     session = Session(
         bind=connection,
         join_transaction_mode="create_savepoint",

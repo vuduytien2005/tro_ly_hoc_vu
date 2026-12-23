@@ -172,9 +172,23 @@ def test_overview_includes_upcoming_semester_schedule(
         return respx.MockResponse(200, json=_schedule("2026-2027-HK1", []))
 
     route = qlsv_mock.get("/internal/students/SV22001/schedule").mock(side_effect=schedule)
+    qlsv_mock.get(
+        "/internal/students/SV22001/tuition", params={"ma_hoc_ky": "2026-2027-HK2"}
+    ).respond(
+        200,
+        json={
+            **TUITION,
+            "ma_hoc_ky": "2026-2027-HK2",
+            "con_no": 0,
+            "han_nop": None,
+            "trang_thai": "tam_tinh",
+            "tam_tinh": {"tin_chi": 3, "so_tien_tu": 1, "so_tien_den": 2, "thong_bao": "x"},
+        },
+    )
     headers = login(client, student.email)
     body = client.get("/api/my/overview", headers=headers).json()
     assert body["thoi_khoa_bieu"]["lop"] == []
+    assert body["hoc_phi_ky_toi"]["tam_tinh"]["tin_chi"] == 3
     upcoming = body["thoi_khoa_bieu_ky_toi"]
     assert upcoming["hoc_ky"] == "2026-2027-HK2"
     assert [c["ma_lop"] for c in upcoming["lop"]] == ["IT001.01"]

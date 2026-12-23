@@ -8,7 +8,6 @@ import type { SectionEditing } from './SectionDrawer'
 import { secondaryButton } from './ui'
 
 /** Môn được xin trong đơn + số chỗ hiện có. Chỉ gọi API khi đơn là câu hỏi gửi Phòng Đào tạo. */
-// eslint-disable-next-line react-refresh/only-export-components
 export function useClassRequest(request: StaffRequest) {
   const enabled = request.loai_don === 'hoi_dap' && request.noi_dung.phong_ban === 'dao_tao'
   const courses = useQuery({
@@ -43,8 +42,8 @@ export function ClassRequestPanel({
       className="mb-4 space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm"
     >
       <p className="text-slate-600">
-        Đơn này xin mở lớp. <strong>Trả lời đơn không tự tạo lớp</strong>: em sinh viên chỉ đăng ký
-        được sau khi mở lớp hoặc thêm chỗ ở đây.
+        Đơn này xin mở lớp hoặc thêm chỗ. <strong>Chỉ trả lời đơn thì lớp chưa thay đổi</strong>: em
+        sinh viên đăng ký được sau khi bạn mở lớp hoặc thêm chỗ ở đây.
       </p>
       {info.failed && <p className="text-err">Không tải được danh sách lớp, thử mở lại đơn.</p>}
       {info.loaded && !info.semester && (

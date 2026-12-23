@@ -143,7 +143,7 @@ def _requests(data: dict[str, Any], today: date) -> Iterable[Reminder]:
             yield Reminder(
                 loai="don",
                 muc_do="sap_toi",
-                tieu_de=f"Đã mở lớp {lop} em đề nghị",
+                tieu_de=f"Lớp {lop} em đề nghị đã có chỗ",
                 chi_tiet=f"Trả lời đề nghị {ma_don} {_ago(days)}. Đăng ký sớm kẻo hết chỗ.",
                 han=changed.isoformat(),
                 con_ngay=-days,

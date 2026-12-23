@@ -103,11 +103,23 @@ export interface ExamSchedule {
 
 export interface Tuition {
   hoc_ky: string
-  phai_nop: number
-  da_nop: number
+  /** Không có khi trang_thai = 'tam_tinh' */
+  phai_nop?: number
+  da_nop?: number
   con_no: number
   han_nop: string | null
   trang_thai: string
+  /** Học kỳ chưa có thông báo thu: ước tính theo tín chỉ đã đăng ký (bổ sung 23/12/2026) */
+  tam_tinh?: TuitionEstimate | null
+}
+
+export interface TuitionEstimate {
+  tin_chi: number
+  don_gia_tu: number
+  don_gia_den: number
+  so_tien_tu: number
+  so_tien_den: number
+  can_cu: string
 }
 
 export interface Overview {
@@ -117,6 +129,8 @@ export interface Overview {
   thoi_khoa_bieu: Schedule | null
   /** TKB học kỳ sau (kỳ đang mở đăng ký), chỉ có khi xem kỳ hiện tại (bổ sung 30/11/2026) */
   thoi_khoa_bieu_ky_toi?: Schedule | null
+  /** Học phí học kỳ sau, thường là tạm tính (bổ sung 23/12/2026) */
+  hoc_phi_ky_toi?: Tuition | null
   lich_thi: ExamSchedule | null
   hoc_phi: Tuition | null
   nguon_loi: string[]
@@ -156,6 +170,11 @@ const VND = new Intl.NumberFormat('vi-VN')
 
 export function formatVnd(amount: number): string {
   return `${VND.format(amount)} đ`
+}
+
+/** 1520400, 1644300 -> "1.520.400–1.644.300 đ"; hai đầu bằng nhau thì một số. */
+export function formatVndRange(from: number, to: number): string {
+  return from === to ? formatVnd(from) : `${VND.format(from)}–${formatVnd(to)}`
 }
 
 /** "2025-2026-HK1" -> "HK1 năm học 2025-2026". */

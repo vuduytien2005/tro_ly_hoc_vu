@@ -35,6 +35,7 @@ import {
   buildAlerts,
   creditPercent,
   formatVnd,
+  formatVndRange,
   groupBySemester,
   semesterLabel,
   type Alert,
@@ -282,6 +283,7 @@ function OverviewBody({
   onPickSemester: (code: string) => void
 }) {
   const upcoming = data.thoi_khoa_bieu_ky_toi
+  const upcomingFee = data.hoc_phi_ky_toi?.tam_tinh
   const paused = (tool: string) => data.tam_dung.includes(tool)
   const missing = (tool: string) => (data.khong_co_du_lieu ?? []).includes(tool)
   const alerts = buildAlerts(data)
@@ -289,6 +291,7 @@ function OverviewBody({
   const t = data.bang_diem
   const g = data.tot_nghiep
   const fee = data.hoc_phi
+  const estimate = fee?.tam_tinh
 
   return (
     <>
@@ -379,12 +382,22 @@ function OverviewBody({
         <Stat
           icon={<Wallet size={16} />}
           label="Học phí"
-          value={fee ? (fee.con_no > 0 ? formatVnd(fee.con_no) : 'Đã nộp đủ') : '—'}
+          value={
+            estimate
+              ? formatVndRange(estimate.so_tien_tu, estimate.so_tien_den)
+              : fee
+                ? fee.con_no > 0
+                  ? formatVnd(fee.con_no)
+                  : 'Đã nộp đủ'
+                : '—'
+          }
           sub={
             fee &&
-            (fee.con_no > 0
+            (estimate
+              ? `Tạm tính · ${estimate.tin_chi} tín chỉ`
+              : fee.con_no > 0
               ? `Còn nợ · ${TUITION_STATUS[fee.trang_thai] ?? fee.trang_thai}`
-              : `${formatVnd(fee.phai_nop)} · ${semesterLabel(fee.hoc_ky)}`)
+              : `${formatVnd(fee.phai_nop ?? 0)} · ${semesterLabel(fee.hoc_ky)}`)
           }
         />
       </div>
@@ -401,6 +414,16 @@ function OverviewBody({
                 Em đã đăng ký <strong>{upcoming.lop.length} lớp</strong> ({upcoming.tong_tin_chi}{' '}
                 tín chỉ) cho <strong>{semesterLabel(upcoming.hoc_ky)}</strong>:{' '}
                 {upcoming.lop.map((c) => c.ma_lop).join(', ')}.
+                {upcomingFee && (
+                  <>
+                    {' '}
+                    Học phí tạm tính:{' '}
+                    <strong>
+                      {formatVndRange(upcomingFee.so_tien_tu, upcomingFee.so_tien_den)}
+                    </strong>{' '}
+                    (tham khảo, chưa cần nộp).
+                  </>
+                )}
               </span>
               <button
                 type="button"
@@ -552,6 +575,23 @@ function OverviewBody({
         )}
       </Card>
 
+      {fee && estimate && (
+        <Card icon={<Wallet size={18} />} title={`Học phí tạm tính · ${semesterLabel(fee.hoc_ky)}`}>
+          <p className="text-lg font-semibold text-navy">
+            {formatVndRange(estimate.so_tien_tu, estimate.so_tien_den)}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            {estimate.tin_chi} tín chỉ đã đăng ký ×{' '}
+            {formatVndRange(estimate.don_gia_tu, estimate.don_gia_den)}/tín chỉ, theo {estimate.can_cu}
+            .
+          </p>
+          <p className="mt-2 rounded-xl bg-warn-bg px-3 py-2 text-sm text-warn">
+            Đây là số tham khảo, em chưa cần nộp. Nhà trường sẽ thông báo số tiền chính thức và hạn
+            nộp.
+          </p>
+        </Card>
+      )}
+
       {fee && fee.con_no > 0 && (
         <Card
           icon={<Wallet size={18} />}
@@ -561,11 +601,11 @@ function OverviewBody({
           <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             <div>
               <dt className="text-slate-500">Phải nộp</dt>
-              <dd className="font-medium">{formatVnd(fee.phai_nop)}</dd>
+              <dd className="font-medium">{formatVnd(fee.phai_nop ?? 0)}</dd>
             </div>
             <div>
               <dt className="text-slate-500">Đã nộp</dt>
-              <dd className="font-medium">{formatVnd(fee.da_nop)}</dd>
+              <dd className="font-medium">{formatVnd(fee.da_nop ?? 0)}</dd>
             </div>
             <div>
               <dt className="text-slate-500">Còn nợ</dt>

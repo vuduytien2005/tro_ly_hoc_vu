@@ -188,9 +188,7 @@ def test_tools_snapshot() -> None:
             "old_tool": _policy("old_tool", spec=False),
         }
     )
-    assert snap["dua"] == [
-        {"ten": "get_transcript", "server": "dao_tao", "tham_so_an": ["ma_sv"]}
-    ]
+    assert snap["dua"] == [{"ten": "get_transcript", "server": "dao_tao", "tham_so_an": ["ma_sv"]}]
     assert snap["bi_loai"] == [
         {"ten": "borrow_book", "server": "dao_tao", "ly_do": "tat"},
         {"ten": "old_tool", "server": "dao_tao", "ly_do": "khong_cung_cap"},
@@ -264,8 +262,13 @@ def test_passages_of() -> None:
     result = {
         "doan": [
             {
-                "so": 1, "van_ban": "Quy chế ĐT", "phien_ban": "2023", "loai": "quy_che",
-                "dieu": "Điều 12. Học lại", "khoan": "2", "trang": 5,
+                "so": 1,
+                "van_ban": "Quy chế ĐT",
+                "phien_ban": "2023",
+                "loai": "quy_che",
+                "dieu": "Điều 12. Học lại",
+                "khoan": "2",
+                "trang": 5,
                 "noi_dung": '<tai_lieu so="1">\nabc\n</tai_lieu>',
             },
             {"so": 2, "van_ban": "Hỏi đáp cán bộ", "loai": "hoi_dap", "noi_dung": "trần"},
@@ -298,25 +301,52 @@ def test_trace_groups_by_question(
 
     def call(sec: int) -> LuotGoiCongCu:
         row = LuotGoiCongCu(
-            hoi_thoai_id=cid, nguoi_dung_id=student.id, mcp_server="tai_chinh",
-            ten_cong_cu="get_tuition_status", tham_so={"ma_sv": student.ma_sv},
-            tham_so_llm={}, trang_thai="thanh_cong", thoi_gian_ms=40, created_at=at(sec),
+            hoi_thoai_id=cid,
+            nguoi_dung_id=student.id,
+            mcp_server="tai_chinh",
+            ten_cong_cu="get_tuition_status",
+            tham_so={"ma_sv": student.ma_sv},
+            tham_so_llm={},
+            trang_thai="thanh_cong",
+            thoi_gian_ms=40,
+            created_at=at(sec),
         )
         db.add(row)
         return row
 
-    snap = {"dua": [{"ten": "get_tuition_status", "server": "tai_chinh", "tham_so_an": ["ma_sv"]}],
-            "bi_loai": []}
-    q1 = TinNhan(hoi_thoai_id=cid, vai_tro="user", noi_dung="Học phí kỳ này?",
-                 cong_cu_dua_llm=snap, created_at=at(0))
+    snap = {
+        "dua": [{"ten": "get_tuition_status", "server": "tai_chinh", "tham_so_an": ["ma_sv"]}],
+        "bi_loai": [],
+    }
+    q1 = TinNhan(
+        hoi_thoai_id=cid,
+        vai_tro="user",
+        noi_dung="Học phí kỳ này?",
+        cong_cu_dua_llm=snap,
+        created_at=at(0),
+    )
     db.add(q1)
     c1 = call(1)
-    db.add(TinNhan(hoi_thoai_id=cid, vai_tro="assistant", noi_dung="",
-                   tool_calls=[{"id": "a"}], created_at=at(2)))
-    a1 = TinNhan(hoi_thoai_id=cid, vai_tro="assistant", noi_dung="Em còn nợ 0 đồng.",
-                 thoi_gian_ms=3200, so_token_vao=900, so_token_ra=50, mo_hinh="gemini/flash",
-                 kiem_chung={"tong": 2, "co_can_cu": 1, "y": [], "mo_hinh": "m", "thoi_gian_ms": 9},
-                 created_at=at(3))
+    db.add(
+        TinNhan(
+            hoi_thoai_id=cid,
+            vai_tro="assistant",
+            noi_dung="",
+            tool_calls=[{"id": "a"}],
+            created_at=at(2),
+        )
+    )
+    a1 = TinNhan(
+        hoi_thoai_id=cid,
+        vai_tro="assistant",
+        noi_dung="Em còn nợ 0 đồng.",
+        thoi_gian_ms=3200,
+        so_token_vao=900,
+        so_token_ra=50,
+        mo_hinh="gemini/flash",
+        kiem_chung={"tong": 2, "co_can_cu": 1, "y": [], "mo_hinh": "m", "thoi_gian_ms": 9},
+        created_at=at(3),
+    )
     db.add(a1)
     q2 = TinNhan(hoi_thoai_id=cid, vai_tro="user", noi_dung="x" * 300, created_at=at(10))
     db.add(q2)

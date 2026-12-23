@@ -14,8 +14,10 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from src.qlsv_api.errors import conflict, invalid, not_found
 from src.qlsv_api.models import DonTu
+from src.qlsv_api.repositories import registrations as registration_repo
 from src.qlsv_api.repositories import requests as request_repo
 from src.qlsv_api.repositories import results as result_repo
+from src.qlsv_api.repositories import sections as section_repo
 from src.qlsv_api.repositories import tuition as tuition_repo
 from src.qlsv_api.schemas import (
     REQUEST_CONTENT_SCHEMAS,
@@ -150,6 +152,14 @@ def create_request(
 
 def list_requests(db: Session, ma_sv: str, trang_thai: str | None) -> list[RequestSummaryOut]:
     sv = get_student_or_404(db, ma_sv)
+    rows = request_repo.list_for_student(db, sv.id, trang_thai)
+    opened = {
+        d.ma_don: str(d.noi_dung["lop_da_mo"])
+        for d in rows
+        if d.loai_don == "hoi_dap" and (d.noi_dung or {}).get("lop_da_mo")
+    }
+    # Đã đăng ký lớp đó rồi thì thôi nhắc "đăng ký sớm kẻo hết chỗ"
+    taken = registration_repo.registered_codes(db, sv.id, set(opened.values()))
     return [
         RequestSummaryOut(
             ma_don=d.ma_don,
@@ -158,9 +168,9 @@ def list_requests(db: Session, ma_sv: str, trang_thai: str | None) -> list[Reque
             tao_boi=d.tao_boi,
             created_at=from_db(d.created_at),  # type: ignore[arg-type]
             updated_at=from_db(d.updated_at),  # type: ignore[arg-type]
-            lop_da_mo=(d.noi_dung or {}).get("lop_da_mo") if d.loai_don == "hoi_dap" else None,
+            lop_da_mo=code if (code := opened.get(d.ma_don)) not in taken else None,
         )
-        for d in request_repo.list_for_student(db, sv.id, trang_thai)
+        for d in rows
     ]
 
 
@@ -174,9 +184,18 @@ def get_request(db: Session, ma_sv: str, ma_don: str) -> RequestOut:
 
 
 def update_status(
-    db: Session, ma_don: str, trang_thai: str, ghi_chu_xu_ly: str | None, now: datetime
+    db: Session,
+    ma_don: str,
+    trang_thai: str,
+    ghi_chu_xu_ly: str | None,
+    now: datetime,
+    lop_da_mo: str | None = None,
 ) -> RequestOut:
-    """(Cán bộ) chuyển trạng thái đơn theo next_statuses(loại đơn). Không commit."""
+    """(Cán bộ) chuyển trạng thái đơn theo next_statuses(loại đơn). Không commit.
+
+    `lop_da_mo`: lớp cán bộ vừa mở / thêm chỗ cho câu hỏi này -> nhắc sinh viên đăng ký. Chỉ ghi khi
+    lớp THẬT SỰ còn chỗ lúc trả lời, để không nhắc đăng ký một lớp vẫn đầy.
+    """
     don = request_repo.get_by_ma_don_for_update(db, ma_don)
     if don is None:
         raise not_found("DON_KHONG_TON_TAI", f"Không tìm thấy đơn {ma_don}.")
@@ -197,6 +216,13 @@ def update_status(
     don.trang_thai = trang_thai
     if note:
         don.ghi_chu_xu_ly = note
+    if lop_da_mo and don.loai_don == "hoi_dap" and trang_thai == "hoan_tat":
+        lop = section_repo.get_by_ma_lop(db, lop_da_mo)
+        if lop is None:
+            raise not_found("LOP_KHONG_TON_TAI", f"Không tìm thấy lớp {lop_da_mo}.")
+        if section_repo.count_registered(db, [lop.id])[lop.id] < lop.si_so_toi_da:
+            don.noi_dung = {**(don.noi_dung or {}), "lop_da_mo": lop.ma_lop}
+            flag_modified(don, "noi_dung")
     don.updated_at = to_db(now)
     # Luôn đưa updated_at vào câu UPDATE (kể cả khi giá trị trùng cũ, vd DEMO_NOW cố định),
     # để trigger trg_don_tu_updated_at thấy UPDATE(updated_at) và không ghi đè bằng giờ máy.

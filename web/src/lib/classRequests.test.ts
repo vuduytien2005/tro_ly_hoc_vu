@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { courseSeats, formForCourse, noSeatWarning, requestedCourses } from './classRequests'
+import {
+  courseSeats,
+  formForCourse,
+  noSeatWarning,
+  requestedCourses,
+  sectionToExtend,
+} from './classRequests'
 import type { Course, Section } from './sections'
 
 const SE202: Course = { ma_hp: 'SE202', ten_hp: 'Điện toán đám mây', tin_chi: 3 }
@@ -31,6 +37,22 @@ describe('requestedCourses', () => {
     ).toEqual(['SE202'])
     expect(ask('Đề nghị mở thêm lớp se202 cho K22')).toEqual(['SE202'])
   })
+  it('nhận ra đơn xin thêm chỗ (câu thật DT-2026-0204)', () => {
+    expect(
+      ask(
+        'Em xin đăng ký học phần SE202 (Điện toán đám mây), mã lớp SE202.01 hiện đã hết chỗ. Em xin Phòng Đào tạo hỗ trợ cho phép em được đăng ký vào lớp này hoặc mở thêm chỗ vì em cần hoàn thành chương trình tốt nghiệp.',
+      ),
+    ).toEqual(['SE202'])
+    expect(ask('Đề nghị tăng chỉ tiêu lớp SE202.01')).toEqual(['SE202'])
+    expect(ask('Xin thêm slot môn SE202')).toEqual(['SE202'])
+  })
+  it('đơn chỉ ghi tên môn; tên ngắn nằm trong tên dài thì lấy tên dài', () => {
+    expect(ask('Em xin mở thêm lớp Điện toán đám mây, lớp cũ đầy rồi ạ')).toEqual(['SE202'])
+    const more = [...known, { ma_hp: 'IT104', ten_hp: 'Cơ sở dữ liệu nâng cao', tin_chi: 3 }]
+    const noi_dung = { cau_hoi: 'Xin mở lớp cơ sở dữ liệu nâng cao.', phong_ban: 'dao_tao' }
+    const got = requestedCourses({ loai_don: 'hoi_dap', noi_dung }, more)
+    expect(got.map((c) => c.ma_hp)).toEqual(['IT104'])
+  })
   it('không phải đơn xin mở lớp thì bỏ qua', () => {
     expect(ask('Môn SE202 học mấy tín chỉ?')).toEqual([])
     expect(ask('Xin mở lớp SE999')).toEqual([])
@@ -46,6 +68,16 @@ it('chỉ cảnh báo khi môn không còn chỗ ở lớp nào', () => {
   expect(noSeatWarning([courseSeats(SE202, [])])).toContain('SE202 vẫn chưa có lớp')
   expect(noSeatWarning([courseSeats(SE202, [full, free])])).toBeNull()
   expect(noSeatWarning([])).toBeNull()
+})
+
+it('chỉ gợi ý thêm chỗ khi biết chắc lớp nào', () => {
+  const a = section({})
+  const b = section({ ma_lop: 'SE202.02' })
+  expect(sectionToExtend([courseSeats(SE202, [a])], 'mở lớp SE202')?.ma_lop).toBe('SE202.01')
+  expect(sectionToExtend([courseSeats(SE202, [a, b])], 'lớp SE202.02 hết chỗ')?.ma_lop).toBe('SE202.02')
+  expect(sectionToExtend([courseSeats(SE202, [a, b])], 'mở lớp SE202')).toBeNull()
+  expect(sectionToExtend([courseSeats(SE202, [])], 'mở lớp SE202')).toBeNull()
+  expect(sectionToExtend([courseSeats(SE202, [section({ con_trong: 1 })])], '')).toBeNull()
 })
 
 it('mã lớp mới là số kế tiếp', () => {

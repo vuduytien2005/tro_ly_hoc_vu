@@ -332,3 +332,24 @@ def test_request_adds_course_outside_plan(client: TestClient) -> None:
         if r["ma_hp"] == target
     )
     assert (row["so_de_nghi"], row["de_nghi"], row["sinh_vien_mau"]) == (1, [ma_don], ["SV26001"])
+
+
+def test_reply_after_adding_seats_marks_the_class(client: TestClient) -> None:
+    """Thêm chỗ rồi trả lời: đơn ghi lại lớp để nhắc đăng ký; lớp đầy thì không ghi."""
+    ma_sv = "SV22001"
+    _create(client, ma_lop="SE101.91")
+    ask = "Xin thêm chỗ lớp SE101.91"
+
+    def reply(ma_lop: str) -> tuple[int, dict[str, Any]]:
+        ma_don = _ask_staff(client, ma_sv, ask)
+        r = client.patch(
+            f"/internal/requests/{ma_don}",
+            json={"trang_thai": "hoan_tat", "ghi_chu_xu_ly": "Đã thêm chỗ", "lop_da_mo": ma_lop},
+        )
+        rows = client.get(f"/internal/students/{ma_sv}/requests").json()
+        return r.status_code, next(d for d in rows if d["ma_don"] == ma_don)
+
+    status, row = reply("SE101.91")
+    assert (status, row["lop_da_mo"]) == (200, "SE101.91")
+    status, row = reply("KHONG.CO")
+    assert (status, row["trang_thai"], row["lop_da_mo"]) == (404, "moi_tao", None)

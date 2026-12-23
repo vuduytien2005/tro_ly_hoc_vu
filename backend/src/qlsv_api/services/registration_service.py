@@ -21,8 +21,9 @@ from src.qlsv_api.repositories import registrations as registration_repo
 from src.qlsv_api.repositories import results as result_repo
 from src.qlsv_api.repositories import sections as section_repo
 from src.qlsv_api.repositories import students as student_repo
+from src.qlsv_api.repositories import tuition as tuition_repo
 from src.qlsv_api.schemas import BundleOut, ConfirmOut, RegistrationOut
-from src.qlsv_api.services import academic_service, semester_service
+from src.qlsv_api.services import academic_service, semester_service, tuition_estimate
 from src.qlsv_api.services.common import schedule_label
 from src.shared.time import to_db
 
@@ -126,7 +127,10 @@ def register(
     registered = section_repo.count_registered(db, [lop.id])[lop.id]
     if registered >= lop.si_so_toi_da:
         raise conflict(
-            "LOP_DA_DAY", f"Lớp {lop.ma_lop} đã đủ {lop.si_so_toi_da} sinh viên, không còn chỗ."
+            "LOP_DA_DAY",
+            f"Lớp {lop.ma_lop} đã đủ {lop.si_so_toi_da} sinh viên, không còn chỗ. Chỉ đăng ký được "
+            "khi Phòng Đào tạo thêm chỗ hoặc mở lớp mới trên hệ thống; đơn được trả lời đồng ý "
+            "chưa có nghĩa là đã có thêm chỗ.",
         )
 
     # 8. Không trùng lịch với lớp đã đăng ký cùng học kỳ
@@ -171,7 +175,13 @@ def register(
         record.nguon = "sinh_vien"  # hủy lớp trường xếp rồi tự đăng ký lại -> lớp tự đăng ký
         record.xac_nhan_luc = None
     db.flush()
-    return _to_out(lop, "da_dang_ky")
+    out = _to_out(lop, "da_dang_ky")
+    # Báo luôn học phí tạm tính cả học kỳ; đã có thông báo thu chính thức thì không ước tính
+    if tuition_repo.get_for_semester(db, sv.id, lop.hoc_ky_id) is None:
+        out.hoc_phi_tam_tinh = tuition_estimate.estimate(
+            sv.nganh.ma_nganh, total, lop.hoc_ky.ma_hoc_ky
+        )
+    return out
 
 
 def cancel(db: Session, ma_sv: str, ma_lop: str, now: datetime) -> RegistrationOut:
@@ -274,4 +284,6 @@ def register_bundle(
         trang_thai="hop_le" if dry_run else "da_dang_ky",
         lop=done,
         tong_tin_chi=sum(r.tin_chi for r in done),
+        # Lớp ghi sau cùng đã tính đủ tín chỉ của các lớp trước
+        hoc_phi_tam_tinh=None if dry_run else done[-1].hoc_phi_tam_tinh,
     )

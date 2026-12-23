@@ -200,12 +200,15 @@ class TurnProgress:
     def __init__(self) -> None:
         self.parts: list[str] = []
         self.answered = False
+        self.cards: list[str] = []  # mã các thẻ xác nhận lượt này đã hiện
 
     def see(self, event: AgentEvent) -> None:
         if event.event == "token":
             self.parts.append(event.data["text"])
         elif event.event in self.NEW_STEP:
             self.parts.clear()
+            if event.event == "pending_action":
+                self.cards.append(event.data["ma"])
         elif event.event in self.ANSWERED:
             self.answered = True
 
@@ -219,11 +222,27 @@ def interrupted_text(partial: str) -> str:
     return f"{partial}\n\n{INTERRUPTED_NOTE}" if partial else INTERRUPTED_NOTE
 
 
-def save_interrupted(db: Session, conversation: HoiThoai, partial: str) -> None:
+def cards_all_handled(db: Session, cards: list[str]) -> bool:
+    """Mọi thẻ của lượt đã được sinh viên bấm (xác nhận / hủy) khi LLM còn đang viết câu "bấm Xác
+    nhận trên thẻ" -> câu đó đã lỗi thời. Lưu nữa thì nó nằm SAU câu báo kết quả, sinh viên tưởng
+    phải xác nhận lại (bổ sung 23/12/2026)."""
+    if not cards:
+        return False
+    states = db.scalars(
+        select(HanhDongChoXacNhan.trang_thai).where(HanhDongChoXacNhan.ma.in_(cards))
+    ).all()
+    return bool(states) and all(s not in ("cho", "het_han") for s in states)
+
+
+def save_interrupted(
+    db: Session, conversation: HoiThoai, partial: str, cards: list[str] | None = None
+) -> None:
     """Lưu phần câu trả lời đã hiện khi luồng bị ngắt. Không được làm hỏng việc hủy luồng:
     lỗi CSDL ở đây chỉ ghi log."""
     try:
         db.rollback()  # bỏ thay đổi dở dang (nếu có) của bước đang chạy
+        if cards_all_handled(db, cards or []):
+            return
         db.add(
             TinNhan(
                 hoi_thoai_id=conversation.id,
@@ -532,7 +551,7 @@ class AgentRunner:
         except (asyncio.CancelledError, GeneratorExit):
             # Bị hủy (Starlette hủy khi mất kết nối) hoặc bị đóng: chỉ việc đồng bộ, không await
             if not progress.answered:
-                save_interrupted(db, conversation, progress.text)
+                save_interrupted(db, conversation, progress.text, progress.cards)
             raise
         except LlmError as exc:
             db.rollback()
@@ -686,6 +705,7 @@ class AgentRunner:
         # Cảnh báo tự đề xuất (agent/intent.py): tin nhắn gốc của sinh viên + đã đọc tài liệu chưa
         user_text = last_user_text(messages)
         read_documents = False
+        cards: list[str] = []  # mã thẻ xác nhận đã tạo trong lượt
 
         for _step in range(self.max_steps):
             turn: LlmTurn | None = None
@@ -735,6 +755,7 @@ class AgentRunner:
                     started,
                     passages,
                     model=turn.model or None,
+                    cards=cards,
                 ):
                     yield event
                 return
@@ -779,6 +800,7 @@ class AgentRunner:
                 if direct:
                     yield AgentEvent("tool_end", {"ten": call.name, "trang_thai": outcome.status})
                 if "pending" in outcome.extra:
+                    cards.append(outcome.extra["pending"].ma)
                     yield pending_event(outcome.extra["pending"])
                 result_text = json.dumps(
                     result_for_llm(call.name, outcome.result), ensure_ascii=False
@@ -796,7 +818,7 @@ class AgentRunner:
 
         yield AgentEvent("token", {"text": TOO_COMPLEX})
         async for event in self._finish(
-            db, conversation, TOO_COMPLEX, {}, tokens_in, tokens_out, started
+            db, conversation, TOO_COMPLEX, {}, tokens_in, tokens_out, started, cards=cards
         ):
             yield event
 
@@ -811,8 +833,13 @@ class AgentRunner:
         started: float,
         passages: dict[int, str] | None = None,
         model: str | None = None,
+        cards: list[str] | None = None,
     ) -> AsyncIterator[AgentEvent]:
         """`model`: mô hình đã viết câu trả lời (None = câu hệ thống tự sinh, vd TOO_COMPLEX)."""
+        if cards_all_handled(db, cards or []):
+            yield AgentEvent("reset_text", {})
+            yield AgentEvent("done", {"tin_nhan_id": None})
+            return
         text, citations = check_citations(text, sources)
         message = TinNhan(
             hoi_thoai_id=conversation.id,

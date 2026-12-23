@@ -1,27 +1,28 @@
-import { lazy, Suspense } from 'react'
+import { Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import StudentLayout from './components/StudentLayout'
 import { RequireRole, homeFor, useAuth } from './lib/auth'
+import { lazyPage, preloadWhenIdle } from './lib/lazyPage'
 import LoginPage from './pages/LoginPage'
 
 // Mỗi trang tải riêng khi mở lần đầu: trang đăng nhập không phải tải trình hiển thị markdown của
 // chat, sinh viên không phải tải thư viện biểu đồ của quản trị. Layout bọc <Outlet> bằng Suspense
 // nên thanh bên vẫn hiện trong lúc tải.
-const ChatPage = lazy(() => import('./pages/ChatPage'))
-const StudyPage = lazy(() => import('./pages/StudyPage'))
-const ProceduresPage = lazy(() => import('./pages/ProceduresPage'))
-const AdminLayout = lazy(() => import('./components/AdminLayout'))
-const OverviewPage = lazy(() => import('./pages/admin/OverviewPage'))
-const DocumentsPage = lazy(() => import('./pages/admin/DocumentsPage'))
-const RetrievalPage = lazy(() => import('./pages/admin/RetrievalPage'))
-const McpPage = lazy(() => import('./pages/admin/McpPage'))
-const AuditPage = lazy(() => import('./pages/admin/AuditPage'))
-const StatsPage = lazy(() => import('./pages/admin/StatsPage'))
-const AccountsPage = lazy(() => import('./pages/admin/AccountsPage'))
-const StudentsPage = lazy(() => import('./pages/admin/StudentsPage'))
-const SectionsPage = lazy(() => import('./pages/admin/SectionsPage'))
-const RequestsPage = lazy(() => import('./pages/admin/RequestsPage'))
-const KnowledgePage = lazy(() => import('./pages/admin/KnowledgePage'))
+const ChatPage = lazyPage(() => import('./pages/ChatPage'))
+const StudyPage = lazyPage(() => import('./pages/StudyPage'))
+const ProceduresPage = lazyPage(() => import('./pages/ProceduresPage'))
+const AdminLayout = lazyPage(() => import('./components/AdminLayout'))
+const OverviewPage = lazyPage(() => import('./pages/admin/OverviewPage'))
+const DocumentsPage = lazyPage(() => import('./pages/admin/DocumentsPage'))
+const RetrievalPage = lazyPage(() => import('./pages/admin/RetrievalPage'))
+const McpPage = lazyPage(() => import('./pages/admin/McpPage'))
+const AuditPage = lazyPage(() => import('./pages/admin/AuditPage'))
+const StatsPage = lazyPage(() => import('./pages/admin/StatsPage'))
+const AccountsPage = lazyPage(() => import('./pages/admin/AccountsPage'))
+const StudentsPage = lazyPage(() => import('./pages/admin/StudentsPage'))
+const SectionsPage = lazyPage(() => import('./pages/admin/SectionsPage'))
+const RequestsPage = lazyPage(() => import('./pages/admin/RequestsPage'))
+const KnowledgePage = lazyPage(() => import('./pages/admin/KnowledgePage'))
 
 function Home() {
   const { user, loading } = useAuth()
@@ -33,7 +34,16 @@ const loading = (
   <div className="flex h-full items-center justify-center text-slate-500">Đang tải…</div>
 )
 
+// Trang hay mở: tải sẵn lúc máy rảnh sau khi đăng nhập -> bấm sang không phải chờ "Đang tải…"
+const STUDENT_PAGES = [ChatPage, StudyPage, ProceduresPage]
+const ADMIN_PAGES = [RequestsPage, SectionsPage, McpPage, RetrievalPage, DocumentsPage, AuditPage]
+
 export default function App() {
+  const { user } = useAuth()
+  const role = user?.vai_tro
+  useEffect(() => {
+    if (role) return preloadWhenIdle(role === 'admin' ? ADMIN_PAGES : STUDENT_PAGES)
+  }, [role])
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />

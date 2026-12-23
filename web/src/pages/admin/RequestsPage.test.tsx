@@ -23,6 +23,7 @@ const full = {
   phong: 'A2.110', lich: 'Thứ 4, tiết 1-3', si_so_toi_da: 2, da_dang_ky: 2, con_trong: 0,
 }
 let sections: (typeof full)[]
+let failSection: boolean
 let sent: { key: string; body: Record<string, unknown> }[]
 
 function open(over: Partial<StaffRequest> = {}) {
@@ -39,6 +40,7 @@ const note = () => screen.getByLabelText(/Nội dung trả lời/) as HTMLTextAr
 beforeEach(() => {
   sections = [full]
   sent = []
+  failSection = false
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const body = init?.body ? JSON.parse(String(init.body)) : {}
@@ -51,6 +53,8 @@ beforeEach(() => {
     if (path === '/api/admin/sections')
       return reply({ ...full, ...body, da_dang_ky: 0, con_trong: 50, de_nghi_da_tra_loi: [request.ma_don] })
     if (path === '/api/admin/sections/SE202.01') {
+      if (failSection)
+        return new Response(JSON.stringify({ detail: 'Lớp đang bị khóa', code: 'X' }), { status: 409 })
       sections = [{ ...full, si_so_toi_da: 5, con_trong: 3 }]
       return reply(sections[0])
     }
@@ -62,15 +66,43 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Đơn xin mở lớp', () => {
-  it('lớp còn đầy: bấm Trả lời thì hỏi lại, chưa gửi; "Vẫn trả lời" mới gửi', async () => {
+  it('lớp đầy: "Thêm 1 chỗ và trả lời" thêm chỗ trước, rồi mới gửi lời nhắn', async () => {
+    open({ noi_dung: { cau_hoi: 'Lớp SE202.01 đã hết chỗ, em xin mở thêm chỗ', phong_ban: 'dao_tao' } })
+    await screen.findByText(/2\/2 \(đã đầy\)/)
+    fireEvent.change(note(), { target: { value: 'Đồng ý mở thêm slot' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Trả lời' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm 1 chỗ vào SE202.01 và trả lời' }))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[0]).toEqual({
+      key: 'PATCH /api/admin/sections/SE202.01',
+      body: { si_so_toi_da: 3 },
+    })
+    expect(sent[1].body.trang_thai).toBe('hoan_tat')
+    expect(sent[1].body.lop_da_mo).toBe('SE202.01')
+    expect(sent[1].body.ghi_chu_xu_ly).toMatch(/^Đồng ý mở thêm slot\n.*SE202\.01/)
+  })
+
+  it('thêm chỗ thất bại thì KHÔNG gửi lời nhắn', async () => {
+    failSection = true
+    open()
+    await screen.findByText(/2\/2 \(đã đầy\)/)
+    fireEvent.change(note(), { target: { value: 'Đồng ý' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Trả lời' }))
+    fireEvent.click(screen.getByRole('button', { name: /Thêm 1 chỗ/ }))
+    expect(await screen.findByText('Lớp đang bị khóa')).toBeTruthy()
+    expect(sent.map((s) => s.key)).toEqual(['PATCH /api/admin/sections/SE202.01'])
+  })
+
+  it('lớp còn đầy: bấm Trả lời thì hỏi lại, chưa gửi; chọn "Chỉ trả lời" mới gửi', async () => {
     open()
     await screen.findByText(/2\/2 \(đã đầy\)/)
     fireEvent.change(note(), { target: { value: 'Mở lớp' } })
     fireEvent.click(screen.getByRole('button', { name: 'Trả lời' }))
     expect(screen.getByText(/SE202 vẫn hết chỗ/)).toBeTruthy()
     expect(sent).toHaveLength(0)
-    fireEvent.click(screen.getByRole('button', { name: 'Vẫn trả lời' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉ trả lời, không thêm chỗ' }))
     await waitFor(() => expect(sent[0]?.key).toBe('PATCH /api/admin/requests/DT-2026-0203'))
+    expect(sent[0].body).not.toHaveProperty('lop_da_mo')
   })
 
   it('thêm chỗ: chỉ sửa sĩ số, giữ chữ đang gõ, soạn sẵn lời nhắn rồi trả lời không bị cản', async () => {
@@ -86,6 +118,7 @@ describe('Đơn xin mở lớp', () => {
     await screen.findByText(/2\/5 \(còn 3 chỗ\)/)
     fireEvent.click(screen.getByRole('button', { name: 'Trả lời' }))
     await waitFor(() => expect(sent[1]?.body.trang_thai).toBe('hoan_tat'))
+    expect(sent[1].body.lop_da_mo).toBe('SE202.01')
   })
 
   it('mở lớp mới: điền sẵn mã lớp kế tiếp, đơn được trả lời tự động', async () => {

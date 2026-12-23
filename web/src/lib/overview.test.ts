@@ -3,6 +3,7 @@ import {
   buildAlerts,
   creditPercent,
   formatVnd,
+  formatVndRange,
   groupBySemester,
   nextSemester,
   pendingConfirmation,
@@ -220,4 +221,9 @@ describe('pendingConfirmation (lớp nhà trường xếp chưa xác nhận)', (
     expect(a.chi_tiet).toContain('MTCM126.01, MTQT103.01 (5 tín chỉ, hạn xác nhận 20/12/2026)')
     expect(a.cau_hoi).toContain('Xác nhận kết quả đăng ký')
   })
+})
+
+it('khoảng học phí tạm tính', () => {
+  expect(formatVndRange(1_520_400, 1_644_300)).toBe('1.520.400–1.644.300 đ')
+  expect(formatVndRange(475_000, 475_000)).toBe('475.000 đ')
 })

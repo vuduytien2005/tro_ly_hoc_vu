@@ -5,7 +5,11 @@ import { BrowserRouter } from 'react-router'
 import App from './App'
 import { ApiError } from './lib/api'
 import { AuthProvider } from './lib/auth'
+import { reloadForNewBuild } from './lib/lazyPage'
 import './index.css'
+
+// Web vừa được đóng gói lại khi tab đang mở: tệp trang cũ không còn -> tải lại một lần để lấy bản mới
+window.addEventListener('vite:preloadError', () => void reloadForNewBuild())
 
 const queryClient = new QueryClient({
   defaultOptions: {

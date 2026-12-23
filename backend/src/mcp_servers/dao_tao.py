@@ -246,6 +246,13 @@ async def search_course_sections(
         if sections
         else f"Không có lớp nào đang mở phù hợp với '{tu_khoa}'."
     )
+    full = [s["ma_lop"] for s in sections if s["con_trong"] <= 0]
+    if full:
+        # Lớp đầy khác với chưa mở lớp: nói rõ để đơn gửi cán bộ xin đúng việc (thêm chỗ)
+        note += (
+            f" Lớp ĐÃ MỞ nhưng hết chỗ: {', '.join(full)} (cần xin Phòng Đào tạo thêm chỗ, "
+            "không phải chưa mở lớp)."
+        )
     return {"lop": sections, "thong_bao": note}
 
 
@@ -290,7 +297,8 @@ async def register_course(
         "ten_hp": r["ten_hp"],
         "tin_chi": r["tin_chi"],
         "lich": r["lich"],
-        "thong_bao": f"Đã đăng ký lớp {r['ma_lop']} – {r['ten_hp']} ({r['lich']}).",
+        "thong_bao": f"Đã đăng ký lớp {r['ma_lop']} – {r['ten_hp']} ({r['lich']})."
+        + _estimate_note(r),
     }
 
 
@@ -309,6 +317,12 @@ async def cancel_course_registration(ma_sv: MaSv, ma_lop: MaLop) -> dict[str, An
         "ten_hp": r["ten_hp"],
         "thong_bao": f"Đã hủy đăng ký lớp {r['ma_lop']} – {r['ten_hp']}.",
     }
+
+
+def _estimate_note(r: dict[str, Any]) -> str:
+    """Câu học phí tạm tính sau khi đăng ký; rỗng nếu qlsv không ước tính được."""
+    est = r.get("hoc_phi_tam_tinh")
+    return f" {est['thong_bao']}" if est else ""
 
 
 def _lower_first(text: str) -> str:
@@ -388,6 +402,7 @@ async def register_courses_bundle(
         note = f"Gói {names} ({r['tong_tin_chi']} tín chỉ) đủ điều kiện đăng ký (chưa đăng ký)."
     else:
         note = f"Đã đăng ký {len(lops)} lớp: {names} (tổng {r['tong_tin_chi']} tín chỉ)."
+        note += _estimate_note(r)
     return {"thanh_cong": True, "lop": lops, "tong_tin_chi": r["tong_tin_chi"], "thong_bao": note}
 
 

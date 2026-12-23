@@ -5,6 +5,7 @@ import respx
 
 from src.mcp_servers import ctsv, tai_chinh
 from src.mcp_servers.common import INJECTED_NOTE
+from src.qlsv_api.services.tuition_estimate import estimate
 from tests.mcp.conftest import call_tool, list_tools
 
 pytestmark = pytest.mark.anyio
@@ -55,6 +56,31 @@ async def test_tuition_paid(qlsv_mock: respx.MockRouter) -> None:
     out = await call_tool(tai_chinh.mcp, "get_tuition_status", {"ma_sv": "SV22001"})
     assert "Còn nợ" not in out["thong_bao"]
     assert "(đã nộp đủ)" in out["thong_bao"]
+
+
+async def test_tuition_estimate_is_not_a_debt(qlsv_mock: respx.MockRouter) -> None:
+    est = estimate("CNPM", 3, "2026-2027-HK2")
+    assert est is not None
+    qlsv_mock.get("/internal/students/SV21001/tuition").respond(
+        200,
+        json={
+            "ma_sv": "SV21001",
+            "ma_hoc_ky": "2026-2027-HK2",
+            "phai_nop": 0,
+            "da_nop": 0,
+            "con_no": 0,
+            "han_nop": None,
+            "trang_thai": "tam_tinh",
+            "tam_tinh": est.model_dump(),
+        },
+    )
+    out = await call_tool(
+        tai_chinh.mcp, "get_tuition_status", {"ma_sv": "SV21001", "ma_hoc_ky": "2026-2027-HK2"}
+    )
+    assert out["con_no"] == 0 and "phai_nop" not in out
+    assert out["tam_tinh"]["so_tien_den"] == 1_644_300
+    assert "1.520.400–1.644.300 đồng" in out["thong_bao"]
+    assert "chưa phải thông báo thu" in out["thong_bao"]
 
 
 async def test_tuition_not_found(qlsv_mock: respx.MockRouter) -> None:

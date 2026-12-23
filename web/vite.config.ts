@@ -7,6 +7,11 @@ import { defineConfig } from 'vite'
 // -> không cần CORS, đường dẫn API ở frontend luôn là tương đối ("/api/...").
 const BACKEND = 'http://127.0.0.1:8000'
 
+const PROXY = {
+  '/api': { target: BACKEND, changeOrigin: true },
+  '/health': { target: BACKEND, changeOrigin: true },
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Đọc .env ở gốc dự án (chung với backend). Vite chỉ đưa biến có tiền tố VITE_ ra trình duyệt —
@@ -17,11 +22,10 @@ export default defineConfig({
     // Cổng bận thì báo lỗi thay vì lặng lẽ chuyển sang 5174: địa chỉ demo luôn cố định và
     // run_all.ps1 -Watch biết chắc phải canh cổng nào.
     strictPort: true,
-    proxy: {
-      '/api': { target: BACKEND, changeOrigin: true },
-      '/health': { target: BACKEND, changeOrigin: true },
-    },
+    proxy: PROXY,
   },
+  // Bản đóng gói (run_all.ps1 -DongGoi): cùng địa chỉ, cùng proxy với bản lập trình
+  preview: { port: 5173, strictPort: true, proxy: PROXY },
   test: {
     projects: [
       // Hàm thuần: chạy nhanh trên Node

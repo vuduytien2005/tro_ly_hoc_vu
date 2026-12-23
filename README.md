@@ -59,6 +59,7 @@ Sau đó **tự điền khóa API** vào `.env` (`ANTHROPIC_API_KEY=...`, hoặc
 ```powershell
 cd backend; .\scripts\run_all.ps1          # qlsv_api, 5 MCP server (gồm thu_vien :9105), assistant_api, web :5173; chờ sẵn sàng rồi mở trình duyệt
 .\scripts\run_all.ps1 -Watch                # như trên + canh gác: service nào chết thì tự chạy lại (nên dùng khi demo)
+.\scripts\run_all.ps1 -Watch -DongGoi       # thêm: web bản đóng gói, lần đầu mở tải 0,3 MB thay vì 12 MB (dùng khi demo; sửa code web thì chạy lại)
 .\scripts\run_all.ps1 -Stop                 # tắt tất cả (cả web) và đóng các cửa sổ service
 python scripts\demo_check.py                # (thư mục backend, venv bật) kiểm tra nhanh, không tốn tiền
 ```

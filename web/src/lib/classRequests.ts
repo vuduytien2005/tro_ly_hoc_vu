@@ -2,22 +2,46 @@
 // cán bộ mở lớp / thêm chỗ ngay trong đơn. Trả lời đơn chỉ là gửi lời nhắn, KHÔNG tự tạo lớp.
 import { EMPTY_FORM, type Course, type Section, type SectionForm } from './sections'
 
-// Cùng quy tắc với requested_courses() ở qlsv_api/services/section_admin_service.py
-const OPEN_CLASS = /mở\s+(?:\S+\s+){0,2}lớp/i
+// "mở ... lớp": cùng quy tắc với requested_courses() ở qlsv_api (đơn được tự trả lời khi mở lớp).
+// Hai mẫu sau là đơn xin thêm chỗ vào lớp đã đầy ("mở thêm chỗ", "tăng chỉ tiêu", "đã hết chỗ").
+const SEAT_REQUEST = [
+  /mở\s+(?:\S+\s+){0,2}lớp/i,
+  /(?:mở|thêm|tăng|nâng|xin)\s+(?:\S+\s+){0,2}(?:chỗ|slot|suất|chỉ tiêu|sĩ số)/i,
+  /(?:hết|đủ|không còn)\s+(?:chỗ|slot|suất|chỉ tiêu)|(?:lớp|đã|bị)\s+đầy/i,
+]
 const COURSE_TOKEN = /[A-Za-zĐđ]+\d+/g
+
+/** Chữ thường, dấu câu thành khoảng trắng — để so tên môn theo từ trọn vẹn. */
+function normalizeName(text: string): string {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
 
 interface RequestLike {
   loai_don: string
   noi_dung: Record<string, unknown>
 }
 
-/** Môn được xin mở lớp trong đơn; rỗng = không phải đơn xin mở lớp gửi Phòng Đào tạo. */
+/** Môn được xin mở lớp / thêm chỗ trong đơn; rỗng = không phải đơn loại này gửi Phòng Đào tạo. */
 export function requestedCourses(request: RequestLike, known: Course[]): Course[] {
   if (request.loai_don !== 'hoi_dap' || request.noi_dung.phong_ban !== 'dao_tao') return []
   const text = String(request.noi_dung.cau_hoi ?? '').normalize('NFC')
-  if (!OPEN_CLASS.test(text)) return []
+  if (!SEAT_REQUEST.some((re) => re.test(text))) return []
   const codes = new Set((text.match(COURSE_TOKEN) ?? []).map((c) => c.toUpperCase()))
-  return known.filter((c) => codes.has(c.ma_hp.toUpperCase()))
+  const byCode = known.filter((c) => codes.has(c.ma_hp.toUpperCase()))
+  if (byCode.length > 0) return byCode
+  // Đơn chỉ ghi tên môn. Bỏ tên nằm trong tên dài hơn ("Ngoại ngữ 1" trong "Ngoại ngữ 1 nâng cao")
+  const plain = ` ${normalizeName(text)} `
+  const named = known.filter((c) => plain.includes(` ${normalizeName(c.ten_hp)} `))
+  return named.filter(
+    (c) =>
+      !named.some(
+        (o) => o !== c && ` ${normalizeName(o.ten_hp)} `.includes(` ${normalizeName(c.ten_hp)} `),
+      ),
+  )
 }
 
 export interface CourseSeats {
@@ -45,7 +69,24 @@ export function formForCourse({ course, sections }: CourseSeats): SectionForm {
   }
 }
 
-/** Lời nhắn soạn sẵn sau khi thêm chỗ (mở lớp mới thì hệ thống tự trả lời đơn). */
+/** Lời nhắn soạn sẵn sau khi mở lớp, cho đơn không được hệ thống tự trả lời (vd xin "thêm chỗ"). */
+export function sectionOpenedReply(s: Section): string {
+  return `Phòng Đào tạo đã mở lớp ${s.ma_lop} (${s.ten_hp}, ${s.lich}), sĩ số ${s.si_so_toi_da}. Em đăng ký được ngay qua trợ lý, nhớ đăng ký sớm kẻo hết chỗ.`
+}
+
+/**
+ * Lớp để "thêm 1 chỗ rồi trả lời" bằng một lần bấm: đơn chỉ xin một môn và môn đó hết chỗ. Ưu tiên
+ * lớp được nêu tên trong đơn. null = không rõ nên thêm vào lớp nào, cán bộ tự chọn.
+ */
+export function sectionToExtend(seats: CourseSeats[], question: unknown): Section | null {
+  if (seats.length !== 1 || seats[0].free > 0) return null
+  const { sections } = seats[0]
+  const text = String(question ?? '').toUpperCase()
+  const named = sections.find((s) => text.includes(s.ma_lop.toUpperCase()))
+  return named ?? (sections.length === 1 ? sections[0] : null)
+}
+
+/** Lời nhắn soạn sẵn sau khi thêm chỗ. */
 export function seatsAddedReply(s: Section): string {
   return `Phòng Đào tạo đã tăng sĩ số lớp ${s.ma_lop} (${s.ten_hp}, ${s.lich}) lên ${s.si_so_toi_da}, hiện còn ${s.con_trong} chỗ. Em đăng ký được ngay qua trợ lý, nhớ đăng ký sớm kẻo hết chỗ.`
 }

@@ -275,6 +275,20 @@ async def test_search_course_sections(qlsv_mock: respx.MockRouter) -> None:
     assert "ma_sv" not in params  # ma_sv không bị gửi đi khi không cần
     assert len(out["lop"]) == dao_tao.MAX_SECTIONS
     assert out["lop"][0]["con_trong"] == 2
+    assert "hết chỗ" not in out["thong_bao"]
+
+
+async def test_search_says_full_class_is_not_missing(qlsv_mock: respx.MockRouter) -> None:
+    base = {"ma_hp": "SE202", "ten_hp": "Điện toán đám mây", "tin_chi": 3, "giang_vien": "A"}
+    rows = [
+        {**base, "ma_lop": "SE202.01", "lich": "Thứ 4, tiết 1-3", "con_trong": 0},
+        {**base, "ma_lop": "SE202.02", "lich": "Thứ 5, tiết 1-3", "con_trong": 4},
+    ]
+    qlsv_mock.get("/internal/course-sections").respond(200, json=rows)
+    out = await call_tool(
+        dao_tao.mcp, "search_course_sections", {"ma_sv": "SV21001", "tu_khoa": "SE202"}
+    )
+    assert "ĐÃ MỞ nhưng hết chỗ: SE202.01 (" in out["thong_bao"]
 
 
 # ----- Kế hoạch học kỳ tới + đăng ký cả gói ------------------------------------------------

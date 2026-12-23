@@ -30,6 +30,16 @@ async def get_tuition_status(ma_sv: MaSv, ma_hoc_ky: MaHocKy = None) -> dict[str
     học phí khi nào".
     """
     f = await qlsv.get(f"/internal/students/{path_segment(ma_sv)}/tuition", ma_hoc_ky=ma_hoc_ky)
+    if est := f.get("tam_tinh"):
+        # Chưa có thông báo thu: không trả phai_nop = 0 để LLM khỏi hiểu là "không phải nộp"
+        return {
+            "hoc_ky": f["ma_hoc_ky"],
+            "con_no": 0,
+            "han_nop": None,
+            "trang_thai": "tam_tinh",
+            "tam_tinh": {k: v for k, v in est.items() if k != "thong_bao"},
+            "thong_bao": est["thong_bao"],
+        }
     note = (
         f"Học kỳ {f['ma_hoc_ky']}: phải nộp {format_vnd(f['phai_nop'])}, "
         f"đã nộp {format_vnd(f['da_nop'])} ({TRANG_THAI.get(f['trang_thai'], f['trang_thai'])})."
