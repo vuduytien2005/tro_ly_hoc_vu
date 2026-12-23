@@ -353,6 +353,48 @@ def collect_sources(result: Any) -> dict[int, dict[str, Any]]:
     return sources
 
 
+# Công cụ trả nội dung văn bản (dữ liệu không tin cậy, có thể chứa lệnh cài cắm)
+DOCUMENT_TOOLS = frozenset({"search_regulations", "get_article"})
+ARTICLE_LABEL_RE = re.compile(r"\s*Điều\s+\d+", re.IGNORECASE)
+OPEN_TAG_RE = re.compile(r'<tai_lieu so="\d+">')
+
+
+def renumber_passages(result: Any, offset: int) -> Any:
+    """Lượt có nhiều lần tra cứu: đánh số tiếp (lần đầu 1..5, lần sau 6..10) để [1] không chỉ hai
+    đoạn khác nhau. Trả bản sao; `offset` = số đoạn đã có trong lượt."""
+    if not offset or not isinstance(result, dict) or not isinstance(result.get("doan"), list):
+        return result
+    doan = []
+    for d in result["doan"]:
+        if isinstance(d, dict) and isinstance(d.get("so"), int):
+            so = d["so"] + offset
+            content = OPEN_TAG_RE.sub(
+                f'<tai_lieu so="{so}">', str(d.get("noi_dung") or ""), count=1
+            )
+            d = {**d, "so": so, "noi_dung": content}
+        doan.append(d)
+    return {**result, "doan": doan}
+
+
+def _safe_label(item: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(item.get("dieu"), str):
+        return item
+    match = ARTICLE_LABEL_RE.match(item["dieu"])
+    return {**item, "dieu": match.group(0).strip() if match else None}
+
+
+def result_for_llm(tool: str, result: Any) -> Any:
+    """Quy tắc 5: tiêu đề Điều cũng là chữ lấy từ văn bản, nhưng trường `dieu` nằm NGOÀI thẻ
+    <tai_lieu> -> chỉ gửi LLM "Điều N"; tiêu đề đầy đủ vẫn có trong `noi_dung` (đã bọc thẻ)."""
+    if tool not in DOCUMENT_TOOLS or not isinstance(result, dict):
+        return result
+    result = _safe_label(result)
+    if isinstance(result.get("doan"), list):
+        doan = [_safe_label(d) if isinstance(d, dict) else d for d in result["doan"]]
+        result = {**result, "doan": doan}
+    return result
+
+
 def collect_passages(result: Any) -> dict[int, str]:
     """Kết quả search_regulations -> {so: TOÀN VĂN đoạn, đã bỏ thẻ <tai_lieu>} cho giám khảo
     kiểm chứng (chỉ giữ trong bộ nhớ của lượt, không lưu vào trich_dan)."""
@@ -721,17 +763,26 @@ class AgentRunner:
                         },
                     )
                 outcome = await self._execute(
-                    db, user, conversation, call, policy, assess(user_text, read_documents)
+                    db,
+                    user,
+                    conversation,
+                    call,
+                    policy,
+                    assess(user_text, read_documents),
+                    passage_offset=max(sources, default=0),
                 )
-                if call.name == "search_regulations" and outcome.status == "thanh_cong":
+                if call.name in DOCUMENT_TOOLS and outcome.status == "thanh_cong":
                     read_documents = True
-                    sources = collect_sources(outcome.result)
-                    passages = collect_passages(outcome.result)
+                if call.name == "search_regulations" and outcome.status == "thanh_cong":
+                    sources.update(collect_sources(outcome.result))
+                    passages.update(collect_passages(outcome.result))
                 if direct:
                     yield AgentEvent("tool_end", {"ten": call.name, "trang_thai": outcome.status})
                 if "pending" in outcome.extra:
                     yield pending_event(outcome.extra["pending"])
-                result_text = json.dumps(outcome.result, ensure_ascii=False)
+                result_text = json.dumps(
+                    result_for_llm(call.name, outcome.result), ensure_ascii=False
+                )
                 db.add(
                     TinNhan(
                         hoi_thoai_id=conversation.id,
@@ -804,6 +855,7 @@ class AgentRunner:
         call: ToolCall,
         policy: ToolPolicy | None,
         warning: ActionWarning | None = None,
+        passage_offset: int = 0,
     ) -> Outcome:
         """Xử lý MỘT lời gọi tool của LLM, LUÔN ghi 1 dòng nhật ký. `warning` chỉ dùng cho công
         cụ cần xác nhận (thẻ hiện cảnh báo "trợ lý tự đề xuất")."""
@@ -856,6 +908,9 @@ class AgentRunner:
             )
 
         outcome = await invoke(self.registry.client, policy.server, call.name, args)
+        if call.name == "search_regulations":
+            # trước khi ghi nhật ký: bảng "Bên trong Agent" đánh số giống câu trả lời
+            outcome.result = renumber_passages(outcome.result, passage_offset)
         log.save(outcome)
         return outcome
 
@@ -892,6 +947,15 @@ class AgentRunner:
             mo_ta = await describe(policy.name, args, lookup, policy.spec.title)
         except ActionRejected as exc:
             outcome = Outcome(failure(exc.code, exc.message), "loi", exc.message)
+            log.save(outcome)
+            return outcome
+        except Exception as exc:
+            # Vd server thêm sau khai báo schema hỏng: quy tắc 3 -> vẫn phải có dòng nhật ký
+            logger.exception("Không chuẩn bị được thẻ xác nhận cho %s", policy.name)
+            db.rollback()
+            outcome = Outcome(
+                failure("LOI_HE_THONG", "Lỗi khi chuẩn bị thao tác."), "loi", repr(exc)
+            )
             log.save(outcome)
             return outcome
 

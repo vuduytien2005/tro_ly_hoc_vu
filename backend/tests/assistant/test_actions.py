@@ -16,10 +16,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from src.assistant_api.agent import loop
 from src.assistant_api.agent.actions import expire_stale_actions
 from src.assistant_api.agent.llm import FakeLLM, FakeResponse
 from src.assistant_api.main import sweep_expired_actions
 from src.assistant_api.models import CongCu, HanhDongChoXacNhan, LuotGoiCongCu, NguoiDung
+from src.mcp_servers import quy_che
 from src.shared.time import to_db, wall_clock
 from tests.assistant.conftest import chat, login, parse_sse
 
@@ -459,6 +461,54 @@ def test_unrequested_action_after_documents_is_flagged(
     # tải lại hội thoại (F5) vẫn thấy cảnh báo
     pending = client.get(f"/api/conversations/{cid}/messages", headers=headers).json()
     assert pending["hanh_dong_cho_xac_nhan"][0]["canh_bao"] == card["canh_bao"]
+
+
+def test_reading_article_counts_as_reading_documents(
+    client: TestClient,
+    student: NguoiDung,
+    script: Callable[..., FakeLLM],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """get_article cũng đưa nội dung văn bản vào ngữ cảnh -> cảnh báo như search_regulations."""
+    article = {"dieu": "Điều 5. Đơn từ", "noi_dung": '<tai_lieu so="dieu">\nx\n</tai_lieu>'}
+    monkeypatch.setattr(quy_che, "_get_article", lambda *_: article)
+    script(
+        FakeResponse(tool_calls=[("get_article", {"van_ban_id": 1, "dieu": "5"})]),
+        FakeResponse(tool_calls=[("request_student_certificate", {"muc_dich": "vay vốn"})]),
+        FakeResponse(text="Em bấm Xác nhận nhé."),
+    )
+    headers = login(client, student.email)
+    cid = client.post("/api/conversations", json={}, headers=headers).json()["id"]
+    events = chat(client, headers, cid, "Thủ tục xin giấy xác nhận thế nào ạ?")
+    assert dict(events)["pending_action"]["canh_bao"]["ma"] == [
+        "chua_yeu_cau",
+        "sau_khi_doc_tai_lieu",
+    ]
+
+
+def test_failure_while_preparing_card_is_logged(
+    client: TestClient,
+    student: NguoiDung,
+    db: Session,
+    script: Callable[..., FakeLLM],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Quy tắc 3: lỗi bất ngờ khi chuẩn bị thẻ (vd schema của server hỏng) vẫn có nhật ký."""
+
+    def broken(*_: object) -> None:
+        raise RuntimeError("schema hỏng")
+
+    monkeypatch.setattr(loop, "validate_args", broken)
+    script(
+        FakeResponse(tool_calls=[("request_student_certificate", {"muc_dich": "vay vốn"})]),
+        FakeResponse(text="Hệ thống đang lỗi, em thử lại sau nhé."),
+    )
+    headers = login(client, student.email)
+    cid = client.post("/api/conversations", json={}, headers=headers).json()["id"]
+    events = chat(client, headers, cid, "Xin giấy xác nhận giúp em")
+    assert events[-1][0] == "done" and "pending_action" not in dict(events)
+    (log,) = tool_logs(db, cid, "request_student_certificate")
+    assert log.trang_thai == "loi" and "schema hỏng" in log.ly_do
 
 
 def test_requested_action_has_no_warning(

@@ -16,7 +16,7 @@ quy_che_2023.pdf,Quy chế đào tạo trình độ đại học,quy_che,2023,22
 
 ## 2. Pipeline lập chỉ mục (`backend/src/rag/`)
 ```
-loader.py    → đọc PDF (pymupdf, giữ số trang) / DOCX (python-docx) → [(trang, text)]
+loader.py    → đọc PDF (pymupdf, giữ số trang; trang ảnh quét → OCR) / DOCX (python-docx) → [(trang, text)]
 cleaner.py   → bỏ header/footer lặp, số trang, ghép dòng bị ngắt, chuẩn hóa Unicode NFC
 chunker.py   → chia đoạn (3 chiến lược, chọn theo van_ban.chien_luoc_chunk)
 embedder.py  → sentence-transformers, chuẩn hóa vector, batch
@@ -27,6 +27,12 @@ retriever.py → hybrid search + lọc phiên bản + (tuỳ chọn) rerank
 ```
 
 *Hình 6.1. Pipeline lập chỉ mục và truy xuất văn bản quy chế.*
+
+### PDF ảnh quét (OCR, bổ sung 23/12/2026)
+- Trang **không có chữ nhưng có ảnh** → `loader._ocr_page`: Tesseract có sẵn trong pymupdf, 300 dpi, dữ liệu `rag/tessdata/vie.traineddata` (bản *tessdata_fast*, Apache 2.0, 0,5 MB, đã commit → máy demo không cần mạng, không cài thêm). Tắt bằng `OCR_ENABLED=false`. Trang có chữ vẫn đọc như cũ.
+- **Không dùng `get_text` cho kết quả OCR:** MuPDF bỏ mất dấu cách sau chữ có hai dấu ("tiến độ học" → "tiến độhọc"). `_join_ocr_lines` ghép từ theo tọa độ.
+- **Đo** (đổi văn bản thật thành ảnh 200 dpi rồi so với bản gốc, cả văn bản): Thông tư 08 đúng 97,3% số từ, 24/24 tiêu đề Điều; quy định HUNRE 93,8%, 62/64. Ảnh xấu (150 dpi, nghiêng 0,7°, nhiễu): 95,8% và 93,0%. Khoảng 1 giây mỗi trang. Chọn bản *fast* vì *best* cho độ chính xác tương đương trên hai trang thử nhưng chậm hơn khoảng 4 lần.
+- **Hạn chế:** chưa thử bản quét thật có con dấu, chữ ký; số có thể bị đọc sai ("1" → "l"). Sau khi tải bản quét lên nên mở phần xem đoạn để soát các con số.
 
 ### Chiến lược chia đoạn
 

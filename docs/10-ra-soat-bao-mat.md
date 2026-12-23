@@ -107,12 +107,24 @@ Test: `tests/assistant/test_verifier.py`, `tests/assistant/test_agent_loop.py` (
   - Token cấp trước bản nâng cấp (không có `pwd`) bị từ chối → người dùng đăng nhập lại một lần.
   - Test: `tests/assistant/test_session_revocation.py`.
 
+## Rà soát 23/12/2026 theo 6 quy tắc
+| Quy tắc | Kết quả | Bằng chứng / đã sửa |
+|---|---|---|
+| 1. Tiêm ngữ cảnh | Đạt | `registry.strip_injected`, `inject_context`; lớp hai ở MCP server: `check_token_for_tool` so `ma_sv` với `sub` của token |
+| 2. Xác nhận hành động | Đạt | `loop._prepare_confirmation`, `actions.lock_pending` (khóa hàng, đúng chủ, còn hạn, chỉ một lần) |
+| 3. Nhật ký | Một phần → đã sửa | Lỗi bất ngờ khi chuẩn bị thẻ (vd server thêm sau khai báo schema hỏng) làm đứt lượt mà không có dòng nhật ký. Nay ghi `loi`. Test: `test_failure_while_preparing_card_is_logged` |
+| 4. Xác thực nội bộ | Đạt | `shared/oauth.py`, `qlsv_api/main.py::require_internal_token`; mọi service nghe `127.0.0.1` |
+| 5. Chống injection từ tài liệu | Một phần → đã sửa | (a) Tiêu đề Điều lấy từ văn bản nằm ngoài thẻ `<tai_lieu>` → `result_for_llm` chỉ gửi "Điều N". (b) `get_article` không được tính là "đã đọc tài liệu" nên thẻ thiếu cảnh báo → `DOCUMENT_TOOLS`. Test: `test_article_heading_outside_tag_is_reduced`, `test_reading_article_counts_as_reading_documents` |
+| 6. Công cụ bị tắt | Đạt | `tools_for_llm` lọc theo `available`; `_execute`, `_confirm_steps`, `call_direct` kiểm tra lại |
+
+Lỗi khác sửa cùng lúc: lượt tra cứu nhiều lần đánh số nguồn trùng nhau (hai đoạn cùng là `[1]`), khung nguồn chỉ giữ lần cuối → `renumber_passages` đánh số tiếp. Các lượt TN3, TN4 trong Chương 4 chạy trước các sửa đổi này.
+
 ## Hạn chế đã biết (chấp nhận trong phạm vi khóa luận)
 - Chỉ dùng phần cấp/kiểm token của OAuth 2.1: assistant_api vừa là client vừa là authorization server, không có luồng ủy quyền người dùng (authorization code + PKCE) vì người dùng đã đăng nhập vào assistant_api. MCP server được thêm vẫn nhận được `X-Internal-Token` nếu quản trị viên tự cấu hình cho nó; token qlsv_api là bí mật riêng của các server do trường triển khai.
 - `readOnlyHint` do server tự khai báo, chỉ là gợi ý; mức rủi ro thật do quản trị viên đặt.
 - ~~JWT lưu trong `localStorage`~~ — đã khắc phục 23/11/2026 (xem mục cookie HttpOnly bên dưới). ~~Đăng xuất chỉ xóa cookie, JWT đã lộ vẫn dùng được tới khi hết hạn~~ — đã khắc phục 03/12/2026 (mục "thu hồi phiên"). Còn lại: danh sách thu hồi khi đăng xuất nằm trong bộ nhớ → khởi động lại assistant_api thì token đã đăng xuất mà chưa hết hạn dùng lại được (đổi mật khẩu thì vẫn chặn được vì dấu mật khẩu nằm ở CSDL).
 - ~~Thẻ xác nhận không ai bấm vẫn ở trạng thái `cho` sau khi hết hạn~~ — đã khắc phục 23/11/2026 bằng việc nền `expire_stale_actions` (test: `test_actions.py::test_sweeper_*`). Hạn vẫn được kiểm tra lúc bấm, nên việc nền tắt (`ACTION_SWEEP_SECONDS=0`) cũng không mở lỗ hổng.
-- Tên văn bản / số Điều (do quản trị viên nhập khi tải lên) nằm ngoài thẻ `<tai_lieu>`; quản trị viên là người tin cậy.
+- Tên văn bản (do quản trị viên nhập khi tải lên) nằm ngoài thẻ `<tai_lieu>`; quản trị viên là người tin cậy.
 - `docs` OpenAPI của qlsv_api và MCP chỉ mở ở `127.0.0.1`.
 - Bộ đếm giới hạn tần suất nằm trong bộ nhớ của một tiến trình: khởi động lại assistant_api là mất đếm; chạy nhiều tiến trình/máy cần kho dùng chung (vd Redis). Khóa theo email cho phép người khác cố tình làm khóa tạm một tài khoản (tối đa `LOGIN_LOCK_MINUTES` phút) — chọn đánh đổi này vì sau proxy mọi request đều từ `127.0.0.1` nên không khóa theo IP được.
 

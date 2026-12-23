@@ -120,6 +120,8 @@ class Settings(BaseSettings):
     chroma_dir: Path = Path("./data/chroma")
     upload_dir: Path = Path("./data/van_ban")
     chunk_max_tokens: int = 512
+    # Trang PDF chỉ có ảnh quét -> nhận dạng chữ tiếng Việt (Tesseract trong pymupdf), ~1 giây/trang
+    ocr_enabled: bool = True
     retrieve_top_k: int = 5
     # Viết lại câu hỏi bằng LLM trước khi tra cứu (rag/rewriter.py): tìm bằng cả câu gốc và câu
     # viết lại rồi gộp RRF. QUERY_REWRITE_MODEL trống = dùng LLM_MODEL. Lỗi/quá thời gian -> dùng

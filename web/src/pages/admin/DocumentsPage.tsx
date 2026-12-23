@@ -495,7 +495,7 @@ function UploadForm({
             ) : (
               <>
                 <span className="font-medium">Kéo thả tệp vào đây hoặc bấm để chọn</span>
-                <span className="text-xs text-slate-500">PDF, DOCX, TXT — tối đa 20 MB</span>
+                <span className="text-xs text-slate-500">PDF (cả ảnh quét), DOCX, TXT — tối đa 20 MB</span>
               </>
             )}
           </button>

@@ -86,7 +86,7 @@ Xây dựng trợ lý ảo AI Agent cho sinh viên với hai năng lực:
 
 ## 5. Phạm vi và giới hạn
 - Thao tác trên **hệ thống QLSV giả lập**, không kết nối hệ thống thật của trường.
-- Văn bản: 5–10 văn bản (quy chế đào tạo, sổ tay sinh viên, quy định học phí, hướng dẫn đăng ký học phần, quy định xét tốt nghiệp). PDF dạng văn bản, không xử lý PDF scan (OCR).
+- Văn bản: 5–10 văn bản (quy chế đào tạo, sổ tay sinh viên, quy định học phí, hướng dẫn đăng ký học phần, quy định xét tốt nghiệp). PDF dạng văn bản; PDF ảnh quét đọc bằng OCR tiếng Việt (bổ sung 23/12/2026, ban đầu ngoài phạm vi).
 - Thủ tục: đăng ký/hủy học phần, giấy xác nhận sinh viên, bảo lưu, phúc khảo.
 - Kênh: Web. Zalo là hướng phát triển (bảng `hoi_thoai.kenh` đã sẵn sàng).
 
