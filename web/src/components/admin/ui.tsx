@@ -1,9 +1,9 @@
 import { Search, X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { adminPageFor } from '../../lib/adminPages'
 import { passwordProblem } from '../../lib/admin'
-import { useEscape } from '../../lib/useEscape'
+import { useDialog } from '../../lib/useDialog'
 
 /**
  * Đầu trang quản trị: ô biểu tượng + tiêu đề + một dòng mô tả (lấy theo đường dẫn từ
@@ -76,7 +76,7 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-        checked ? 'bg-primary' : 'bg-slate-300'
+        checked ? 'bg-primary' : 'bg-slate-500'
       }`}
     >
       <span
@@ -100,16 +100,21 @@ export function Drawer({
   children: ReactNode
   wide?: boolean
 }) {
-  useEscape(onClose)
+  const box = useDialog<HTMLElement>(onClose)
+  const titleId = useId()
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
       <aside
+        ref={box}
+        tabIndex={-1}
         role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
         className={`flex h-full w-full flex-col bg-white ${wide ? 'max-w-3xl' : 'max-w-xl'}`}
       >
         <div className="flex items-center gap-2 border-b border-line px-5 py-3">
-          <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-navy">{title}</h2>
+          <h2 id={titleId} className="min-w-0 flex-1 truncate text-lg font-semibold text-navy">{title}</h2>
           <button
             onClick={onClose}
             aria-label="Đóng"

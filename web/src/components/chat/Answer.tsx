@@ -148,7 +148,11 @@ function CitationButton({ citation }: { citation: Citation }) {
     const close = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false)
     }
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      ref.current?.querySelector('button')?.focus()
+    }
     document.addEventListener('mousedown', close)
     document.addEventListener('keydown', esc)
     return () => {
@@ -172,6 +176,7 @@ function CitationButton({ citation }: { citation: Citation }) {
         <span
           ref={panel}
           role="dialog"
+          aria-label={`Nguồn ${citation.so}: ${citation.van_ban ?? ''}`}
           className="absolute left-0 top-0 z-20 block w-72 rounded-xl border border-line bg-white p-3 text-left text-sm shadow-lg sm:w-80"
         >
           <span className="mb-1 flex items-start gap-2">

@@ -22,6 +22,7 @@ import { EMBLEM_SRC, SCHOOL_NAME, SCHOOL_SHORT, pageTitle } from '../lib/brandin
 import { countBadge } from '../lib/admin'
 import { useRequestUpdates } from '../lib/requestUpdates'
 import { useShortcuts } from '../lib/shortcuts'
+import { useEscape } from '../lib/useEscape'
 import ChangePasswordDialog from './ChangePasswordDialog'
 import ErrorBoundary from './ErrorBoundary'
 import { PageLoading } from './PageLoading'
@@ -44,6 +45,7 @@ export default function StudentLayout() {
   const [openOn, setOpenOn] = useState<string | null>(null)
   const open = openOn === location.pathname
   const setOpen = (value: boolean) => setOpenOn(value ? location.pathname : null)
+  useEscape(() => open && setOpenOn(null))
   const navigate = useNavigate()
   const { user } = useAuth()
   // Tiêu đề cuộc trò chuyện đang mở: đọc từ danh sách ở thanh bên (cùng khóa cache)
@@ -58,7 +60,10 @@ export default function StudentLayout() {
   useShortcuts({
     search: () => {
       setOpen(true) // màn hình nhỏ: mở menu trượt để thấy ô tìm
-      requestAnimationFrame(() => document.getElementById(SEARCH_INPUT_ID)?.focus())
+      // Hai khung hình: chờ menu hiện ra, vì menu đang ẩn thì ô tìm không nhận tiêu điểm
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => document.getElementById(SEARCH_INPUT_ID)?.focus()),
+      )
     },
     newChat: () => navigate('/chat'),
     help: () => setShowShortcuts(true),
@@ -66,6 +71,12 @@ export default function StudentLayout() {
 
   return (
     <div className="flex h-full print:block print:h-auto">
+      <a
+        href="#noi-dung"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-[10px] focus:bg-white focus:px-4 focus:py-2 focus:font-medium focus:text-navy focus:shadow-lg"
+      >
+        Bỏ qua menu, tới nội dung
+      </a>
       {showShortcuts && <ShortcutsDialog onClose={() => setShowShortcuts(false)} />}
       {/* Màn hình nhỏ: sidebar thành menu trượt */}
       {open && (
@@ -75,8 +86,8 @@ export default function StudentLayout() {
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-72 transform transition-transform md:static md:translate-x-0 print:hidden ${
-          open ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-40 w-72 transform transition-[transform,visibility] md:static md:translate-x-0 print:hidden ${
+          open ? 'translate-x-0' : 'max-md:invisible -translate-x-full'
         }`}
       >
         <Sidebar onClose={() => setOpen(false)} />
@@ -92,7 +103,7 @@ export default function StudentLayout() {
         <div className="print:hidden">
           <StatusBanner />
         </div>
-        <main className="min-h-0 flex-1 print:overflow-visible">
+        <main id="noi-dung" tabIndex={-1} className="min-h-0 flex-1 outline-none print:overflow-visible">
           <ErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<PageLoading />}>
               <Outlet />
@@ -152,7 +163,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
         </Link>
       </div>
 
-      <nav className="mt-4 min-h-0 flex-1 overflow-y-auto px-3">
+      <nav aria-label="Cuộc trò chuyện" className="mt-4 min-h-0 flex-1 overflow-y-auto px-3">
         {(conversations.data?.length ?? 0) > 0 && (
           <label className="mb-3 flex h-10 items-center gap-2 rounded-[10px] bg-white/10 px-3 text-sm focus-within:ring-2 focus-within:ring-white/30">
             <Search size={16} className="shrink-0 opacity-70" />

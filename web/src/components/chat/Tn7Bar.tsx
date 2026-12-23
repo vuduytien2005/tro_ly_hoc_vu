@@ -208,6 +208,7 @@ export function Tn7Bar({
           ))}
           <input
             value={note}
+            aria-label="Ghi chú"
             onChange={(e) => setNote(e.target.value)}
             placeholder="Ghi chú (câu gõ khi trợ lý hiểu sai, chỗ bối rối…)"
             className="min-w-[14rem] flex-1 rounded border border-line bg-white px-2 py-0.5"

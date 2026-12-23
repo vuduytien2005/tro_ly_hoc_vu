@@ -70,7 +70,7 @@ export function RemindersBell({ onNavigate }: { onNavigate: () => void }) {
         {badge && (
           <span
             className={`absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white ${
-              hasUrgent(items) ? 'bg-red-600' : 'bg-accent'
+              hasUrgent(items) ? 'bg-red-600' : 'bg-amber-700'
             }`}
           >
             {badge}

@@ -1,18 +1,21 @@
 import { Keyboard, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { SHORTCUTS } from '../lib/shortcuts'
-import { useEscape } from '../lib/useEscape'
+import { useDialog } from '../lib/useDialog'
 
 /** Bảng phím tắt (mở bằng phím "?"). */
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
-  useEscape(onClose)
+  const box = useDialog<HTMLDivElement>(onClose)
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       onClick={onClose}
     >
       <div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
+        aria-modal="true"
         aria-labelledby="shortcuts-title"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-sm rounded-2xl bg-white p-5 text-slate-800 shadow-xl"

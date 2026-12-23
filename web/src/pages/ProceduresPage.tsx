@@ -19,7 +19,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ApiError, api } from '../lib/api'
 import { formatDate, formatDateTime } from '../lib/format'
-import { useEscape } from '../lib/useEscape'
+import { useDialog } from '../lib/useDialog'
 import { useAuth } from '../lib/auth'
 import { useRequestUpdates } from '../lib/requestUpdates'
 import { DEPARTMENTS } from '../lib/adminTypes'
@@ -408,12 +408,15 @@ function RequestDetailPanel({ maDon, onClose }: { maDon: string; onClose: () => 
     queryFn: () => api<RequestDetail>(`/api/my/requests/${encodeURIComponent(maDon)}`),
   })
   const d = detail.data
-  useEscape(onClose)
+  const box = useDialog<HTMLElement>(onClose)
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
       <aside
+        ref={box}
+        tabIndex={-1}
         role="dialog"
+        aria-modal="true"
         aria-label={`Chi tiết ${maDon}`}
         onClick={(e) => e.stopPropagation()}
         className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-2xl"

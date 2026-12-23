@@ -24,6 +24,7 @@ import { toolLabel, type ToolChip } from '../components/chat/ToolChips'
 import { TracePanel } from '../components/chat/TracePanel'
 import { Tn7Bar } from '../components/chat/Tn7Bar'
 import { ApiError, api } from '../lib/api'
+import { turnAnnouncement } from '../lib/announce'
 import { useAuth } from '../lib/auth'
 import { EMBLEM_SRC, givenName, initials } from '../lib/branding'
 import { DEMO_PROMPTS } from '../lib/demoPrompts'
@@ -97,6 +98,7 @@ export default function ChatPage() {
   const online = useOnline()
 
   const [live, setLive] = useState<LiveTurn | null>(null)
+  const [asked, setAsked] = useState(false) // đã hỏi ít nhất một câu từ lúc mở trang
   const [flow, dispatchFlow] = useReducer(flowReducer, initialFlow)
   const [error, setError] = useState<ChatError | null>(null)
   const lastTextRef = useRef<string | null>(null)
@@ -315,6 +317,7 @@ export default function ChatPage() {
       const controller = new AbortController()
       abortRef.current = controller
       setError(null)
+      setAsked(true)
       setLive({
         userText,
         text: '',
@@ -541,7 +544,7 @@ export default function ChatPage() {
   }
 
   const presenterToolbar = presenting && (
-    <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Câu hỏi soạn sẵn">
+    <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Câu hỏi soạn sẵn">
       {DEMO_PROMPTS.map((p) => (
         <button
           key={p.label}
@@ -566,6 +569,10 @@ export default function ChatPage() {
   return (
     <>
       <div className="flex h-full flex-col print:hidden">
+        {/* Trình đọc màn hình: báo khi trả lời xong, không đọc từng mẩu chữ đang chạy ra */}
+        <p className="sr-only" role="status">
+          {turnAnnouncement({ asked, busy, failed: error != null, cards: cards.length })}
+        </p>
         {tn7On && <Tn7Bar state={tn7} update={updateTn7} />}
         <ConversationBar
           conversationId={conversationId ?? undefined}
@@ -790,7 +797,7 @@ function dedupe(actions: PendingAction[]): PendingAction[] {
 function FollowUps({ items, onPick }: { items: string[]; onPick: (text: string) => void }) {
   if (items.length === 0) return null
   return (
-    <div className="mb-3 ml-11 flex flex-wrap gap-1.5" aria-label="Gợi ý câu hỏi tiếp theo">
+    <div className="mb-3 ml-11 flex flex-wrap gap-1.5" role="group" aria-label="Gợi ý câu hỏi tiếp theo">
       {items.map((text) => (
         <button
           key={text}

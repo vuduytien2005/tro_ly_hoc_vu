@@ -24,6 +24,37 @@ body,
   height: 100%;
 }
 
+/* Vòng tiêu điểm khi đi bằng bàn phím (23/12/2026). Thanh bên nền xanh đậm dùng vàng cho đủ
+ * tương phản. Ô soạn tin và ô tìm ở thanh bên đã có viền sáng ở khung bao ngoài. */
+:is(a, button, summary, select, input, textarea, [role='switch']):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+html.dark :is(a, button, summary, select, input, textarea, [role='switch']):focus-visible,
+aside.from-navy :is(a, button):focus-visible,
+aside .from-navy :is(a, button):focus-visible {
+  outline-color: var(--color-accent);
+}
+#composer-input:focus-visible,
+#sidebar-search:focus-visible {
+  outline: none;
+}
+[role='dialog']:focus {
+  outline: none;
+}
+
+/* Người dùng bật "giảm chuyển động" trong hệ điều hành: tắt hiệu ứng, giữ nội dung */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* In / Lưu PDF (trang Học tập): bỏ khung cuộn cố định để in đủ mọi trang, giữ màu nền */
 @media print {
   html,
@@ -112,6 +143,10 @@ body {
 @media screen {
   html:not(.dark) {
     --color-slate-500: #586880;
+  }
+  /* Chữ xanh trên nền xanh nhạt (số trích dẫn, nhãn) chỉ đạt 4,1-4,4 -> dùng xanh đậm (23/12/2026) */
+  html:not(.dark) .bg-primary\/10.text-primary {
+    color: var(--color-primary-dark);
   }
   html:not(.dark) main .text-slate-400,
   html:not(.dark) [role='dialog'] .text-slate-400 {

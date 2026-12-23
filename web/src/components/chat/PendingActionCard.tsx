@@ -52,7 +52,11 @@ export function PendingActionCard({
   const open = shown === 'cho'
 
   return (
-    <div className="my-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+    <div
+      role="group"
+      aria-label="Đề xuất thực hiện"
+      className="my-3 rounded-2xl border border-primary/30 bg-primary/5 p-4"
+    >
       <div className="mb-2 flex items-center gap-2">
         <ShieldAlert size={18} className="text-primary" />
         <span className="flex-1 font-semibold text-navy">Đề xuất thực hiện</span>
@@ -78,7 +82,7 @@ export function PendingActionCard({
         </p>
       )}
 
-      {error && <p className="mb-3 rounded-lg bg-err-bg px-3 py-2 text-sm text-err">{error}</p>}
+      {error && <p role="alert" className="mb-3 rounded-lg bg-err-bg px-3 py-2 text-sm text-err">{error}</p>}
 
       {open && action.bo_sung && (
         <ElicitationForm form={action.bo_sung} onCancel={onCancel} onSubmit={onSubmitInput} />
@@ -237,7 +241,9 @@ function FieldInput({
           value={typeof value === 'string' ? value : ''}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={error ? true : undefined}
-          aria-describedby={field.hint ? `${id}-hint` : undefined}
+          aria-describedby={
+            [field.hint && `${id}-hint`, error && `${id}-loi`].filter(Boolean).join(' ') || undefined
+          }
         />
       )}
       {field.hint && (
@@ -245,7 +251,11 @@ function FieldInput({
           {field.hint}
         </p>
       )}
-      {error && <p className="mt-1 text-xs text-err">{error}</p>}
+      {error && (
+        <p id={`${id}-loi`} className="mt-1 text-xs text-err">
+          {error}
+        </p>
+      )}
     </div>
   )
 }

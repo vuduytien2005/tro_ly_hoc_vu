@@ -88,6 +88,7 @@ export function Feedback({
           <input
             autoFocus
             value={note}
+            aria-label="Câu trả lời chưa đúng ở đâu"
             onChange={(e) => setNote(e.target.value)}
             placeholder="Câu trả lời chưa đúng ở đâu? (không bắt buộc)"
             className="h-10 flex-1 rounded-[10px] border border-line px-3 text-sm outline-none focus:border-primary"
