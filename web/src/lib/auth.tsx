@@ -5,7 +5,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
-import { api, hasSession } from './api'
+import { ApiError, api, hasSession } from './api'
 import { clearDrafts } from './drafts'
 import type { LoginResponse, Role, User } from './types'
 
@@ -46,14 +46,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(() => {
-    // Cookie HttpOnly chỉ backend xóa được
-    api('/api/auth/logout', { method: 'POST' })
-      .catch(() => undefined)
-      .finally(() => {
-        queryClient.clear()
-        clearDrafts() // máy dùng chung: người sau không thấy câu hỏi đang gõ dở
-        window.location.assign('/login')
-      })
+    const leave = () => {
+      queryClient.clear()
+      clearDrafts() // máy dùng chung: người sau không thấy câu hỏi đang gõ dở
+      window.location.assign('/login')
+    }
+    // Cookie HttpOnly chỉ backend xóa được: không tới được backend thì phiên VẪN CÒN, phải báo rõ
+    // (máy dùng chung), không được làm như đã thoát. 401 = phiên đã hết từ trước -> coi như thoát.
+    api('/api/auth/logout', { method: 'POST' }).then(leave, (err) => {
+      if (err instanceof ApiError && err.status === 401) leave()
+      else
+        window.alert(
+          'Chưa đăng xuất được vì không kết nối được máy chủ. Phiên đăng nhập vẫn còn trên máy này, em thử lại khi có mạng nhé.',
+        )
+    })
   }, [queryClient])
 
   const value = useMemo<AuthState>(

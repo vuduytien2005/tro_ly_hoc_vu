@@ -68,6 +68,11 @@ Tham khảo bộ mockup đã vẽ (màn hình "Sinh viên – Hỏi đáp", "Nâ
 - **Phím tắt** (bổ sung 03/12/2026, `lib/shortcuts.ts`): `Ctrl/⌘+K` tìm (màn hình nhỏ: mở menu trượt), `Alt+N` cuộc trò chuyện mới (không dùng `Ctrl+Shift+O` vì Chrome giữ cho trình quản lý dấu trang), `/` vào ô nhập, `Esc` dừng câu trả lời hoặc hủy sửa câu hỏi (không tác dụng khi đang có hộp thoại — Esc thuộc về hộp thoại), `?` mở bảng phím tắt (dòng chú thích dưới ô nhập nhắc "Bấm ? để xem phím tắt" trên màn hình lớn). Phím một ký tự (`/`, `?`) bỏ qua khi đang gõ chữ hoặc đang gõ dấu bằng bộ gõ (Unikey/IME).
 - **Gợi ý câu hỏi tiếp theo** (bổ sung 03/12/2026): dưới câu trả lời cuối hiện tối đa 3 nút (✨) lấy từ `goi_y` của `GET .../messages`, vd xem bảng điểm xong → "Em còn thiếu bao nhiêu tín chỉ để tốt nghiệp?". Bấm là gửi luôn câu đó (thao tác ghi vẫn qua thẻ xác nhận). Ẩn khi đang trả lời, khi còn thẻ chờ xác nhận. Gợi ý theo quy tắc nên không tốn hạn mức LLM; công cụ bị tắt thì không gợi ý (quy tắc 6).
 - **Độ tương phản chữ (WCAG 2 AA)** (rà soát 03/12/2026 bằng `axe-core` trên 30 trang: chat, Học tập, Thủ tục, đăng nhập, 11 trang quản trị × sáng/tối): lỗi duy nhất là chữ xám thiếu tương phản ở giao diện SÁNG. Sửa trong `index.css` (không sửa từng component): `slate-500` đậm hơn (#586880, đạt 5,28:1 trên nền trang); `text-slate-400` trong `<main>` và hộp thoại dùng màu `slate-500` (thanh bên nền xanh đậm giữ nguyên vì đã đạt). Sau khi sửa: 0 lỗi WCAG 2 A/AA trên cả 30 trang (axe chỉ kiểm trạng thái đang hiển thị, không thay cho kiểm tra thủ công).
+- **Mạng chậm, rớt mạng** (bổ sung 23/12/2026, có test ở `ChatPage.test.tsx`, `auth.test.tsx`):
+  - Bấm đúp câu gợi ý chỉ tạo một hội thoại; hỏi tiếp ngay khi câu trước vừa xong thì câu mới không bị xóa khỏi màn hình.
+  - Xác nhận / Hủy / gửi biểu mẫu mà không tới được máy chủ (hoặc lỗi 5xx): thẻ giữ nút để bấm lại (an toàn vì backend trả 409 nếu thẻ đã xử lý). Lỗi 4xx: không cho bấm lại, trừ biểu mẫu điền sai.
+  - Tải lại tin nhắn thất bại thì giữ nguyên hội thoại đang hiện. Gửi biểu mẫu bổ sung xong thì trang Học tập, Thủ tục đọc lại.
+  - Đăng xuất khi không tới được máy chủ: báo "Chưa đăng xuất được", không chuyển trang, vì cookie phiên vẫn còn.
 - **Kiểm thử component** (bổ sung 23/12/2026): `*.test.tsx` chạy trên jsdom + Testing Library (project `giao-dien` trong `vite.config.ts`), `*.test.ts` là hàm thuần trên Node (project `lib`). `npm test` chạy cả hai; không gọi backend.
 - **Bàn phím và trình đọc màn hình** (bổ sung 23/12/2026):
   - Hộp thoại, ngăn trượt (`lib/useDialog.ts`): mở ra thì tiêu điểm vào trong, Tab đi vòng trong hộp, Esc đóng, đóng xong tiêu điểm về nút đã mở; có `aria-modal` và tên.
@@ -191,6 +196,12 @@ Bảng/thẻ đơn: mã đơn, loại, ngày tạo, người tạo (Sinh viên /
 Bộ lọc loại có "Câu hỏi cán bộ". Mở một câu hỏi: hiện câu hỏi + phòng ban; ô nhập đổi thành
 "Nội dung trả lời"; nút: "Nhận xử lý", **"Trả lời"** (= `hoan_tat`, bắt buộc có nội dung), "Từ
 chối" (ngoài phạm vi, cần lý do). Không có nút "Duyệt".
+
+*Bổ sung 23/12/2026 — đơn xin mở lớp* (`components/admin/ClassRequestPanel.tsx`, `lib/classRequests.ts`, có test): câu hỏi gửi
+Phòng Đào tạo có "mở … lớp" + mã học phần (cùng quy tắc với `requested_courses()` ở qlsv_api) thì trong đơn hiện khung liệt kê lớp
+của môn kèm số chỗ, nút **"Thêm chỗ"** (sửa sĩ số) và **"Mở lớp mới"** (điền sẵn mã lớp kế tiếp), dùng chung form
+`components/admin/SectionDrawer.tsx` với trang Lớp học phần. Mở lớp mới: qlsv tự trả lời đơn còn chờ. Thêm chỗ: soạn sẵn lời nhắn,
+cán bộ bấm "Trả lời". Bấm "Trả lời" khi môn vẫn chưa có chỗ thì cảnh báo và hỏi lại ("Vẫn trả lời"). API không đổi.
 
 ### Trang "Tri thức" (`/admin/tri-thuc`, bổ sung 25/11/2026)
 Hai thẻ:

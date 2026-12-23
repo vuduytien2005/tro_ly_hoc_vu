@@ -18,6 +18,12 @@ import {
   primaryButton,
   secondaryButton,
 } from '../../components/admin/ui'
+import { ClassRequestPanel, useClassRequest } from '../../components/admin/ClassRequestPanel'
+import {
+  SectionDrawer,
+  type SavedSection,
+  type SectionEditing,
+} from '../../components/admin/SectionDrawer'
 import {
   OVERDUE_DAYS,
   insertTemplate,
@@ -37,6 +43,7 @@ import {
 } from '../../lib/adminTypes'
 import { OPEN_REQUEST_STATUSES } from '../../lib/adminOverview'
 import { ApiError, api } from '../../lib/api'
+import { noSeatWarning, seatsAddedReply } from '../../lib/classRequests'
 import { useCounts } from '../../lib/useCounts'
 import { formatDateTime } from '../../lib/format'
 import { requestToDraft } from '../../lib/knowledge'
@@ -288,7 +295,7 @@ export default function RequestsPage() {
   )
 }
 
-function ReviewDrawer({ request, onClose }: { request: StaffRequest; onClose: () => void }) {
+export function ReviewDrawer({ request, onClose }: { request: StaffRequest; onClose: () => void }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [current, setCurrent] = useState(request)
@@ -297,6 +304,10 @@ function ReviewDrawer({ request, onClose }: { request: StaffRequest; onClose: ()
   const isQuestion = current.loai_don === 'hoi_dap'
   const steps = nextStatuses(current.trang_thai, current.loai_don)
   const templates = replyTemplates(current.loai_don, steps)
+  // Đơn xin mở lớp: mở lớp / thêm chỗ ngay tại đây
+  const classInfo = useClassRequest(current)
+  const [editing, setEditing] = useState<SectionEditing | null>(null)
+  const [seatWarning, setSeatWarning] = useState<string | null>(null)
 
   const review = useMutation({
     mutationFn: (trang_thai: string) =>
@@ -311,11 +322,39 @@ function ReviewDrawer({ request, onClose }: { request: StaffRequest; onClose: ()
     },
   })
 
-  const act = (target: string) => {
+  const act = (target: string, confirmed = false) => {
     const p = reviewNoteProblem(target, note, current.loai_don)
     setProblem(p)
-    if (!p) review.mutate(target)
+    // Trả lời "đã mở lớp" mà lớp vẫn đầy thì sinh viên vẫn không đăng ký được -> hỏi lại một lần
+    const w = !p && !confirmed && target === 'hoan_tat' ? noSeatWarning(classInfo.seats) : null
+    setSeatWarning(w)
+    if (!p && !w) review.mutate(target)
   }
+
+  const sectionSaved = async (saved: SavedSection) => {
+    setSeatWarning(null)
+    if (saved.de_nghi_da_tra_loi?.includes(current.ma_don)) {
+      // qlsv đã trả lời đơn này cùng lúc mở lớp: đọc lại để hiện đúng lời nhắn đã gửi
+      setCurrent((c) => ({ ...c, trang_thai: 'hoan_tat' }))
+      const done = await api<StaffRequestPage>(
+        `/api/admin/requests${toQuery({ loai_don: 'hoi_dap', trang_thai: 'hoan_tat', page_size: 100 })}`,
+      ).catch(() => null)
+      const fresh = done?.don.find((d) => d.ma_don === current.ma_don)
+      if (fresh) setCurrent((c) => ({ ...c, ...fresh }))
+    } else if (editing?.mode === 'edit' && saved.con_trong > 0 && steps.includes('hoan_tat')) {
+      setNote((n) => insertTemplate(n, seatsAddedReply(saved)))
+    }
+  }
+
+  if (editing && classInfo.semester)
+    return (
+      <SectionDrawer
+        editing={editing}
+        maHocKy={classInfo.semester.ma_hoc_ky}
+        onClose={() => setEditing(null)}
+        onSaved={sectionSaved}
+      />
+    )
 
   return (
     <Drawer title={`Đơn ${current.ma_don}`} onClose={onClose}>
@@ -350,6 +389,8 @@ function ReviewDrawer({ request, onClose }: { request: StaffRequest; onClose: ()
           />
         )}
       </dl>
+
+      <ClassRequestPanel info={classInfo} onEdit={setEditing} />
 
       {steps.length > 0 ? (
         <div className="space-y-3 border-t border-line pt-4">
@@ -393,6 +434,18 @@ function ReviewDrawer({ request, onClose }: { request: StaffRequest; onClose: ()
             <p role="alert" className="rounded-[10px] bg-err-bg px-3 py-2 text-sm text-err">
               {problem ?? errorText(review.error, 'Không cập nhật được đơn, thử lại sau.')}
             </p>
+          )}
+          {seatWarning && (
+            <div role="alert" className="rounded-[10px] bg-warn-bg px-3 py-2 text-sm text-warn">
+              <p>{seatWarning}</p>
+              <button
+                type="button"
+                className={`${secondaryButton} mt-2`}
+                onClick={() => act('hoan_tat', true)}
+              >
+                Vẫn trả lời
+              </button>
+            </div>
           )}
           <div className="flex flex-wrap gap-2">
             {steps.map((s) => (

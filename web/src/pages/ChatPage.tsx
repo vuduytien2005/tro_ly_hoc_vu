@@ -78,6 +78,14 @@ interface LiveTurn {
 /** Chờ backend lưu phần câu trả lời đã dừng (nó nhận ra mất kết nối gần như ngay) rồi tải lại. */
 const STOP_REFRESH_MS = 1000
 
+/**
+ * Chưa tới được máy chủ (rớt mạng, backend đang khởi động lại): thẻ có thể vẫn đang chờ nên giữ nút
+ * cho bấm lại. Bấm lại an toàn: backend khóa thẻ, thẻ đã xử lý thì trả 409 chứ không chạy lần hai.
+ */
+function canRetryCard(err: unknown): boolean {
+  return !(err instanceof ApiError) || err.status === 0 || err.status >= 500
+}
+
 /** Lỗi hiển thị dưới cuộc trò chuyện; `retryText` = tin nhắn gửi lại khi bấm "Thử lại". */
 interface ChatError {
   text: string
@@ -107,6 +115,10 @@ export default function ChatPage() {
   const abortRef = useRef<AbortController | null>(null)
   const stoppedRef = useRef(false)
   const justCreatedRef = useRef<number | null>(null)
+  // Đang tạo hội thoại cho câu đầu tiên: chưa có luồng trả lời nên `busy` còn false. Ref chặn cú bấm
+  // thứ hai đến trước lần vẽ lại, state để khóa nút.
+  const creatingRef = useRef(false)
+  const [creating, setCreating] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   // Chỉ tự cuộn theo chữ mới khi đang ở cuối; cuộn lên đọc lại thì giữ nguyên + hiện nút xuống cuối
   const stickRef = useRef(true)
@@ -362,8 +374,11 @@ export default function ChatPage() {
           // Em đang ở tab khác -> báo trên tiêu đề tab (thẻ xác nhận đang chờ thì báo cần xác nhận)
           const saved = queryClient.getQueryData<MessagesResponse>(['messages', convId])
           notifyIfHidden(saved?.hanh_dong_cho_xac_nhan?.length ? 'confirm' : 'answer')
-          setLive(null)
-          setLiveCards([])
+          if (abortRef.current === controller) {
+            // sinh viên có thể đã hỏi câu mới trong lúc tải lại -> không xóa lượt mới đó
+            setLive(null)
+            setLiveCards([])
+          }
         }
       }
     },
@@ -388,6 +403,7 @@ export default function ChatPage() {
   }
 
   async function send(text: string) {
+    if (creatingRef.current) return
     if (!online) {
       // Nút gợi ý gọi thẳng send(): mất mạng thì chỉ điền câu vào ô nhập (nháp được giữ), không gửi
       setDraft((d) => ({ text, n: (d?.n ?? 0) + 1 }))
@@ -402,8 +418,18 @@ export default function ChatPage() {
     lastTextRef.current = text
     try {
       if (convId == null) {
-        const created = await api<Conversation>('/api/conversations', { method: 'POST', json: {} })
-        convId = created.id
+        creatingRef.current = true
+        setCreating(true)
+        try {
+          const created = await api<Conversation>('/api/conversations', {
+            method: 'POST',
+            json: {},
+          })
+          convId = created.id
+        } finally {
+          creatingRef.current = false
+          setCreating(false)
+        }
         justCreatedRef.current = convId
         navigate(`/chat/${convId}`, { replace: true })
       }
@@ -447,7 +473,7 @@ export default function ChatPage() {
       setOverrides((o) => ({
         ...o,
         [action.ma]: {
-          state: expired ? 'het_han' : 'loi',
+          state: expired ? 'het_han' : canRetryCard(err) ? 'cho' : 'loi',
           error: err instanceof ApiError ? err.message : 'Không thực hiện được, vui lòng thử lại.',
         },
       }))
@@ -480,12 +506,15 @@ export default function ChatPage() {
       setOverrides((o) => ({
         ...o,
         [action.ma]: {
-          state: invalid ? 'cho' : 'loi',
+          state: invalid || canRetryCard(err) ? 'cho' : 'loi',
           error: err instanceof ApiError ? err.message : 'Không gửi được, vui lòng thử lại.',
         },
       }))
       queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
       refreshTrace()
+    } finally {
+      // Đơn được tạo ở bước này (không phải lúc bấm Xác nhận) -> trang Thủ tục đọc lại
+      for (const queryKey of ACTION_AFFECTED_KEYS) queryClient.invalidateQueries({ queryKey })
     }
   }
 
@@ -501,7 +530,7 @@ export default function ChatPage() {
       setOverrides((o) => ({
         ...o,
         [action.ma]: {
-          state: 'loi',
+          state: canRetryCard(err) ? 'cho' : 'loi',
           error: err instanceof ApiError ? err.message : 'Không hủy được, vui lòng thử lại.',
         },
       }))
@@ -532,8 +561,9 @@ export default function ChatPage() {
   const unanswered =
     messages.isSuccess && !live && !error && cards.length === 0 ? unansweredQuestion(history) : null
 
-  if (messages.isError) {
-    const notFound = messages.error instanceof ApiError && messages.error.status === 404
+  // Tải lại thất bại khi đã có tin nhắn (rớt mạng chốc lát) -> giữ nguyên những gì đang hiện
+  const notFound = messages.error instanceof ApiError && messages.error.status === 404
+  if (messages.isError && (notFound || !messages.data)) {
     return (
       <div className="flex h-full items-center justify-center p-6 text-center text-slate-500">
         {notFound
@@ -599,7 +629,7 @@ export default function ChatPage() {
               }}
             >
               <div className="mx-auto max-w-3xl px-3 py-6 sm:px-6">
-                {empty && !live && <Welcome onPick={send} disabled={busy} />}
+                {empty && !live && <Welcome onPick={send} disabled={busy || creating} />}
 
                 {history.map((m) => (
                   <Fragment key={m.id}>
@@ -719,7 +749,7 @@ export default function ChatPage() {
               </div>
             </div>
             <Composer
-              disabled={busy}
+              disabled={busy || creating}
               onSend={send}
               onStop={busy ? stop : undefined}
               draft={draft}

@@ -303,7 +303,7 @@ function ConversationItem({ conversation }: { conversation: Conversation }) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && title.trim()) {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && title.trim()) {
               rename.mutate(title.trim())
               setEditing(false)
             }
