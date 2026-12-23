@@ -3,6 +3,7 @@
     cd backend
     .venv\\Scripts\\python.exe ..\\docs\\xuat_ban\\tao_word.py            # docs/xuat_ban/khoa_luan.docx
     .venv\\Scripts\\python.exe ..\\docs\\xuat_ban\\tao_word.py --phieu     # evaluation/tn7/phieu_nguoi_tham_gia.docx
+    .venv\\Scripts\\python.exe ..\\docs\\xuat_ban\\tao_word.py --so-tay    # docs/xuat_ban/so_tay.docx
 
 Nội dung sửa ở docs/*.md rồi chạy lại — KHÔNG sửa nội dung trong file Word trước khi các chương đã
 chốt, vì chạy lại sẽ ghi đè. Mở bằng Word: Ctrl+A, F9 để cập nhật mục lục (hoặc chạy
@@ -43,6 +44,7 @@ CHAPTERS = [
     "chuong-4-thuc-nghiem",
     "ket-luan",
     "tai-lieu-tham-khao",
+    "phu-luc",
 ]
 TITLE = (
     "NGHIÊN CỨU GIAO THỨC MCP VÀ KỸ THUẬT RAG, ỨNG DỤNG XÂY DỰNG TRỢ LÝ ẢO AI AGENT "
@@ -383,6 +385,15 @@ class Builder:
                 aligns = ["c" if c.startswith(":") and c.endswith(":") else "l" for c in rows[1]]
                 self.table([rows[0], *rows[2:]], aligns)
                 continue
+            if img := re.fullmatch(r"!\[([^\]]+)\]\(([^)]+)\)", s):
+                path = DOCS / img[2]
+                if path.is_file():
+                    self.picture(path)
+                    self.para(img[1], "Chú thích hình")
+                else:
+                    self.missing.append(img[2])
+                i += 1
+                continue
             if s.startswith("$$"):
                 p = self.doc.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -414,7 +425,7 @@ class Builder:
                     self.para(x).alignment = WD_ALIGN_PARAGRAPH.RIGHT
                 continue
             joined = " ".join(block)
-            if re.match(r"^\*\*Bảng \d", joined):
+            if re.match(r"^\*\*Bảng [A-C\d]", joined):
                 self.para(joined, "Chú thích bảng")
             elif c := re.match(r"^\*(Hình (\d+)\.(\d+)\..*)\*$", joined):
                 extra = FIGURES / f"hinh-{c[2]}-{c[3]}.png"
@@ -496,15 +507,29 @@ def form(out: Path) -> list[str]:
     return b.missing
 
 
+def manual(out: Path) -> list[str]:
+    b = Builder(size=12, line=1.2)
+    b.footer(b.doc.sections[0], "decimal", 1)
+    b.markdown((DOCS / "so-tay.md").read_text("utf-8"))
+    b.doc.core_properties.title = "Sổ tay cài đặt và sử dụng trợ lý học vụ"
+    b.doc.core_properties.author = ""
+    b.doc.save(str(out))
+    return b.missing
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--phieu", action="store_true", help="xuất phiếu người tham gia TN7")
+    parser.add_argument("--so-tay", action="store_true", help="xuất sổ tay cài đặt và sử dụng")
     parser.add_argument("--ra", type=Path, help="đường dẫn file .docx")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     if args.phieu:
         out = args.ra or ROOT / "evaluation" / "tn7" / "phieu_nguoi_tham_gia.docx"
         missing = form(out)
+    elif args.so_tay:
+        out = args.ra or HERE / "so_tay.docx"
+        missing = manual(out)
     else:
         out = args.ra or HERE / "khoa_luan.docx"
         missing = thesis(out)

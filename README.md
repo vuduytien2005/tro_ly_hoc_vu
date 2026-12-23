@@ -24,6 +24,8 @@ Bộ thiết kế này dùng để làm dự án bằng **VS Code + Claude Code 
 | `docs/phan-dau-khoa-luan.md` | Bản nháp lời cam đoan, tóm tắt (Việt/Anh), danh mục từ viết tắt |
 | `docs/chuong-1-…` → `chuong-4-…` | Bản nháp Chương 1–4 của khóa luận |
 | `docs/ket-luan.md` | Bản nháp Kết luận và hướng phát triển |
+| `docs/phu-luc.md` | Phụ lục: thử nghiệm bổ sung, lượt chạy lại, cách tái lập kết quả |
+| `docs/so-tay.md` | Sổ tay cài đặt và sử dụng (bản Word: `docs/xuat_ban/so_tay.docx`) |
 | `docs/tai-lieu-tham-khao.md` | Danh mục tài liệu tham khảo chung |
 | `database/*.sql` | Script T-SQL tạo 2 CSDL SQL Server + dữ liệu mẫu (chạy theo thứ tự số) |
 | `backend/` | Code Python (FastAPI, MCP, RAG) — sinh dần theo từng giai đoạn |
