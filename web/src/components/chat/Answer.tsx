@@ -9,10 +9,11 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import { Link } from 'react-router'
 import remarkGfm from 'remark-gfm'
+import { popoverOffset } from '../../lib/popover'
 import { api } from '../../lib/api'
 import {
   linkRequestCodes,
@@ -40,52 +41,56 @@ export function AnswerText({
   citations: Citation[] | null
   verification?: Verification | null
 }) {
-  const byNumber = new Map((citations ?? []).map((c) => [c.so, c]))
-  return (
-    <div className="prose-chat">
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          a({ href, children }) {
-            const u = unverifiedIndex(href)
-            if (u != null) {
-              const claim = verification?.y[u]
+  // Giữ nguyên phần đã dựng khi trang vẽ lại (cuộn, có tin mới): `components` tạo mới mỗi lần sẽ làm
+  // React gỡ rồi gắn lại nút trích dẫn, khung nguồn đang mở bị đóng.
+  return useMemo(() => {
+    const byNumber = new Map((citations ?? []).map((c) => [c.so, c]))
+    return (
+      <div className="prose-chat">
+        <Markdown
+          remarkPlugins={[remarkGfm]}
+          components={{
+            a({ href, children }) {
+              const u = unverifiedIndex(href)
+              if (u != null) {
+                const claim = verification?.y[u]
+                return (
+                  <span
+                    title={
+                      claim?.ly_do
+                        ? `Chưa có căn cứ trong văn bản: ${claim.ly_do}`
+                        : 'Chưa có căn cứ trong văn bản'
+                    }
+                    className="underline decoration-warn decoration-dotted decoration-2 underline-offset-4"
+                  >
+                    {children}
+                  </span>
+                )
+              }
+              const n = citationNumber(href)
+              const citation = n != null ? byNumber.get(n) : undefined
+              if (citation) return <CitationButton citation={citation} />
+              const code = requestCodeFromHref(href)
+              if (code) return <RequestLink code={code} />
               return (
-                <span
-                  title={
-                    claim?.ly_do
-                      ? `Chưa có căn cứ trong văn bản: ${claim.ly_do}`
-                      : 'Chưa có căn cứ trong văn bản'
-                  }
-                  className="underline decoration-warn decoration-dotted decoration-2 underline-offset-4"
-                >
+                <a href={href} target="_blank" rel="noreferrer">
                   {children}
-                </span>
+                </a>
               )
-            }
-            const n = citationNumber(href)
-            const citation = n != null ? byNumber.get(n) : undefined
-            if (citation) return <CitationButton citation={citation} />
-            const code = requestCodeFromHref(href)
-            if (code) return <RequestLink code={code} />
-            return (
-              <a href={href} target="_blank" rel="noreferrer">
-                {children}
-              </a>
-            )
-          },
-          strong({ children }) {
-            // "Trạng thái: **Hoàn tất**" -> huy hiệu màu (chữ vẫn giữ nguyên)
-            const tone = typeof children === 'string' ? statusTone(children) : null
-            if (tone) return <StatusPill tone={tone}>{children}</StatusPill>
-            return <strong>{children}</strong>
-          },
-        }}
-      >
-        {linkRequestCodes(linkCitations(markUnverified(text, verification), citations))}
-      </Markdown>
-    </div>
-  )
+            },
+            strong({ children }) {
+              // "Trạng thái: **Hoàn tất**" -> huy hiệu màu (chữ vẫn giữ nguyên)
+              const tone = typeof children === 'string' ? statusTone(children) : null
+              if (tone) return <StatusPill tone={tone}>{children}</StatusPill>
+              return <strong>{children}</strong>
+            },
+          }}
+        >
+          {linkRequestCodes(linkCitations(markUnverified(text, verification), citations))}
+        </Markdown>
+      </div>
+    )
+  }, [text, citations, verification])
 }
 
 const PILL: Record<StatusTone, string> = {
@@ -122,6 +127,21 @@ function RequestLink({ code }: { code: string }) {
 function CitationButton({ citation }: { citation: Citation }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
+  const panel = useRef<HTMLSpanElement>(null)
+
+  // Đặt khung nguồn nằm trọn trong vùng cuộn: nút ở sát mép thì khung không bị thanh bên che
+  useLayoutEffect(() => {
+    if (!open || !ref.current || !panel.current) return
+    let scroller = ref.current.parentElement
+    while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) {
+      scroller = scroller.parentElement
+    }
+    const bounds = (scroller ?? document.documentElement).getBoundingClientRect()
+    const box = panel.current.getBoundingClientRect()
+    const { left, top } = popoverOffset(ref.current.getBoundingClientRect(), box, bounds)
+    panel.current.style.left = `${left}px`
+    panel.current.style.top = `${top}px`
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -150,8 +170,9 @@ function CitationButton({ citation }: { citation: Citation }) {
       </button>
       {open && (
         <span
+          ref={panel}
           role="dialog"
-          className="absolute bottom-full left-1/2 z-20 mb-2 block w-72 -translate-x-1/2 rounded-xl border border-line bg-white p-3 text-left text-sm shadow-lg sm:w-80"
+          className="absolute left-0 top-0 z-20 block w-72 rounded-xl border border-line bg-white p-3 text-left text-sm shadow-lg sm:w-80"
         >
           <span className="mb-1 flex items-start gap-2">
             <BookOpen size={16} className="mt-0.5 shrink-0 text-primary" />
