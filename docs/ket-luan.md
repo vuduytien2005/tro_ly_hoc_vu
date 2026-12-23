@@ -1,7 +1,7 @@
 # KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
 
 > **Bản nháp 02/12/2026, do Claude viết.** Người viết khóa luận cần đọc lại, viết lại theo văn phong của mình.
-> - Số liệu lấy từ Chương 4 tại ngày 02/12/2026. Hai chỗ đánh dấu **[Chờ TN2]**, **[Chờ TN7]** điền sau khi
+> - Số liệu lấy từ Chương 4 tại ngày 02/12/2026. Hai chỗ đánh dấu **[Chờ chấm tay]**, **[Chờ TN7]** điền sau khi
 >   có kết quả chính thức. Không điền số ước lượng vào các chỗ này.
 > - Mục 1 đi theo đúng thứ tự sáu mục tiêu cụ thể ở mục 1.3.2, để hội đồng đối chiếu được mục tiêu với kết quả.
 
@@ -13,7 +13,7 @@ Khóa luận đã nghiên cứu giao thức Model Context Protocol (MCP) và k�
 
 **Mục tiêu 2 — Nhánh RAG cho văn bản quy chế tiếng Việt.** Đã xây dựng nhánh RAG gồm: chia đoạn theo Chương/Điều/Khoản có chống nhận nhầm tiêu đề; tìm kiếm lai BM25 + vector gộp bằng RRF; bộ tách từ BM25 có bigram âm tiết và dạng bỏ dấu cho câu gõ không dấu; lọc phiên bản theo khóa và theo ngày hiệu lực; trích dẫn đến cấp Điều và trang; hậu kiểm xóa trích dẫn bịa. Toàn bộ nhánh được đóng gói thành MCP server `quy_che`. Trên hai văn bản quy chế thật (100 câu hỏi có nguồn đúng, TN1), cấu hình tìm kiếm lai có lọc phiên bản đạt Hit@1 71%, Hit@5 96%; thêm bước viết lại câu hỏi bằng LLM (cấu hình hệ thống sử dụng từ 07/12/2026) đạt Hit@1 78%, MRR 0,858. Bật xếp hạng lại đưa Hit@1 lên 79%, Hit@3 lên 96%, nhưng trên CPU làm chậm vượt yêu cầu thời gian phản hồi nên mặc định tắt. Trên bộ văn bản có hai phiên bản quy chế, lọc phiên bản theo khóa nâng Hit@1 từ 54,5% lên 90,9%.
 
-**[Chờ TN2]** Chất lượng câu trả lời: faithfulness …, tỉ lệ trích dẫn đúng nguồn …, tỉ lệ từ chối đúng với câu ngoài phạm vi …, mức khớp giữa chấm tay và LLM giám khảo ….
+Về chất lượng câu trả lời (TN2, cùng 100 câu), faithfulness đạt 94,8%, relevancy 89,5%, 88% câu trích đúng nguồn và không có trích dẫn trỏ tới nguồn không tồn tại. Với 20 câu ngoài phạm vi, cách chấm tự động ghi nhận 65% từ chối đúng; đọc lại thì các câu còn lại cũng từ chối nhưng dùng cách nói khác. **[Chờ chấm tay]** Mức khớp giữa người chấm và LLM giám khảo: …
 
 **Mục tiêu 3 — MCP server và hệ thống giả lập.** Đã xây dựng hệ thống quản lý sinh viên giả lập (FastAPI + SQL Server) với đầy đủ quy tắc nghiệp vụ: sĩ số, trùng lịch, học phần tiên quyết, giới hạn tín chỉ, hạn đăng ký. Trên nền đó có năm MCP server: đào tạo, công tác sinh viên, tài chính, quy chế, thư viện. Server thư viện không có sẵn trong hệ thống mà được quản trị viên thêm khi hệ thống đang chạy, không sửa mã nguồn trợ lý.
 
@@ -36,6 +36,8 @@ Từ các kết quả trên, khóa luận rút ra hai nhận định chính. Th�
 
 **Phạm vi văn bản và bộ câu hỏi.** TN1 dùng hai văn bản quy chế thật. Bộ câu hỏi do người làm khóa luận tự viết, chưa có người thứ hai duyệt. Văn bản dạng ảnh quét được đọc bằng OCR nhưng mới thử trên hai văn bản tự chuyển thành ảnh (đúng 93–97% số từ), chưa thử trên bản quét thật có dấu, chữ ký, chữ viết tay; chữ nhận dạng sai có thể nằm đúng ở con số quan trọng nên quản trị viên cần xem lại các đoạn.
 
+**Câu trả lời quy chế còn sai ở hai chỗ.** Khi Thông tư của Bộ và quy định của trường cùng nói về một việc, trợ lý có lúc trả lời theo Thông tư (5/100 câu ở TN2). Khi một bảng ghi mốc cho nhiều khóa, trợ lý có lúc đọc nhầm khóa (3/100 câu). Các lỗi này khó phát hiện vì câu trả lời vẫn khớp đoạn được trích. Ngoài ra, 38% câu quy chế mất từ 5 giây trở lên mới hiện chữ đầu tiên trong lượt chạy khi dịch vụ LLM quá tải.
+
 **Ít mô hình, ít lượt chạy.** Mô hình chính là Gemini 3.5 Flash-Lite (gói miễn phí), chỉ so thêm một mô hình cục bộ (Qwen2.5 7B), chưa so với mô hình thương mại lớn vì giới hạn chi phí. Mỗi thực nghiệm chạy một đến vài lượt, nên các tỉ lệ có sai số khoảng một đến hai kịch bản. Hạn mức ngày của gói miễn phí cũng giới hạn quy mô thực nghiệm.
 
 **Câu hỏi văn nói, viết tắt, đồng nghĩa.** Nhóm "diễn đạt khác" từng chỉ đạt Hit@1 40%; viết lại câu hỏi bằng LLM nâng lên 73,3%, nhưng thêm một lượt gọi LLM mỗi lần tra cứu (trung vị 0,5 giây), phụ thuộc hạn mức của nhà cung cấp, và làm giảm nhẹ nhóm câu hỏi trực tiếp.
@@ -54,4 +56,5 @@ Từ các kết quả trên, khóa luận rút ra hai nhận định chính. Th�
 4. Mô hình chạy cục bộ cho các trường không muốn dữ liệu sinh viên rời khỏi máy chủ của trường: tinh chỉnh một mô hình nhỏ cho việc gọi công cụ tiếng Việt, vì Qwen2.5 7B hiện còn hay in lệnh gọi công cụ thành chữ thay vì gọi.
 5. Thêm kênh tương tác như Zalo hoặc ứng dụng di động. Vòng lặp Agent và các MCP server dùng lại được, chỉ cần thêm giao diện.
 6. Nhận biết văn bản thay thế tốt hơn. Việc phát hiện văn bản thay thế hiện dựa trên tên trùng khớp và độ trùng cụm từ (ngưỡng 0,6, đo trên vài văn bản); văn bản được viết lại gần như toàn bộ chưa được nhận ra, có thể bổ sung so khớp theo từng Điều bằng embedding và hiệu chỉnh ngưỡng trên nhiều văn bản hơn.
-7. Đánh giá trên quy mô lớn hơn: bộ câu hỏi có nhiều người duyệt, nhiều mô hình, nhiều lượt chạy để có khoảng tin cậy, và thử nghiệm thực tế với sinh viên trong một học kỳ đăng ký học phần.
+7. Ưu tiên quy định của trường hơn văn bản chung khi hai bên cùng điều chỉnh một việc, và tách bảng nhiều khóa thành từng đoạn theo khóa lúc nạp văn bản, để lọc phiên bản áp dụng được cả bên trong một Điều.
+8. Đánh giá trên quy mô lớn hơn: bộ câu hỏi có nhiều người duyệt, nhiều mô hình, nhiều lượt chạy để có khoảng tin cậy, và thử nghiệm thực tế với sinh viên trong một học kỳ đăng ký học phần.

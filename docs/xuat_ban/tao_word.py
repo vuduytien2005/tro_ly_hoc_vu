@@ -7,7 +7,7 @@
 
 Nội dung sửa ở docs/*.md rồi chạy lại — KHÔNG sửa nội dung trong file Word trước khi các chương đã
 chốt, vì chạy lại sẽ ghi đè. Mở bằng Word: Ctrl+A, F9 để cập nhật mục lục (hoặc chạy
-cap_nhat_muc_luc.ps1). Chỗ còn thiếu ([Chờ TN2], […]) được tô vàng.
+cap_nhat_muc_luc.ps1). Chỗ còn thiếu ([Chờ chấm tay], […]) được tô vàng.
 Sơ đồ và công thức lấy từ hinh/ (dựng bằng dung_hinh.mjs).
 """
 

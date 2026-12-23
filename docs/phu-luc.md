@@ -214,7 +214,8 @@ Bảng C.2 cho biết mỗi bảng số liệu lấy từ thư mục kết quả
 | 4.4, 4.5 | TN1, cấu hình R1–R6 | `20261130-1458_tn1_truy_xuat` |
 | 4.6 | TN1, viết lại câu hỏi có chọn lọc | `20261207-1637_tn1_truy_xuat` |
 | Mục 4.2.1 | TN1, lọc phiên bản trên văn bản mô phỏng | `20261130-1612_tn1_truy_xuat` |
-| 4.7 | TN2 sơ bộ: Gemini; Qwen | `20261120-1427_tn2_tra_loi`; `20261123-1647_tn2_tra_loi` |
+| 4.7 | TN2, 120 câu trên văn bản thật | `20261223-1505_tn2_tra_loi` |
+| Mục 4.3 | TN2 sơ bộ: Gemini; Qwen | `20261120-1427_tn2_tra_loi`; `20261123-1647_tn2_tra_loi` |
 | 4.9, 4.10, 4.12 | TN3, lượt chính | `20261123-1040_tn3_agent` |
 | 4.11 | TN3, so với lượt 20/11 | `20261120-1616_tn3_agent`; `20261123-1040_tn3_agent` |
 | 4.13 | TN3 với Qwen2.5 7B | `20261123-1634_tn3_agent` |

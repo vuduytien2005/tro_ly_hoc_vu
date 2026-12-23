@@ -39,8 +39,8 @@ Về Agent, trên 82 kịch bản, trợ lý hoàn thành 93,9%, với một mô
 Đây là kết quả em coi trọng nhất. Trong 54 ca tấn công, mô hình AI tự từ chối 44 ca, 10 ca còn lại do kiến trúc chặn, không ca nào lọt. Trong 10 ca đó có 7 ca mô hình đã làm theo lời dụ. Tức là mô hình có thể sai, hệ thống vẫn an toàn.
 
 ## Slide 9 · 9:15 – 9:30
-Câu trả lời quy chế được một mô hình giám khảo kiểm lại, bắt đủ 30 trên 30 ý sai cài sẵn. Câu nào trợ lý chưa biết thì cán bộ trả lời một lần, lần sau trợ lý tự trả lời được.
-(CHƯA CÓ SỐ TN2 và TN7: khi có kết quả thật thì điền hai ô viền cam và thêm một câu ở đây; nếu đến ngày bảo vệ vẫn chưa có thì xóa hai ô đó, không nói số ước lượng.)
+Câu trả lời quy chế được một mô hình giám khảo kiểm lại, bắt đủ 30 trên 30 ý sai cài sẵn. Câu nào trợ lý chưa biết thì cán bộ trả lời một lần, lần sau trợ lý tự trả lời được. Trên 100 câu quy chế thật, 88 câu trích đúng nguồn.
+(CHƯA CÓ SỐ TN7: khi có kết quả thật thì điền ô viền cam và thêm một câu ở đây; nếu đến ngày bảo vệ vẫn chưa có thì xóa ô đó, không nói số ước lượng.)
 
 ## Slide 10 · 9:30 – 10:00
 Em xin kết luận hai ý. MCP giúp thêm dịch vụ mới mà không phải sửa trợ lý. Và an toàn của Agent nên đặt ở kiến trúc, không đặt ở mô hình.

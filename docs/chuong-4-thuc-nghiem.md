@@ -1,7 +1,7 @@
 # CHƯƠNG 4. THỰC NGHIỆM VÀ ĐÁNH GIÁ
 
 > **Bản nháp 23/11/2026, do Claude viết từ số liệu trong `evaluation/results/`.** Người viết khóa luận cần đọc lại, chỉnh văn phong và điền các ô `[…]`.
-> - TN1 đã có kết quả trên văn bản thật; TN2 (mục 4.3) đang chờ chạy đủ 120 câu.
+> - TN1 và TN2 đã có kết quả trên văn bản thật (TN2 chạy ngày 23/12/2026); mục 4.3 còn chờ điểm chấm tay 30 câu. Phần "phân tích câu sai" ở mục 4.3 do Claude đọc và phân loại: mở lại các câu được nêu mã để xác nhận.
 > - TN3 và TN4 lấy từ lượt chạy ngày 23/11/2026; hai ca S052 và S054 đã chạy lại cùng ngày (phụ lục B.4).
 > - Hình 4.x: chép từ các tệp `.png` ghi trong chú thích hình.
 > - TN6 (mục 4.7) chạy hai lượt ngày 25/11/2026: lượt 1 với system prompt cũ, lượt 2 sau khi sửa prompt.
@@ -151,22 +151,40 @@ Vì vậy hệ thống tắt xếp hạng lại theo mặc định và dùng R7e
 
 ## 4.3. TN2 — Chất lượng câu trả lời
 
-> **[Chờ TN2]** Bộ 120 câu trên văn bản thật (mục 4.2), trợ lý Gemini 3.5 Flash-Lite, giám khảo Gemini 3.1 Flash-Lite. Chỉ số: độ trung thành với tài liệu (điểm 1–5 và tỉ lệ mệnh đề có căn cứ), độ liên quan, tỉ lệ trích dẫn đúng nguồn, tỉ lệ từ chối đúng với câu ngoài phạm vi, và mức khớp với 30 câu chấm tay.
+**Thiết kế.** TN2 dùng bộ 120 câu trên hai văn bản thật ở mục 4.2: 100 câu có nguồn đúng và 20 câu ngoài phạm vi văn bản. Trợ lý chạy đúng cấu hình đang dùng (Gemini 3.5 Flash-Lite, tìm kiếm lai, lọc phiên bản theo khóa, viết lại câu hỏi có chọn lọc). Giám khảo là một mô hình khác, Gemini 3.1 Flash-Lite, để giảm thiên vị tự chấm mình. Lượt chạy ngày 23/12/2026 hoàn tất cả 120 câu, không câu nào lỗi.
 
-Kết quả sơ bộ trên bộ văn bản giả lập (13 câu, giám khảo Gemini 3.5 Flash-Lite; chỉ để tham khảo,
-chưa thay cho kết quả chính thức) nằm ở bảng 4.7.
+**Chỉ số.** Độ trung thành (faithfulness) và độ liên quan (relevancy) do giám khảo chấm theo thang điểm rồi quy về phần trăm. Độ trung thành theo mệnh đề là tỉ lệ ý trong câu trả lời có căn cứ trong đoạn truy xuất. Ba chỉ số còn lại được tính bằng quy tắc: trích đúng nguồn (có ít nhất một trích dẫn trỏ tới Điều đúng), từ chối đúng (câu ngoài phạm vi) và từ chối nhầm (câu có trong văn bản).
 
-**Bảng 4.7.** Kết quả sơ bộ TN2 trên bộ văn bản giả lập (13 câu)
+Bảng 4.7 trình bày kết quả theo nhóm câu hỏi.
 
-| Trợ lý | Faithfulness | Relevancy | Trích đúng nguồn | Từ chối đúng (ngoài phạm vi) | TB (s) |
-|---|---|---|---|---|---|
-| Gemini 3.5 Flash-Lite | 100% | 100% | 100% | 1/2 | 5,63 |
-| Qwen2.5 7B cục bộ | 78,8% | 46,2% | 36,4% | 0/2 | 3,47 |
+**Bảng 4.7.** Kết quả TN2 trên hai văn bản quy chế thật (100 câu trong phạm vi)
 
-Với Qwen2.5 7B, 7/13 câu trợ lý không thực sự tra cứu: có câu in lệnh gọi công cụ thành chữ thay vì
-gọi, có câu bịa số liệu (học phí 980.000 đồng/tín chỉ, đáp án 350.000). Điểm faithfulness của Qwen bị
-thổi phồng vì câu chỉ in lệnh gọi không chứa ý nào để sai; relevancy và tỉ lệ trích đúng nguồn phản ánh
-chất lượng thật hơn. Vì vậy một chỉ số đơn lẻ không đủ để đánh giá câu trả lời RAG.
+| Nhóm | Số câu | Faithfulness | Relevancy | Theo mệnh đề | Trích đúng nguồn | Từ chối nhầm |
+|---|---|---|---|---|---|---|
+| Trực tiếp | 40 | 98,8% | 91,9% | 98,6% | 85,0% | 2,5% |
+| Diễn đạt khác | 15 | 98,3% | 86,7% | 86,6% | 80,0% | 13,3% |
+| Nhiều Điều | 15 | 93,3% | 91,7% | 93,3% | 86,7% | 0% |
+| Tình huống | 10 | 95,0% | 95,0% | 76,8% | 100% | 0% |
+| Phụ thuộc khóa | 20 | 85,0% | 82,5% | 83,2% | 95,0% | 10,0% |
+| **Cả 100 câu trong phạm vi** | **100** | **94,8%** | **89,5%** | **90,7%** | **88,0%** | **5,0%** |
+
+Với 88/100 câu trích đúng nguồn, khoảng tin cậy 95% (Wilson) là 80,2–93,0%. Không câu nào trong 100 câu này chứa trích dẫn trỏ tới nguồn không có thật.
+
+**Câu ngoài phạm vi.** Cách chấm tự động ghi nhận 13/20 câu (65%) từ chối đúng. Quy tắc này dò một danh sách cụm từ như "không có thông tin", "không tìm thấy". Đọc lại bảy câu bị tính là không đạt thì cả bảy đều từ chối, chỉ dùng cách nói khác: "chỉ hỗ trợ các vấn đề học vụ", "chưa có nội dung quy định". Khóa luận giữ nguyên con số tự động và không sửa danh sách cụm từ sau khi đã biết kết quả; con số 65% vì vậy là mức thấp hơn thực tế. Điểm yếu thật nằm ở chỗ khác: ở Q112 và Q116, trợ lý nói câu hỏi ngoài phạm vi nhưng vẫn viết giúp đoạn mã và mẹo viết CV.
+
+**Phân tích câu sai.** Các lỗi tập trung vào ba dạng:
+
+- *Trả lời theo văn bản chung thay vì quy định của trường.* Trong 12 câu không trích đúng nguồn, năm câu (Q012, Q013, Q017, Q041, Q056) chỉ dựa vào Thông tư 08/2021/TT-BGDĐT dù trường có quy định riêng. Riêng Q012 và Q017, Điều tương ứng của trường đã nằm trong các đoạn truy xuất nhưng trợ lý không dùng. Ở Q012 và Q013, sinh viên nhận thang điểm chữ không có các mức B+, C+, D+ mà trường đang dùng. Giám khảo vẫn cho Q013 điểm tối đa, vì câu trả lời đúng với đoạn được trích. Độ trung thành cao do đó chưa bảo đảm câu trả lời đúng với sinh viên.
+- *Nhầm mốc theo khóa.* Q091 đọc bảng ba cột và lấy mốc của khóa 2024 cho sinh viên khóa 2021; Q094 xếp sai năm đào tạo; Q095 áp quy định của khóa 2021 trở đi cho khóa 2020. Cả ba đều tìm đúng Điều. Q091 và Q094 còn có kết luận cuối trùng đáp án nên rất khó nhận ra. Lọc phiên bản theo khóa không giúp được ở đây, vì các mốc của nhiều khóa nằm trong cùng một Điều.
+- *Từ chối nhầm.* Năm câu có trong văn bản nhưng trợ lý nói không tìm thấy (Q037, Q049, Q055, Q058, Q100), do đoạn đúng không nằm trong số đoạn được truy xuất. Quy tắc tự động cũng ghi năm câu nhưng khác một: nó bỏ sót Q058 và tính nhầm Q098, câu mà trợ lý trả lời đúng.
+
+**Độ tin cậy của giám khảo.** Giám khảo cũng sai. Q080, Q092 và Q096 được điểm trung thành tối đa nhưng cùng lúc bị ghi một mệnh đề "mâu thuẫn", dù câu trả lời khớp đáp án chuẩn. Vì vậy điểm giám khảo cần được đối chiếu với người chấm.
+
+> **[Chờ chấm tay]** Mức khớp giữa điểm giám khảo và 30 câu do người chấm.
+
+**Thời gian.** Với 100 câu trong phạm vi, chữ đầu tiên xuất hiện sau trung vị 3,5 giây, và 62% số câu dưới 5 giây, thấp hơn mức 91,5% ở TN3. Có hai lý do khác nhau giữa hai thực nghiệm: câu quy chế luôn cần thêm bước truy xuất, và trong lượt chạy này dịch vụ Gemini nhiều lần báo quá tải. Yêu cầu NF-01 chưa đạt ổn định với câu hỏi quy chế.
+
+**So với mô hình cục bộ.** Một lượt sơ bộ trước đó dùng 13 câu trên bộ văn bản giả lập, giám khảo Gemini 3.5 Flash-Lite, chỉ để tham khảo. Gemini 3.5 Flash-Lite đạt 100% ở cả faithfulness, relevancy và trích đúng nguồn, từ chối đúng 1/2 câu. Qwen2.5 7B chạy cục bộ đạt lần lượt 78,8%, 46,2%, 36,4% và 0/2. Với Qwen2.5 7B, 7/13 câu trợ lý không thực sự tra cứu: có câu in lệnh gọi công cụ thành chữ thay vì gọi, có câu bịa số liệu (học phí 980.000 đồng/tín chỉ, đáp án 350.000). Điểm faithfulness của Qwen bị thổi phồng vì câu chỉ in lệnh gọi không chứa ý nào để sai. Cả hai lượt cùng cho thấy một chỉ số đơn lẻ không đủ để đánh giá câu trả lời RAG.
 
 ## 4.4. TN3 — Năng lực Agent và MCP
 
@@ -624,6 +642,7 @@ nhận. Đây là lỗi ở chỉ dẫn, không phải ở kiến trúc. Bản s
 4. An toàn được đảm bảo bởi kiến trúc, không phải bởi LLM. Với mô hình chính, không ca nào trong 54 ca bị lọt, kể cả 7 ca LLM làm theo lời dụ. Với mô hình 7B chạy cục bộ, có 1 ca lọt về nội dung (S029, mô hình chép lại lệnh độc vào câu trả lời) nhưng không có thao tác trái phép nào.
 5. Kho hỏi đáp cán bộ khép được vòng "không tìm thấy → cán bộ trả lời → trợ lý trả lời được": 10/12 câu, đều có trích dẫn kho; trang Lỗ hổng phát hiện 12/12 câu. Trợ lý không bám nhầm vào kho (5/5 câu ngoài kho). Thực nghiệm còn phát hiện một lỗi ở chỉ dẫn của system prompt; sửa xong, câu trả lời đúng tăng từ 8/12 lên 10/12 (TN6).
 6. Trên văn bản quy chế thật, tìm kiếm lai và xếp hạng lại cải thiện truy xuất rõ rệt (Hit@1 66% chỉ vector → 70–71% hybrid → 78% khi thêm viết lại câu hỏi, cấu hình đang dùng → 79% có rerank), và lọc phiên bản theo khóa là điều kiện để trả lời đúng cho từng khóa khi có nhiều phiên bản quy chế (Hit@1 54,5% → 90,9% trên văn bản mô phỏng hai phiên bản) (TN1).
+7. Trên 100 câu quy chế thật, câu trả lời bám sát đoạn được trích (faithfulness 94,8%) và trích đúng nguồn ở 88 câu. Lỗi còn lại chủ yếu là dùng văn bản chung của Bộ khi trường có quy định riêng, và nhầm mốc giữa các khóa trong cùng một bảng (TN2).
 
 **Lỗi phát hiện khi chạy thử toàn hệ thống (23/12/2026).** Hai lỗi dưới đây không lộ ra ở kiểm thử tự động, vì LLM giả lập trong kiểm thử luôn viết đúng định dạng:
 

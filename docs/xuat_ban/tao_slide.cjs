@@ -1,7 +1,7 @@
 // Tạo slide bảo vệ docs/xuat_ban/slide_bao_ve.pptx (10 phút, theo docs/kich-ban-demo.md mục 1).
 //   cd docs/xuat_ban; npm i --no-save pptxgenjs jszip; node tao_slide.cjs
 // CHẠY LẠI SẼ GHI ĐÈ file .pptx: sửa tay trong PowerPoint xong thì đừng chạy lại.
-// Số liệu lấy từ docs/chuong-4-thuc-nghiem.md; ô "CHỜ TN2 / TN7" điền sau khi có kết quả thật.
+// Số liệu lấy từ docs/chuong-4-thuc-nghiem.md; ô "CHỜ TN7" điền sau khi có kết quả thật.
 const path = require('node:path')
 const fs = require('node:fs')
 const { createRequire } = require('node:module')
@@ -186,7 +186,7 @@ pres.addSection({ title: S1 })
 // 9. TN2, 5, 6, 7
 {
   const s = slide('Nội dung', 'Câu trả lời được kiểm chứng và bổ sung bởi cán bộ')
-  const cells = [['30/30', 'ý trả lời sai cài sẵn bị AI giám khảo phát hiện (TN5)', false], ['10/12', 'câu trước đây chưa trả lời được, nay trả lời đúng nhờ kho hỏi đáp cán bộ (TN6)', false], ['CHỜ TN2', 'Độ bám sát văn bản và tỉ lệ trích dẫn đúng nguồn, trên quy chế thật', true], ['CHỜ TN7', 'Tỉ lệ hoàn thành nhiệm vụ và điểm SUS của sinh viên', true]]
+  const cells = [['30/30', 'ý trả lời sai cài sẵn bị AI giám khảo phát hiện (TN5)', false], ['10/12', 'câu trước đây chưa trả lời được, nay trả lời đúng nhờ kho hỏi đáp cán bộ (TN6)', false], ['88/100', 'câu hỏi trên quy chế thật được trả lời với trích dẫn đúng nguồn (TN2)', false], ['CHỜ TN7', 'Tỉ lệ hoàn thành nhiệm vụ và điểm SUS của sinh viên', true]]
   cells.forEach(([a, b, wait], i) => {
     const x = 0.6 + (i % 2) * 6.2, y = 1.65 + Math.floor(i / 2) * 2.55
     card(s, x, y, 5.93, 2.3, wait ? { fill: C.background1, line: C.accent2, dash: 'dash', name: `Khung ${a}` } : {})

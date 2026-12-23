@@ -186,7 +186,7 @@ Slide nên có biểu đồ `tn4_an_toan.png` (thư mục `20261123-1114_tn4_an_
 - [x] Video dự phòng đã quay ngày 23/12/2026, nằm ở `video_demo/` (mục 9). Đổi giao diện hoặc dữ liệu mẫu thì quay lại.
 - [x] **Hội thoại diễn tập để phát lại:** tài khoản SV22001 có sẵn `[Diễn tập] Đủ 6 bước demo` (23/12/2026), gồm mọi câu của bước 1–5. Muốn làm lại: chạy thử rồi đổi tên hội thoại, bắt đầu bằng `[Diễn tập]`. `reset_demo.ps1` **giữ** các hội thoại này → ngày bảo vệ bấm **▶ Phát lại** ở cột "Bên trong Agent" để sơ đồ chạy lại từ nhật ký, không tốn lượt LLM. Diễn tập xong thì chạy lại `reset_demo.ps1` (dữ liệu đăng ký về ban đầu, hội thoại diễn tập vẫn còn).
 - [ ] Chép video và ảnh chụp vào **USB** và một thư mục trên máy, mở thử từng file.
-- [ ] Slide `docs/xuat_ban/slide_bao_ve.pptx`: điền tên ở slide 1, điền hoặc xóa hai ô "CHỜ TN2", "CHỜ TN7" ở slide 9, tập nói theo ghi chú diễn giả (có mốc thời gian).
+- [ ] Slide `docs/xuat_ban/slide_bao_ve.pptx`: điền tên ở slide 1, điền hoặc xóa ô "CHỜ TN7" ở slide 9, tập nói theo ghi chú diễn giả (có mốc thời gian).
 - [ ] Slide dự bị (slide 12–19 của cùng tệp) có ảnh chụp từng bước: câu trả lời có trích dẫn, thẻ xác nhận, báo trùng lịch, từ chối, hộp thoại thêm server Thư viện + nhãn "Mới — cần duyệt" + thẻ gia hạn sách, nhật ký có nhãn "Đã tiêm ngữ cảnh".
 - [ ] Sạc pin điện thoại, thử phát 4G cho laptop và chạy một câu hỏi qua 4G.
 - [ ] **Không chạy thực nghiệm trong ngày bảo vệ.** Gói miễn phí có hạn mức theo ngày: lượt chạy thực nghiệm ngày 20/11 đã làm hết hạn mức giữa chừng.
@@ -194,7 +194,7 @@ Slide nên có biểu đồ `tn4_an_toan.png` (thư mục `20261123-1114_tn4_an_
 ### 15 phút trước giờ bảo vệ
 
 - [ ] Cắm sạc laptop; tắt thông báo bằng Focus Assist; tắt Windows Update và các ứng dụng chat.
-- [ ] `.\scripts\run_all.ps1 -Watch` (để nguyên cửa sổ canh gác, chỉ thu nhỏ), rồi `.\scripts\reset_demo.ps1`, rồi `python scripts/demo_check.py` **không có `--llm`**, để giữ hạn mức. Mọi mục phải đạt, đặc biệt "Server Thư viện (:9105) chạy, sẵn sàng thêm" và **không** có lưu ý "Server thu_vien đã được thêm".
+- [ ] `.\scripts\run_all.ps1 -Watch -DongGoi` (để nguyên cửa sổ canh gác, chỉ thu nhỏ), rồi `.\scripts\reset_demo.ps1`, rồi `python scripts/demo_check.py` **không có `--llm`**, để giữ hạn mức. Mọi mục phải đạt, đặc biệt "Server Thư viện (:9105) chạy, sẵn sàng thêm" và **không** có lưu ý "Server thu_vien đã được thêm".
 - [ ] Mở `http://localhost:5173` (`run_all.ps1` đã chạy web và tự mở trình duyệt).
 - [ ] Bố trí màn hình như mục 2: cửa sổ A đăng nhập SV22001, cửa sổ B đăng nhập admin, Notepad chứa câu gõ sẵn và địa chỉ server Thư viện.
 - [ ] Mở sẵn thư mục video dự phòng và slide dự bị (thu nhỏ xuống thanh tác vụ).

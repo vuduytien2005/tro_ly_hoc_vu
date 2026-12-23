@@ -19,4 +19,4 @@ cd backend
 ..\docs\xuat_ban\cap_nhat_muc_luc.ps1 ..\docs\xuat_ban\khoa_luan.docx      # thêm -Pdf để xuất PDF
 ```
 
-Chỗ tô vàng trong Word là chỗ còn phải điền: bìa, lời cảm ơn, giảng viên hướng dẫn, [Chờ TN2], [Chờ TN7], `[…]`.
+Chỗ tô vàng trong Word là chỗ còn phải điền: bìa, lời cảm ơn, giảng viên hướng dẫn, [Chờ chấm tay], [Chờ TN7], `[…]`.

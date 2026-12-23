@@ -50,6 +50,7 @@ Không gửi tệp `.env` cho người khác và không đưa lên Git, vì tệ
 ```powershell
 cd tro-ly-hoc-vu\backend
 .\scripts\run_all.ps1 -Watch     # chạy tất cả, dịch vụ nào tắt thì tự chạy lại
+.\scripts\run_all.ps1 -Watch -DongGoi   # như trên, web bản đóng gói mở nhanh hơn (nên dùng khi demo)
 .\scripts\run_all.ps1 -Stop      # dừng tất cả
 ```
 

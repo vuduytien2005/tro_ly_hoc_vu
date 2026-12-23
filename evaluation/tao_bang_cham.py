@@ -137,6 +137,7 @@ def read_scores(path: Path) -> dict[str, dict[str, str]]:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # cửa sổ lệnh Windows mặc định cp1252
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

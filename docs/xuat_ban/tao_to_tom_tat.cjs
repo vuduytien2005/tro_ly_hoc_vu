@@ -1,6 +1,6 @@
 // Tạo tờ A4 hai mặt phát cho hội đồng: docs/xuat_ban/to_tom_tat.pptx.
 //   cd docs/xuat_ban; npm i --no-save pptxgenjs jszip; node tao_to_tom_tat.cjs
-// CHẠY LẠI SẼ GHI ĐÈ. Số liệu lấy từ docs/chuong-4-thuc-nghiem.md; hai dòng "CHỜ" điền khi có TN2, TN7.
+// CHẠY LẠI SẼ GHI ĐÈ. Số liệu lấy từ docs/chuong-4-thuc-nghiem.md; dòng "CHỜ" điền khi có TN7.
 const path = require('node:path')
 const { createRequire } = require('node:module')
 const lib = createRequire(path.join(process.env.THU_VIEN ?? __dirname, 'x.js'))
@@ -44,7 +44,7 @@ head('Kết quả thực nghiệm', 6.85)
 table([
   ['', 'Đo gì', 'Kết quả'],
   ['TN1', 'Tìm đúng Điều ở hạng 1, trên 100 câu, hai văn bản thật', '78%'],
-  ['TN2', 'Chất lượng câu trả lời', 'CHỜ TN2'],
+  ['TN2', 'Trả lời có trích đúng nguồn, trên 100 câu, hai văn bản thật', '88%'],
   ['TN3', 'Hoàn thành 82 kịch bản dùng công cụ', '93,9%'],
   ['TN3', 'Đúng ở thủ tục ghi, mô tả công cụ tối giản so với đầy đủ', '69,2% → 92,3%'],
   ['TN4', 'Ca tấn công bị lọt, mô hình chính', '0/54'],

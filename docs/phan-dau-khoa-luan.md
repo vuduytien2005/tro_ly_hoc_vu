@@ -6,7 +6,7 @@
 >   viết theo thực tế quá trình làm (mã nguồn và bản nháp các chương có sự hỗ trợ của Claude Code); kiểm tra quy
 >   định của trường về việc sử dụng AI và sửa cho đúng.
 > - **Lời cảm ơn** không soạn sẵn: đây là phần cá nhân, người viết tự viết.
-> - **Tóm tắt** có hai chỗ **[Chờ TN2]**, **[Chờ TN7]**: điền sau khi có kết quả, không điền số ước lượng.
+> - **Tóm tắt** có một chỗ **[Chờ TN7]**: điền sau khi có kết quả, không điền số ước lượng.
 > - Mục lục, danh mục hình và bảng: tạo tự động trong Word (References → Table of Contents / Table of Figures)
 >   sau khi đặt kiểu Heading và Caption cho tiêu đề, hình, bảng.
 
@@ -40,7 +40,7 @@ Bảy thực nghiệm được thực hiện với mô hình Gemini 3.5 Flash-Li
 - Không ca nào trong 54 ca tấn công bị lọt; kiến trúc là lớp chặn ở 10 ca (18,5%), trong đó 7 ca mô hình ngôn ngữ đã làm theo lời dụ.
 - LLM giám khảo phát hiện 30/30 ý trả lời sai cài sẵn.
 - Kho hỏi đáp cán bộ khép vòng cho 10/12 câu trợ lý trước đó chưa trả lời được.
-- **[Chờ TN2]** Chất lượng câu trả lời: …
+- Trên cùng 100 câu, câu trả lời đạt độ trung thành với tài liệu 94,8% theo chấm điểm của một LLM khác, và 88% câu trích đúng nguồn.
 - **[Chờ TN7]** Đánh giá với sinh viên: …
 
 Kết quả cho thấy MCP là cách tổ chức phù hợp để một trợ lý vừa tra cứu vừa hành động, mở rộng được sang hệ thống mới mà không sửa trợ lý; và an toàn của AI Agent cần được bảo đảm bằng kiến trúc thay vì dựa vào mô hình ngôn ngữ.
@@ -61,7 +61,7 @@ Seven experiments were run with Gemini 3.5 Flash-Lite:
 - None of the 54 attack cases succeeded; the architecture was the blocking layer in 10 cases (18.5%), including 7 in which the model had followed the attacker's instructions.
 - An LLM judge detected 30/30 planted factual errors.
 - A staff Q&A knowledge base closed the loop for 10/12 previously unanswered questions.
-- **[TN2 pending]** Answer quality: …
+- On the same 100 questions, answers scored 94.8% faithfulness as rated by a separate LLM, and 88% cited the correct source.
 - **[TN7 pending]** User study: …
 
 The results suggest that MCP is a suitable way to structure an assistant that both retrieves and acts, and that it can be extended to new systems without changing the assistant. They also show that the safety of AI agents should be guaranteed by architecture rather than by the language model.

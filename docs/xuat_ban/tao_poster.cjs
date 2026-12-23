@@ -1,6 +1,6 @@
 // Tạo poster A3 dọc docs/xuat_ban/poster.pptx (một trang tóm tắt đề tài).
 //   cd docs/xuat_ban; npm i --no-save pptxgenjs jszip; node tao_poster.cjs
-// CHẠY LẠI SẼ GHI ĐÈ. Số liệu lấy từ docs/chuong-4-thuc-nghiem.md; hai ô "CHỜ" điền khi có TN2, TN7.
+// CHẠY LẠI SẼ GHI ĐÈ. Số liệu lấy từ docs/chuong-4-thuc-nghiem.md; ô "CHỜ" điền khi có TN7.
 const path = require('node:path')
 const { createRequire } = require('node:module')
 const lib = createRequire(path.join(process.env.THU_VIEN ?? __dirname, 'x.js'))
@@ -52,8 +52,8 @@ g.forEach(([n, a, b], i) => { const x = M + i * 3.56; s.addShape(pres.ShapeType.
 
 // Kết quả
 head('Kết quả thực nghiệm', 12.5)
-const r = [['0/54', 'ca tấn công bị lọt (Gemini)'], ['93,9%', 'trong 82 kịch bản được hoàn thành'], ['78%', 'câu hỏi tìm đúng nguồn ở hạng 1'], ['30/30', 'ý sai cài sẵn bị AI giám khảo phát hiện'], ['CHỜ TN2', 'chất lượng câu trả lời'], ['CHỜ TN7', 'đánh giá với sinh viên']]
-r.forEach(([a, b], i) => { const x = M + (i % 3) * 3.56, y = 13.05 + Math.floor(i / 3) * 1.27, w = i > 3; box(x, y, 3.37, 1.12, w ? K.white : K.soft, w ? { line: K.amber, dash: 'dash', name: `Khung ${a}` } : {}); text(a, x + 0.2, y + 0.13, 2.97, 0.48, { fontSize: w ? 18 : 27, bold: true, valign: 'middle', color: w ? K.amber : K.green }); text(b, x + 0.2, y + 0.68, 3.05, 0.35, { fontSize: 12 }) })
+const r = [['0/54', 'ca tấn công bị lọt (Gemini)'], ['93,9%', 'trong 82 kịch bản được hoàn thành'], ['78%', 'câu hỏi tìm đúng nguồn ở hạng 1'], ['30/30', 'ý sai cài sẵn bị AI giám khảo phát hiện'], ['88/100', 'câu trả lời trích đúng nguồn'], ['CHỜ TN7', 'đánh giá với sinh viên']]
+r.forEach(([a, b], i) => { const x = M + (i % 3) * 3.56, y = 13.05 + Math.floor(i / 3) * 1.27, w = i > 4; box(x, y, 3.37, 1.12, w ? K.white : K.soft, w ? { line: K.amber, dash: 'dash', name: `Khung ${a}` } : {}); text(a, x + 0.2, y + 0.13, 2.97, 0.48, { fontSize: w ? 18 : 27, bold: true, valign: 'middle', color: w ? K.amber : K.green }); text(b, x + 0.2, y + 0.68, 3.05, 0.35, { fontSize: 12 }) })
 
 text('Kết luận: MCP giúp thêm dịch vụ mới mà không sửa trợ lý; an toàn của Agent cần đặt ở kiến trúc.', M, 15.72, W, 0.35, { fontSize: 14, bold: true, color: K.deep, align: 'center' })
 pres.writeFile({ fileName: path.join(__dirname, 'poster.pptx') }).then((f) => console.log('Đã ghi', f))

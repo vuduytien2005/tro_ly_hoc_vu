@@ -302,6 +302,14 @@ theo thông tin công khai", không phải dữ liệu thật của sinh viên.
 | Mã SV, lớp | 10 chữ số, 2 số đầu = năm nhập học; lớp `ĐH<khóa><ngành><số>` (nhập học 2024 → `ĐH14QM1`) | Quy trình đăng ký môn học theo tín chỉ (ví dụ `16110620xx`, lớp `ĐH6C1`) |
 | Tân sinh viên | Học phí HK1 2026-2027 tạm thu **9.026.000 đ**, hạn 15/9/2026 | Hướng dẫn nhập học ĐHCQ 2026 (đợt bổ sung) |
 
+**Học phí tạm tính** (bổ sung 23/12/2026, `qlsv_api/services/tuition_estimate.py`, không đổi CSDL): đăng ký lớp của học kỳ chưa có
+dòng `hoc_phi` thì trả số ước tính = tín chỉ đang đăng ký × đơn giá, trạng thái `tam_tinh`, không tính là nợ; có dòng `hoc_phi` thì
+luôn dùng số chính thức. Đơn giá CNPM, HTTT: **506.800–548.100 đ/tín chỉ** (nhóm Công nghệ thông tin, năm học 2025-2026, Quyết định
+2011/QĐ-TĐHHN ngày 03/7/2025 theo [VietJack](https://khoahoc.vietjack.com/tuyen-sinh/1408/hoc-phi-chinh-thuc-dai-hoc-tai-nguyen-va-moi-truong-ha-noi-2026-2027),
+xem 23/12/2026, chưa đối chiếu văn bản gốc; giữ nguyên khoảng vì không rõ mức từng khóa). Ngành 7850101: 475.000 đ (mô phỏng, chưa
+tìm được mức riêng). Mức 2026-2027 (Quyết định 2184/QĐ-TĐHHN ngày 05/5/2026) chưa tìm thấy bản công khai. Học phí các dòng `hoc_phi`
+có sẵn của CNPM/HTTT vẫn là số mô phỏng, không sửa để kịch bản TN3/TN4 không đổi.
+
 **Mô phỏng** (không có văn bản công khai): họ tên, ngày sinh, email, 5 số cuối mã SV; giảng viên, phòng,
 tiết học (đánh số 1–10, giờ từng tiết trường không công bố); lịch thi; điểm; đơn giá **475.000 đ/tín chỉ**
 cho K24 (nằm trong khoảng 435.600–548.100 đ/tín chỉ mà báo chí đưa tin, chưa đối chiếu văn bản gốc).

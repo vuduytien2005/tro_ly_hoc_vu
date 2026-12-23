@@ -8,10 +8,11 @@ Chỉ gồm việc cần chính bạn làm. Xếp theo thứ tự nên làm.
 - [ ] **Quy định khai báo dùng công cụ AI.** Lời cam đoan đã có đoạn khai báo, nhưng các chương hiện vẫn là bản nháp do AI soạn. Hỏi khoa cho phép tới mức nào, viết lại theo lời mình, rồi sửa đoạn khai báo cho đúng thực tế trước khi ký.
 - [ ] Hạn nộp, số bản in, có phải nộp mã nguồn không.
 
-## 2. TN2: chấm tay 30 câu (khi TN2 chạy xong)
+## 2. TN2: chấm tay 30 câu (TN2 đã chạy xong 23/12/2026)
 
 - [ ] Mở file Excel 30 câu, chọn điểm 0, 1 hoặc 2 cho từng câu. Đừng xem điểm của AI giám khảo trước khi chấm.
-- [ ] Báo lại để điền mục 4.3, Tóm tắt, Kết luận, slide 9, poster và tờ tóm tắt.
+- [ ] Báo lại để điền mức khớp với AI giám khảo vào mục 4.3 và Kết luận.
+- [ ] Mở lại các câu nêu mã ở mục 4.3 (Q012, Q091, Q095…) để xác nhận phần phân tích câu sai.
 
 ## 3. TN7: thử với sinh viên
 

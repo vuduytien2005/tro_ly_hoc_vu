@@ -198,10 +198,15 @@ Bộ lọc loại có "Câu hỏi cán bộ". Mở một câu hỏi: hiện câu
 chối" (ngoài phạm vi, cần lý do). Không có nút "Duyệt".
 
 *Bổ sung 23/12/2026 — đơn xin mở lớp* (`components/admin/ClassRequestPanel.tsx`, `lib/classRequests.ts`, có test): câu hỏi gửi
-Phòng Đào tạo có "mở … lớp" + mã học phần (cùng quy tắc với `requested_courses()` ở qlsv_api) thì trong đơn hiện khung liệt kê lớp
+Phòng Đào tạo xin mở lớp hoặc thêm chỗ ("mở … lớp", "thêm chỗ / slot", "tăng chỉ tiêu", "hết chỗ"…) + mã học phần thì trong đơn hiện khung liệt kê lớp
 của môn kèm số chỗ, nút **"Thêm chỗ"** (sửa sĩ số) và **"Mở lớp mới"** (điền sẵn mã lớp kế tiếp), dùng chung form
-`components/admin/SectionDrawer.tsx` với trang Lớp học phần. Mở lớp mới: qlsv tự trả lời đơn còn chờ. Thêm chỗ: soạn sẵn lời nhắn,
-cán bộ bấm "Trả lời". Bấm "Trả lời" khi môn vẫn chưa có chỗ thì cảnh báo và hỏi lại ("Vẫn trả lời"). API không đổi.
+`components/admin/SectionDrawer.tsx` với trang Lớp học phần. Mở lớp mới: qlsv tự trả lời đơn còn chờ có cụm "mở … lớp";
+đơn khác thì soạn sẵn lời nhắn, cán bộ bấm "Trả lời" (thêm chỗ cũng vậy). Bấm "Trả lời" khi môn vẫn chưa có chỗ thì cảnh báo và cho chọn
+**"Thêm 1 chỗ vào … và trả lời"** (thêm chỗ thành công mới gửi lời nhắn) hoặc "Chỉ trả lời, không thêm chỗ". Chỗ thêm không giữ riêng cho
+sinh viên nào. Đơn không có mã học phần thì nhận theo tên môn. API không đổi.
+
+*Bổ sung 23/12/2026 — học phí tạm tính*: trang "Học tập của em" hiện khoảng học phí tạm tính của học kỳ đã đăng ký lớp mà chưa có thông
+báo thu (thẻ riêng, ghi rõ tham khảo); dòng "Em đã đăng ký n lớp" của học kỳ tới kèm luôn số này (`hoc_phi_ky_toi`).
 
 ### Trang "Tri thức" (`/admin/tri-thuc`, bổ sung 25/11/2026)
 Hai thẻ:
