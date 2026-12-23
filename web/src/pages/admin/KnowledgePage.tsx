@@ -9,8 +9,9 @@ import {
   CheckCircle2,
   Info,
   LoaderCircle,
+  Library,
+  Lightbulb,
   Pencil,
-  Search,
   ShieldAlert,
   Trash2,
 } from 'lucide-react'
@@ -21,13 +22,18 @@ import {
   Card,
   Drawer,
   Field,
+  FilterChip,
   PageHeader,
+  SearchBox,
+  StatTile,
+  Switch,
   inputClass,
   primaryButton,
   secondaryButton,
 } from '../../components/admin/ui'
 import { toQuery } from '../../lib/admin'
 import { DEPARTMENTS, REQUEST_STATUS } from '../../lib/adminTypes'
+import { pendingGapCount } from '../../lib/adminOverview'
 import { ApiError, api } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import {
@@ -87,6 +93,8 @@ export default function KnowledgePage() {
         viên lần sau (có trích dẫn "Hỏi đáp cán bộ").
       </p>
 
+      <KnowledgeTiles />
+
       <div role="tablist" className="mb-4 flex gap-1 border-b border-line">
         {(
           [
@@ -130,6 +138,39 @@ export default function KnowledgePage() {
   )
 }
 
+/** Số liệu 30 ngày; cùng khóa truy vấn với hai thẻ bên dưới nên dùng chung dữ liệu đã tải. */
+function KnowledgeTiles() {
+  const gaps = useQuery({
+    queryKey: [...GAPS_KEY, 30],
+    queryFn: () => api<GapList>(`/api/admin/knowledge/gaps${toQuery({ ngay: 30 })}`),
+  })
+  const kb = useQuery({
+    queryKey: KB_KEY,
+    queryFn: () => api<KnowledgeList>('/api/admin/knowledge'),
+  })
+  const pending = gaps.data && pendingGapCount(gaps.data.muc)
+  return (
+    <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <StatTile
+        icon={<Lightbulb size={20} />}
+        label="Lỗ hổng chưa bù (30 ngày)"
+        value={gaps.isError ? null : pending}
+        tone={pending ? 'warn' : 'neutral'}
+      />
+      <StatTile
+        icon={<CheckCircle2 size={20} />}
+        label="Lỗ hổng đã đưa vào kho (30 ngày)"
+        value={gaps.isError ? null : gaps.data && gaps.data.muc.length - (pending ?? 0)}
+      />
+      <StatTile
+        icon={<Library size={20} />}
+        label="Mục trong kho hỏi đáp"
+        value={kb.isError ? null : kb.data?.muc.length}
+      />
+    </div>
+  )
+}
+
 // ----- Lỗ hổng tri thức -------------------------------------------------------------
 function GapsTab({ onDraft }: { onDraft: (d: KnowledgeDraft) => void }) {
   const [days, setDays] = useState(30)
@@ -138,7 +179,11 @@ function GapsTab({ onDraft }: { onDraft: (d: KnowledgeDraft) => void }) {
     queryKey: [...GAPS_KEY, days],
     queryFn: () => api<GapList>(`/api/admin/knowledge/gaps${toQuery({ ngay: days })}`),
   })
-  const items = gaps.data?.muc.filter((m) => !source || m.nguon === source) ?? []
+  const [hideCovered, setHideCovered] = useState(false)
+  const items =
+    gaps.data?.muc.filter(
+      (m) => (!source || m.nguon === source) && !(hideCovered && m.da_vao_kho),
+    ) ?? []
 
   return (
     <>
@@ -158,18 +203,24 @@ function GapsTab({ onDraft }: { onDraft: (d: KnowledgeDraft) => void }) {
         </Field>
         <div className="flex flex-wrap gap-2">
           {(Object.keys(GAP_SOURCES) as GapSource[]).map((key) => (
-            <button
+            <FilterChip
               key={key}
               title={GAP_SOURCES[key].hint}
-              aria-pressed={source === key}
+              label={GAP_SOURCES[key].label}
+              count={gaps.data?.dem[key] ?? '…'}
+              active={source === key}
               onClick={() => setSource((s) => (s === key ? '' : key))}
-              className={`${secondaryButton} ${source === key ? 'border-primary bg-primary/5' : ''}`}
-            >
-              {GAP_SOURCES[key].label}
-              <Badge className={GAP_SOURCES[key].className}>{gaps.data?.dem[key] ?? '…'}</Badge>
-            </button>
+            />
           ))}
         </div>
+        <label className="flex h-10 items-center gap-2 text-sm sm:ml-auto">
+          <Switch
+            checked={hideCovered}
+            onChange={setHideCovered}
+            label="Ẩn lỗ hổng đã có trong kho"
+          />
+          Ẩn mục đã có trong kho
+        </label>
       </Card>
 
       {gaps.data?.nguon_loi.includes('hoi_can_bo') && (
@@ -186,7 +237,9 @@ function GapsTab({ onDraft }: { onDraft: (d: KnowledgeDraft) => void }) {
       {gaps.isPending && <p className="text-sm text-slate-500">Đang tải…</p>}
       {gaps.data && items.length === 0 && (
         <Card className="p-6 text-sm text-slate-500">
-          Không có lỗ hổng nào trong khoảng thời gian này. 🎉
+          {gaps.data.muc.length === 0
+            ? 'Không có lỗ hổng nào trong khoảng thời gian này. 🎉'
+            : 'Không có mục nào khớp bộ lọc.'}
         </Card>
       )}
 
@@ -313,33 +366,24 @@ function KnowledgeTab({ onEdit }: { onEdit: (e: KnowledgeEntry) => void }) {
 
       {all.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <label className="relative min-w-60 flex-1">
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm trong câu hỏi và câu trả lời (gõ không dấu cũng được)"
-              aria-label="Tìm trong kho hỏi đáp"
-              className={`${inputClass} w-full pl-9`}
-            />
-          </label>
-          <select
-            value={department}
-            onChange={(e) => setDepartment(e.target.value)}
-            aria-label="Lọc theo phòng ban"
-            className={inputClass}
-          >
-            <option value="">Mọi phòng ban</option>
-            {Object.entries(DEPARTMENTS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+          <SearchBox
+            value={query}
+            onChange={setQuery}
+            label="Tìm trong kho hỏi đáp"
+            placeholder="Tìm câu hỏi, câu trả lời…"
+          />
+          {Object.entries(DEPARTMENTS).map(([k, v]) => {
+            const n = all.filter((e) => e.phong_ban === k).length
+            return n > 0 || department === k ? (
+              <FilterChip
+                key={k}
+                label={v}
+                count={n}
+                active={department === k}
+                onClick={() => setDepartment((d) => (d === k ? '' : k))}
+              />
+            ) : null
+          })}
           <span className="text-sm text-slate-500">
             {shown.length === all.length
               ? `${all.length} mục`
@@ -355,7 +399,9 @@ function KnowledgeTab({ onEdit }: { onEdit: (e: KnowledgeEntry) => void }) {
         {shown.map((e) => (
           <Card key={e.id} className="p-4">
             <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <span>{DEPARTMENTS[e.phong_ban] ?? e.phong_ban}</span>
+              <Badge className="bg-primary/10 text-primary">
+                {DEPARTMENTS[e.phong_ban] ?? e.phong_ban}
+              </Badge>
               <span>· cập nhật {formatDateTime(e.updated_at)}</span>
               {e.ma_don && <span className="font-mono">· từ câu hỏi {e.ma_don}</span>}
               {e.tin_nhan_id != null && <span>· từ câu trả lời thiếu căn cứ</span>}

@@ -1,33 +1,20 @@
-import {
-  BarChart3,
-  CalendarDays,
-  FileCheck,
-  FileText,
-  GraduationCap,
-  KeyRound,
-  LayoutDashboard,
-  Lightbulb,
-  LogOut,
-  Menu,
-  ScrollText,
-  Search,
-  ShieldCheck,
-  Users,
-  Wrench,
-  X,
-} from 'lucide-react'
+import { KeyRound, LogOut, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { countBadge } from '../lib/admin'
+import { ADMIN_PAGES } from '../lib/adminPages'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { EMBLEM_SRC, SCHOOL_NAME, SCHOOL_SHORT, pageTitle } from '../lib/branding'
 import ChangePasswordDialog from './ChangePasswordDialog'
 import ErrorBoundary from './ErrorBoundary'
 import { PageLoading } from './PageLoading'
 import { useFontScale } from '../lib/presentation'
 import { FontButtons } from './FontButtons'
 import { ThemeButton } from './ThemeButton'
+import { TopBar } from './TopBar'
+import { StatusBanner } from './chat/StatusBanner'
 
 /** Đơn mới chưa xử lý (khóa nằm dưới ['admin','requests'] -> xử lý đơn xong là tự cập nhật). */
 function usePendingRequests(): number | undefined {
@@ -40,19 +27,7 @@ function usePendingRequests(): number | undefined {
   return q.data?.tong
 }
 
-const LINKS = [
-  { to: '/admin/tong-quan', label: 'Tổng quan', icon: LayoutDashboard },
-  { to: '/admin/tai-lieu', label: 'Tài liệu', icon: FileText },
-  { to: '/admin/thu-truy-xuat', label: 'Thử truy xuất', icon: Search },
-  { to: '/admin/mcp', label: 'MCP & quyền', icon: Wrench },
-  { to: '/admin/nhat-ky', label: 'Nhật ký', icon: ScrollText },
-  { to: '/admin/thong-ke', label: 'Thống kê', icon: BarChart3 },
-  { to: '/admin/tai-khoan', label: 'Tài khoản', icon: Users },
-  { to: '/admin/sinh-vien', label: 'Sinh viên (QLSV)', icon: GraduationCap },
-  { to: '/admin/lop-hoc-phan', label: 'Lớp học phần', icon: CalendarDays },
-  { to: '/admin/don-tu', label: 'Đơn từ', icon: FileCheck },
-  { to: '/admin/tri-thuc', label: 'Tri thức', icon: Lightbulb },
-]
+const LINKS = ADMIN_PAGES
 
 export default function AdminLayout() {
   const { user, logout } = useAuth()
@@ -70,15 +45,25 @@ export default function AdminLayout() {
         <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpenOn(null)} />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col bg-navy text-slate-200 transition-transform md:static md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col bg-gradient-to-b from-navy to-[#063d26] text-slate-200 transition-transform md:static md:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center gap-3 px-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-accent">
-            <ShieldCheck size={20} />
+        <div className="flex h-16 items-center gap-3 border-b border-white/10 px-4">
+          <img
+            src={EMBLEM_SRC}
+            alt="Trường Đại học Tài nguyên và Môi trường Hà Nội"
+            className="h-10 w-10 shrink-0 rounded-full bg-[#fff] p-0.5 shadow-md ring-2 ring-white/30"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold leading-tight text-white">Quản trị</p>
+            <p
+              className="truncate text-[11px] leading-tight text-emerald-100/80"
+              title={SCHOOL_NAME}
+            >
+              {SCHOOL_SHORT}
+            </p>
           </div>
-          <span className="flex-1 font-semibold text-white">Quản trị</span>
           <ThemeButton />
           <button
             onClick={() => setOpenOn(null)}
@@ -88,7 +73,7 @@ export default function AdminLayout() {
             <X size={20} />
           </button>
         </div>
-        <nav className="flex-1 space-y-1 px-3">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 pt-3">
           {LINKS.map(({ to, label, icon: Icon }) => {
             const badge = to === '/admin/don-tu' ? countBadge(pendingRequests) : ''
             return (
@@ -97,7 +82,9 @@ export default function AdminLayout() {
                 to={to}
                 className={({ isActive }) =>
                   `flex h-11 items-center gap-3 rounded-[10px] px-3 text-sm hover:bg-white/10 ${
-                    isActive ? 'bg-white/15 font-medium text-white' : ''
+                    isActive
+                      ? 'bg-white/15 font-medium text-white shadow-[inset_3px_0_0_var(--color-accent)]'
+                      : ''
                   }`
                 }
               >
@@ -140,17 +127,14 @@ export default function AdminLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center gap-3 border-b border-line bg-white px-3 md:hidden">
-          <button
-            onClick={() => setOpenOn(location.pathname)}
-            aria-label="Mở menu"
-            className="flex h-11 w-11 items-center justify-center rounded-[10px] hover:bg-page"
-          >
-            <Menu size={22} />
-          </button>
-          <span className="font-semibold text-navy">Quản trị</span>
-        </header>
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        <TopBar
+          title={pageTitle(location.pathname)}
+          userName={user?.ho_ten}
+          userDetail="Quản trị viên"
+          onOpenMenu={() => setOpenOn(location.pathname)}
+        />
+        <StatusBanner audience="admin" />
+        <main className="admin-area min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-6xl px-3 py-6 sm:px-6">
             {/* Phóng chữ khi trình chiếu (dùng chung cỡ chữ với chế độ trình bày ở trang chat) */}
             <div className="-mt-3 mb-2 flex justify-end">

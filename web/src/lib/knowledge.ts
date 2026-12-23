@@ -84,6 +84,7 @@ export const GAP_SOURCES: Record<GapSource, { label: string; hint: string; class
 
 const PERSONAL_PATTERNS: [RegExp, string][] = [
   [/\bSV\d{5}\b/i, 'mã sinh viên'],
+  [/(?<![\d.,])[12]\d{9}(?!\d)/, 'mã sinh viên'], // 10 số, hai số đầu là năm nhập học
   [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/, 'địa chỉ email'],
   [/(?<![\d.,])(?:\+84|0)(?:[\s.-]?\d){8,10}(?!\d)/, 'số điện thoại'],
 ]
@@ -125,8 +126,8 @@ export function gapToDraft(gap: Gap): KnowledgeDraft {
 export function requestToDraft(req: StaffRequest): KnowledgeDraft {
   const content = req.noi_dung as { cau_hoi?: unknown; phong_ban?: unknown }
   return {
-    cau_hoi: String(content.cau_hoi ?? ''),
-    tra_loi: req.ghi_chu_xu_ly ?? '',
+    cau_hoi: req.ban_nhap_kho?.cau_hoi ?? String(content.cau_hoi ?? ''),
+    tra_loi: req.ban_nhap_kho?.tra_loi ?? req.ghi_chu_xu_ly ?? '',
     phong_ban: String(content.phong_ban ?? 'khac'),
     ma_don: req.ma_don,
     tin_nhan_id: null,

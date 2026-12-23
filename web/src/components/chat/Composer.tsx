@@ -95,10 +95,10 @@ export function Composer({
   }
 
   return (
-    <div className="border-t border-line bg-white px-3 pb-3 pt-3 sm:px-6">
+    <div className="border-t border-line bg-gradient-to-b from-white to-page px-3 pb-3 pt-3 sm:px-6">
       <div className="mx-auto max-w-3xl">
         {toolbar}
-        <div className="flex items-end gap-2 rounded-2xl border border-line bg-white p-2 focus-within:border-primary">
+        <div className="flex items-end gap-2 rounded-2xl border border-line bg-white p-2 shadow-sm transition focus-within:border-primary focus-within:shadow-md focus-within:ring-4 focus-within:ring-primary/10">
           <textarea
             ref={ref}
             id={COMPOSER_INPUT_ID}

@@ -12,6 +12,7 @@ import {
   slotNote,
   usesSlot,
   type Section,
+  sectionStats,
 } from './sections'
 
 const SECTION: Section = {
@@ -151,5 +152,17 @@ describe('gợi ý lịch trống', () => {
     expect(slotNote({ ...g, so_sv_trung_lich: 2 }, 4)).toMatch(/^2 sinh viên/)
     expect(slotNote({ ...g, so_sv_co_the_trung: 1 }, 4)).toMatch(/Có thể trùng với 1/)
     expect(slotNote(g, 0)).toMatch(/chưa có sinh viên/)
+  })
+})
+
+describe('sectionStats', () => {
+  it('đếm chỗ và mức đầy', () => {
+    const s = (da_dang_ky: number, si_so_toi_da: number) => ({ da_dang_ky, si_so_toi_da })
+    expect(sectionStats([s(40, 40), s(36, 40), s(0, 50)])).toEqual({
+      total: 3,
+      registered: 76,
+      seats: 130,
+      by: { day: 1, gan_day: 1, con: 1 },
+    })
   })
 })

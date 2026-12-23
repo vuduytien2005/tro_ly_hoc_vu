@@ -4,7 +4,10 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  Armchair,
+  CalendarDays,
   CalendarPlus,
+  CircleAlert,
   Download,
   Info,
   Layers,
@@ -23,7 +26,10 @@ import {
   Card,
   Drawer,
   Field,
+  FilterChip,
   PageHeader,
+  SearchBox,
+  StatTile,
   inputClass,
   primaryButton,
   secondaryButton,
@@ -43,6 +49,7 @@ import {
   patchBody,
   scheduleLocked,
   sectionFormProblem,
+  sectionStats,
   slotNote,
   usesSlot,
   type Course,
@@ -68,11 +75,13 @@ type Tab = 'lop' | 'thieu'
 type Editing = { mode: 'create'; form: SectionForm } | { mode: 'edit'; section: Section }
 type SavedSection = Section & { de_nghi_da_tra_loi?: string[] }
 
-const OCCUPANCY_STYLE = {
-  day: 'bg-err-bg text-err',
-  gan_day: 'bg-warn-bg text-warn',
-  con: 'bg-ok-bg text-ok',
-} as const
+type Level = ReturnType<typeof occupancy>
+
+const OCCUPANCY: Record<Level, { label: string; text: string; bar: string }> = {
+  day: { label: 'Đã đầy', text: 'text-err', bar: 'bg-err' },
+  gan_day: { label: 'Gần đầy', text: 'text-warn', bar: 'bg-warn' },
+  con: { label: 'Còn chỗ', text: 'text-ok', bar: 'bg-primary' },
+}
 
 export default function SectionsPage() {
   const [params, setParams] = useSearchParams()
@@ -151,7 +160,10 @@ export default function SectionsPage() {
 
       {semester &&
         (tab === 'lop' ? (
-          <SectionsTab onEdit={(section) => setEditing({ mode: 'edit', section })} />
+          <SectionsTab
+            missing={missing.data?.tong}
+            onEdit={(section) => setEditing({ mode: 'edit', section })}
+          />
         ) : (
           <MissingTab
             data={missing.data}
@@ -171,7 +183,13 @@ export default function SectionsPage() {
   )
 }
 
-function SectionsTab({ onEdit }: { onEdit: (s: Section) => void }) {
+function SectionsTab({
+  missing,
+  onEdit,
+}: {
+  missing: number | undefined
+  onEdit: (s: Section) => void
+}) {
   const queryClient = useQueryClient()
   const [q, setQ] = useState('')
   const sections = useQuery({
@@ -187,30 +205,71 @@ function SectionsTab({ onEdit }: { onEdit: (s: Section) => void }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
   })
   const [roster, setRoster] = useState<Section | null>(null)
+  const [level, setLevel] = useState<Level | ''>('')
+  // Số liệu toàn học kỳ: cùng khóa với danh sách khi ô tìm trống
+  const everything = useQuery({
+    queryKey: [...KEY, 'list', ''],
+    queryFn: () => api<SectionList>('/api/admin/sections'),
+  })
+  const stats = everything.data && sectionStats(everything.data.lop)
+  const found = sections.data?.lop ?? []
+  const levels = sectionStats(found).by
+  const rows = level ? found.filter((s) => occupancy(s) === level) : found
 
   return (
     <>
       {roster && <RosterDrawer section={roster} onClose={() => setRoster(null)} />}
-      <Card className="mb-4 flex flex-wrap items-end gap-3 p-4">
-        <Field label="Tìm kiếm">
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className={`${inputClass} w-72`}
-            placeholder="Mã lớp, mã / tên học phần, giảng viên"
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile icon={<CalendarDays size={20} />} label="Lớp đang mở" value={stats?.total} />
+        <StatTile
+          icon={<Armchair size={20} />}
+          label="Chỗ đã đăng ký"
+          value={stats && `${stats.registered}/${stats.seats}`}
+        />
+        <StatTile
+          icon={<Users size={20} />}
+          label="Lớp đầy hoặc gần đầy"
+          value={stats && stats.by.day + stats.by.gan_day}
+          tone={stats && stats.by.day + stats.by.gan_day > 0 ? 'warn' : 'neutral'}
+        />
+        <StatTile
+          icon={<CircleAlert size={20} />}
+          label="Môn thiếu lớp"
+          value={missing}
+          tone={missing ? 'err' : 'neutral'}
+        />
+      </div>
+
+      <Card className="mb-4 flex flex-wrap items-center gap-2 p-3">
+        <SearchBox
+          value={q}
+          onChange={setQ}
+          label="Tìm lớp học phần"
+          placeholder="Mã lớp, học phần, giảng viên"
+        />
+        <FilterChip
+          label="Tất cả"
+          count={sections.data ? found.length : '…'}
+          active={level === ''}
+          onClick={() => setLevel('')}
+        />
+        {(Object.keys(OCCUPANCY) as Level[]).map((key) => (
+          <FilterChip
+            key={key}
+            label={OCCUPANCY[key].label}
+            count={sections.data ? levels[key] : '…'}
+            active={level === key}
+            onClick={() => setLevel((v) => (v === key ? '' : key))}
           />
-        </Field>
-        <span className="pb-2 text-sm text-slate-500">
-          {sections.data ? `${sections.data.tong} lớp` : 'Đang tải…'}
-        </span>
+        ))}
         <button
           className={`${secondaryButton} ml-auto`}
-          disabled={!sections.data?.lop.length}
-          title="Xuất các lớp đang hiện (theo ô tìm kiếm) ra CSV, mở được bằng Excel"
+          disabled={rows.length === 0}
+          title="Xuất các lớp đang hiện (theo ô tìm và nút lọc) ra CSV, mở được bằng Excel"
           onClick={() =>
             sections.data &&
             downloadCsv(
-              sectionsToCsv(sections.data.lop),
+              sectionsToCsv(rows),
               sectionsFileName(sections.data.hoc_ky?.ma_hoc_ky ?? 'hoc-ky'),
             )
           }
@@ -240,7 +299,7 @@ function SectionsTab({ onEdit }: { onEdit: (s: Section) => void }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {sections.data?.lop.map((s) => (
+            {rows.map((s) => (
               <tr key={s.ma_lop}>
                 <td className="px-4 py-3 font-mono text-navy">{s.ma_lop}</td>
                 <td className="px-4 py-3">
@@ -255,12 +314,24 @@ function SectionsTab({ onEdit }: { onEdit: (s: Section) => void }) {
                   <button
                     onClick={() => setRoster(s)}
                     title="Xem danh sách sinh viên đã đăng ký"
-                    className="inline-flex items-center gap-1 rounded-full hover:ring-2 hover:ring-primary/30"
+                    className="block w-32 rounded-lg p-1 text-left hover:bg-page"
                   >
-                    <Badge className={OCCUPANCY_STYLE[occupancy(s)]}>
-                      <Users size={12} className="mr-1 inline" />
-                      {s.da_dang_ky}/{s.si_so_toi_da}
-                    </Badge>
+                    <span className="flex items-center justify-between text-xs">
+                      <span className="font-semibold tabular-nums text-navy">
+                        {s.da_dang_ky}/{s.si_so_toi_da}
+                      </span>
+                      <span className={`font-medium ${OCCUPANCY[occupancy(s)].text}`}>
+                        {OCCUPANCY[occupancy(s)].label}
+                      </span>
+                    </span>
+                    <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <span
+                        className={`block h-full rounded-full ${OCCUPANCY[occupancy(s)].bar}`}
+                        style={{
+                          width: `${Math.min(100, (s.da_dang_ky / Math.max(1, s.si_so_toi_da)) * 100)}%`,
+                        }}
+                      />
+                    </span>
                   </button>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -285,10 +356,10 @@ function SectionsTab({ onEdit }: { onEdit: (s: Section) => void }) {
                 </td>
               </tr>
             ))}
-            {sections.data?.lop.length === 0 && (
+            {sections.data && rows.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-6 text-slate-500">
-                  Không có lớp nào khớp tìm kiếm.
+                  Không có lớp nào khớp bộ lọc.
                 </td>
               </tr>
             )}

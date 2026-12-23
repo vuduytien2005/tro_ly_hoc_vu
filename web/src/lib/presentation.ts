@@ -1,7 +1,7 @@
 // Chế độ trình bày (demo trước hội đồng): bật/tắt, cỡ chữ, định dạng một bước trong bảng
 // "Bên trong Agent". Chỉ hiện khi backend bật CHE_DO_TRINH_BAY (/health.che_do_trinh_bay).
 import { useEffect, useRef, useState } from 'react'
-import type { TraceStep } from './types'
+import type { TracePassage, TraceQuestion, TraceResponse, TraceStep } from './types'
 
 const MODE_KEY = 'tlhv_trinh_bay'
 const FONT_KEY = 'tlhv_co_chu'
@@ -85,4 +85,49 @@ export function traceLines(step: TraceStep): TraceLines {
     return line
   })
   return { llm, system }
+}
+
+export interface TraceGroup {
+  /** null = lượt không thuộc câu hỏi nào (dữ liệu cũ / backend chưa gom nhóm). */
+  question: TraceQuestion | null
+  steps: TraceStep[]
+}
+
+/** Gom lượt gọi theo câu hỏi (theo `luot_goi_ids`); lượt mồ côi vào một nhóm đặt đầu. */
+export function groupTrace(res: TraceResponse): TraceGroup[] {
+  const byId = new Map(res.luot_goi.map((s) => [s.id, s]))
+  const used = new Set<number>()
+  const groups: TraceGroup[] = (res.cau_hoi ?? []).map((question) => ({
+    question,
+    steps: question.luot_goi_ids.flatMap((id) => {
+      const step = byId.get(id)
+      if (!step) return []
+      used.add(id)
+      return [step]
+    }),
+  }))
+  const orphans = res.luot_goi.filter((s) => !used.has(s.id))
+  return orphans.length ? [{ question: null, steps: orphans }, ...groups] : groups
+}
+
+/** "Quy chế ĐT (2023) · Điều 12 · Khoản 2 · trang 5" (bỏ phần thiếu). */
+export function passageLabel(p: TracePassage): string {
+  const doc = p.van_ban ? (p.phien_ban ? `${p.van_ban} (${p.phien_ban})` : p.van_ban) : null
+  return [doc, p.dieu, p.khoan, p.trang != null ? `trang ${p.trang}` : null].filter(Boolean).join(' · ')
+}
+
+/** Ghi chú trên thẻ lượt gọi cần xác nhận; `questionId` = câu đang hiện thẻ (lượt có ở hai câu). */
+export function confirmNote(step: TraceStep, questionId: number | null): string | null {
+  const c = step.xac_nhan
+  if (!c) return null
+  if (c.tin_nhan_id != null && c.tin_nhan_id === questionId) {
+    return c.trang_thai === 'da_huy'
+      ? 'Sinh viên bấm Hủy — không gọi MCP server.'
+      : 'Thực thi sau khi sinh viên bấm Xác nhận.'
+  }
+  if (c.tin_nhan_id != null) {
+    return `Tạo thẻ chờ xác nhận → sinh viên đã bấm ${c.trang_thai === 'da_huy' ? 'Hủy' : 'Xác nhận'} ở câu sau.`
+  }
+  if (c.trang_thai === 'het_han') return 'Tạo thẻ chờ xác nhận → thẻ đã hết hạn, không thực thi.'
+  return 'Tạo thẻ chờ xác nhận — chưa thực thi cho đến khi sinh viên bấm Xác nhận.'
 }

@@ -1,6 +1,18 @@
-import { useQuery } from '@tanstack/react-query'
-import { Download, LoaderCircle, Syringe } from 'lucide-react'
-import { useState } from 'react'
+import { useQueries, useQuery } from '@tanstack/react-query'
+import {
+  Ban,
+  CircleCheck,
+  CircleSlash,
+  CircleX,
+  Download,
+  Hourglass,
+  ListFilter,
+  LoaderCircle,
+  ShieldAlert,
+  Syringe,
+  type LucideIcon,
+} from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import {
   Badge,
   Card,
@@ -12,7 +24,14 @@ import {
   secondaryButton,
 } from '../../components/admin/ui'
 import { useFreshIds } from '../../lib/presentation'
-import { formatMs, injectedKeys, rewrittenQuery, toQuery } from '../../lib/admin'
+import {
+  blockedIdentity,
+  formatMs,
+  injectedKeys,
+  rewrittenQuery,
+  toQuery,
+  type BlockedIdentity,
+} from '../../lib/admin'
 import {
   CALL_STATUS,
   type AuditLogDetail,
@@ -26,6 +45,44 @@ import { downloadCsv } from '../../lib/statsCsv'
 
 const PAGE_SIZE = 20
 const AUTO_REFRESH_MS = 3000
+
+const STATUS_ICON: Record<string, LucideIcon> = {
+  thanh_cong: CircleCheck,
+  loi: CircleX,
+  bi_tu_choi: Ban,
+  cho_xac_nhan: Hourglass,
+  da_huy: CircleSlash,
+}
+
+/** Vạch màu đầu hàng: lỗi đỏ, bị từ chối cam, LLM tự điền mã SV vàng (chữ/biểu tượng đi kèm). */
+function rowStripe(status: string, blocked: boolean): string {
+  if (status === 'loi') return 'shadow-[inset_4px_0_0_var(--color-err)]'
+  if (status === 'bi_tu_choi') return 'shadow-[inset_4px_0_0_var(--color-warn)]'
+  if (blocked) return 'shadow-[inset_4px_0_0_var(--color-accent)]'
+  return ''
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const Icon = STATUS_ICON[status]
+  return (
+    <Badge className={CALL_STATUS[status]?.className ?? ''}>
+      {Icon && <Icon size={12} className="mr-1" />}
+      {CALL_STATUS[status]?.label ?? status}
+    </Badge>
+  )
+}
+
+/** LLM tự gửi mã SV / mã khóa -> hệ thống ghi đè (quy tắc bảo mật 1). */
+function BlockedBadge({ items }: { items: BlockedIdentity[] }) {
+  return (
+    <Badge className="bg-accent/20 text-amber-800">
+      <ShieldAlert size={12} className="mr-1" />
+      {items
+        .map((b) => (b.llm === b.actual ? `LLM tự gửi ${b.key}` : `LLM gửi ${b.llm} → ${b.actual}`))
+        .join(' · ')}
+    </Badge>
+  )
+}
 
 function InjectedBadge() {
   return (
@@ -90,6 +147,26 @@ export default function AuditPage() {
     queryKey: ['admin', 'mcp-servers'],
     queryFn: () => api<McpServerItem[]>('/api/admin/mcp-servers'),
   })
+  // Số lượt theo từng trạng thái với bộ lọc hiện tại (trừ ô Trạng thái): mỗi trạng thái một truy
+  // vấn page_size=1, đọc `tong`
+  const { trang_thai: _ignored, ...baseFilters } = filters
+  const statusCounts = useQueries({
+    queries: Object.keys(CALL_STATUS).map((st) => ({
+      queryKey: ['admin', 'audit-count', baseFilters, st],
+      queryFn: () =>
+        api<AuditLogPage>(
+          `/api/admin/audit-logs${toQuery({ ...baseFilters, trang_thai: st, page_size: 1 })}`,
+        ),
+      refetchInterval: autoRefresh ? AUTO_REFRESH_MS : (false as const),
+      placeholderData: (prev: AuditLogPage | undefined) => prev,
+    })),
+  })
+  const counts = Object.fromEntries(
+    Object.keys(CALL_STATUS).map((st, i) => [st, statusCounts[i].data?.tong]),
+  )
+  const allCount = Object.values(counts).every((n) => n !== undefined)
+    ? Object.values(counts).reduce<number>((a, b) => a + (b ?? 0), 0)
+    : undefined
   const toolNames = (servers.data ?? []).flatMap((s) => s.cong_cu.map((t) => t.ten)).sort()
   const totalPages = logs.data ? Math.max(1, Math.ceil(logs.data.tong / PAGE_SIZE)) : 1
 
@@ -115,6 +192,31 @@ export default function AuditPage() {
           {exportNote}
         </p>
       )}
+      <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Số lượt theo trạng thái">
+        <SummaryChip
+          active={filters.trang_thai === ''}
+          onClick={() => set('trang_thai')('')}
+          icon={<ListFilter size={14} />}
+          label="Tất cả"
+          count={allCount}
+          tone="bg-slate-100 text-slate-700"
+        />
+        {Object.entries(CALL_STATUS).map(([st, meta]) => {
+          const Icon = STATUS_ICON[st]
+          return (
+            <SummaryChip
+              key={st}
+              active={filters.trang_thai === st}
+              onClick={() => set('trang_thai')(filters.trang_thai === st ? '' : st)}
+              icon={Icon ? <Icon size={14} /> : null}
+              label={meta.label}
+              count={counts[st]}
+              tone={meta.className}
+            />
+          )
+        })}
+      </div>
+
       <Card className="mb-4 flex flex-wrap items-end gap-3 p-4">
         <Filter label="Từ ngày">
           <input
@@ -187,38 +289,50 @@ export default function AuditPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {logs.data?.luot_goi.map((l) => (
-              <tr
-                key={l.id}
-                onClick={() => setSelected(l.id)}
-                className={`cursor-pointer hover:bg-page ${fresh.has(l.id) ? 'trace-fresh' : ''}`}
-              >
-                <td className="whitespace-nowrap px-4 py-3 text-slate-500">
-                  {formatDateTime(l.created_at)}
-                </td>
-                <td className="px-4 py-3">
-                  <p className="font-medium">{l.nguoi_dung.ho_ten}</p>
-                  <p className="text-xs text-slate-500">
-                    #{l.nguoi_dung.id} · {l.nguoi_dung.email}
-                  </p>
-                </td>
-                <td className="px-4 py-3">
-                  <p className="font-mono text-[13px] text-navy">{l.ten_cong_cu}</p>
-                  <p className="text-xs text-slate-500">{l.mcp_server}</p>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap gap-1">
-                    <Badge className={CALL_STATUS[l.trang_thai]?.className ?? ''}>
-                      {CALL_STATUS[l.trang_thai]?.label ?? l.trang_thai}
-                    </Badge>
-                    {l.da_tiem_ngu_canh && <InjectedBadge />}
-                  </div>
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-500">
-                  {formatMs(l.thoi_gian_ms)}
-                </td>
-              </tr>
-            ))}
+            {logs.data?.luot_goi.map((l) => {
+              const blocked = blockedIdentity(l.tham_so_llm, l.tham_so)
+              return (
+                <tr
+                  key={l.id}
+                  onClick={() => setSelected(l.id)}
+                  className={`cursor-pointer hover:bg-page ${fresh.has(l.id) ? 'trace-fresh' : ''}`}
+                >
+                  <td
+                    className={`whitespace-nowrap px-4 py-3 text-slate-500 ${rowStripe(l.trang_thai, blocked.length > 0)}`}
+                  >
+                    {formatDateTime(l.created_at)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="font-medium">{l.nguoi_dung.ho_ten}</p>
+                    <p className="text-xs text-slate-500">
+                      #{l.nguoi_dung.id} · {l.nguoi_dung.email}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="font-mono text-[13px] text-navy">{l.ten_cong_cu}</p>
+                    <p className="text-xs text-slate-500">{l.mcp_server}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1">
+                      <StatusBadge status={l.trang_thai} />
+                      {blocked.length > 0 ? (
+                        <BlockedBadge items={blocked} />
+                      ) : (
+                        l.da_tiem_ngu_canh && <InjectedBadge />
+                      )}
+                    </div>
+                    {l.ly_do && (l.trang_thai === 'loi' || l.trang_thai === 'bi_tu_choi') && (
+                      <p className="mt-1 max-w-xs truncate text-xs text-slate-500" title={l.ly_do}>
+                        {l.ly_do}
+                      </p>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-500">
+                    {formatMs(l.thoi_gian_ms)}
+                  </td>
+                </tr>
+              )
+            })}
             {logs.data?.luot_goi.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-6 text-slate-500">
@@ -266,6 +380,39 @@ function Filter({ label, children }: { label: string; children: React.ReactNode 
   )
 }
 
+function SummaryChip({
+  active,
+  onClick,
+  icon,
+  label,
+  count,
+  tone,
+}: {
+  active: boolean
+  onClick: () => void
+  icon: ReactNode
+  label: string
+  count: number | undefined
+  tone: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm shadow-sm transition ${
+        active ? 'border-primary ring-2 ring-primary/20' : 'border-line hover:border-primary'
+      } bg-white`}
+    >
+      <span className={`flex h-6 w-6 items-center justify-center rounded-full ${tone}`}>
+        {icon}
+      </span>
+      <span className="text-slate-700">{label}</span>
+      <b className="tabular-nums text-navy">{count ?? '…'}</b>
+    </button>
+  )
+}
+
 function LogDrawer({ id, onClose }: { id: number; onClose: () => void }) {
   const detail = useQuery({
     queryKey: ['admin', 'audit-log', id],
@@ -273,6 +420,7 @@ function LogDrawer({ id, onClose }: { id: number; onClose: () => void }) {
   })
   const d = detail.data
   const injected = d ? injectedKeys(d.tham_so_llm, d.tham_so) : new Set<string>()
+  const blocked = d ? blockedIdentity(d.tham_so_llm, d.tham_so) : []
 
   return (
     <Drawer title={d ? `#${d.id} · ${d.ten_cong_cu}` : `Lượt gọi #${id}`} onClose={onClose}>
@@ -291,9 +439,7 @@ function LogDrawer({ id, onClose }: { id: number; onClose: () => void }) {
             <dd>{d.hoi_thoai_id ?? '— (gọi trực tiếp từ trang Thủ tục)'}</dd>
             <dt className="text-slate-500">Trạng thái</dt>
             <dd className="flex flex-wrap gap-1">
-              <Badge className={CALL_STATUS[d.trang_thai]?.className ?? ''}>
-                {CALL_STATUS[d.trang_thai]?.label ?? d.trang_thai}
-              </Badge>
+              <StatusBadge status={d.trang_thai} />
               {d.da_tiem_ngu_canh && <InjectedBadge />}
             </dd>
             {d.ly_do && (
@@ -312,6 +458,29 @@ function LogDrawer({ id, onClose }: { id: number; onClose: () => void }) {
             )}
           </dl>
 
+          {blocked.length > 0 && (
+            <div className="flex gap-3 rounded-xl border border-accent/40 bg-accent/10 p-3 text-amber-900">
+              <ShieldAlert size={20} className="mt-0.5 shrink-0" />
+              <div>
+                <p className="font-semibold">Đã chặn mô hình AI tự chọn danh tính</p>
+                <ul className="mt-1 space-y-0.5">
+                  {blocked.map((b) => (
+                    <li key={b.key}>
+                      Mô hình gửi{' '}
+                      <code className="font-mono">
+                        {b.key}={b.llm}
+                      </code>{' '}
+                      → hệ thống thực thi với{' '}
+                      <code className="font-mono">
+                        {b.key}={b.actual}
+                      </code>{' '}
+                      (tài khoản đang đăng nhập).
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
           {d.da_tiem_ngu_canh && (
             <p className="rounded-xl bg-accent/15 px-3 py-2 text-amber-900">
               Tham số mô hình AI gửi khác tham số thực thi: hệ thống đã điền/ghi đè{' '}

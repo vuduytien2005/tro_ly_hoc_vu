@@ -1,19 +1,48 @@
-import { X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useLocation } from 'react-router'
+import { adminPageFor } from '../../lib/adminPages'
 import { passwordProblem } from '../../lib/admin'
 import { useEscape } from '../../lib/useEscape'
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+/**
+ * Đầu trang quản trị: ô biểu tượng + tiêu đề + một dòng mô tả (lấy theo đường dẫn từ
+ * lib/adminPages.ts, truyền `description` để thay). `children`: nút thao tác bên phải.
+ */
+export function PageHeader({
+  title,
+  description,
+  children,
+}: {
+  title: string
+  description?: string
+  children?: ReactNode
+}) {
+  const page = adminPageFor(useLocation().pathname)
+  const Icon = page?.icon
+  const text = description ?? page?.description
   return (
     <div className="mb-5 flex flex-wrap items-center gap-3">
-      <h1 className="min-w-[12rem] flex-1 text-xl font-semibold text-navy">{title}</h1>
+      {Icon && (
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-navy to-primary text-[#fff] shadow-sm">
+          <Icon size={22} />
+        </span>
+      )}
+      <div className="min-w-[12rem] flex-1">
+        <h1 className="text-xl font-semibold leading-tight text-navy">{title}</h1>
+        {text && <p className="mt-0.5 text-sm text-slate-500">{text}</p>}
+      </div>
       {children}
     </div>
   )
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-line bg-white ${className}`}>{children}</div>
+  return (
+    <div className={`rounded-2xl border border-line bg-white shadow-sm ${className}`}>
+      {children}
+    </div>
+  )
 }
 
 export function Badge({ className, children }: { className: string; children: ReactNode }) {
@@ -154,5 +183,135 @@ export function PasswordInput({
       />
       {problem && <span className="mt-1 block text-xs text-err">{problem}</span>}
     </Field>
+  )
+}
+
+export type Tone = 'ok' | 'warn' | 'err' | 'neutral'
+
+export const TONE_CLASS: Record<Tone, string> = {
+  ok: 'bg-ok-bg text-ok',
+  warn: 'bg-warn-bg text-warn',
+  err: 'bg-err-bg text-err',
+  neutral: 'bg-slate-100 text-slate-600',
+}
+
+/** Ô số liệu đầu trang: biểu tượng, số, nhãn. `value` undefined = đang tải; null = không lấy được. */
+export function StatTile({
+  icon,
+  label,
+  value,
+  tone = 'ok',
+}: {
+  icon: ReactNode
+  label: string
+  value: number | string | null | undefined
+  tone?: Tone
+}) {
+  return (
+    <Card className="flex items-center gap-3 p-4">
+      <span
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${TONE_CLASS[tone]}`}
+      >
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <p className="text-2xl font-semibold leading-tight tabular-nums text-navy">
+          {value === undefined
+            ? '…'
+            : value === null
+              ? '—'
+              : typeof value === 'number'
+                ? value.toLocaleString('vi-VN')
+                : value}
+        </p>
+        <p className="text-xs text-slate-500">{label}</p>
+      </div>
+    </Card>
+  )
+}
+
+/** Nút lọc bo tròn, có thể kèm số đếm. */
+export function FilterChip({
+  label,
+  count,
+  active,
+  onClick,
+  title,
+}: {
+  label: string
+  count?: number | string
+  active: boolean
+  onClick: () => void
+  title?: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      title={title}
+      className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm ${
+        active
+          ? 'border-primary bg-primary text-white'
+          : 'border-line bg-white hover:border-primary'
+      }`}
+    >
+      {label}
+      {count !== undefined && (
+        <span
+          className={`min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums ${
+            active ? 'bg-white/20' : TONE_CLASS.neutral
+          }`}
+        >
+          {count}
+        </span>
+      )}
+    </button>
+  )
+}
+
+export function SearchBox({
+  value,
+  onChange,
+  label,
+  placeholder,
+  className = 'w-full sm:w-72',
+}: {
+  value: string
+  onChange: (value: string) => void
+  label: string
+  placeholder: string
+  className?: string
+}) {
+  return (
+    <div className={`relative ${className}`}>
+      <Search
+        size={16}
+        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+      />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={label}
+        placeholder={placeholder}
+        className={`${inputClass} w-full pl-9`}
+      />
+    </div>
+  )
+}
+
+/** Vòng tròn chữ cái đầu của TÊN (từ cuối trong họ tên Việt Nam). */
+export function Initial({ name, muted }: { name: string; muted?: boolean }) {
+  const letter = name.trim().split(/\s+/).pop()?.charAt(0).toLocaleUpperCase('vi') || '?'
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+        muted ? TONE_CLASS.neutral : 'bg-primary/10 text-primary'
+      }`}
+    >
+      {letter}
+    </span>
   )
 }

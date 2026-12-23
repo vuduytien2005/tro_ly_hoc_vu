@@ -2,15 +2,27 @@
 // Họ tên, email, khóa do backend lấy từ hệ thống QLSV — quản trị viên chỉ nhập mã sinh viên.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, LoaderCircle, UserPlus } from 'lucide-react'
+import {
+  GraduationCap,
+  KeyRound,
+  LoaderCircle,
+  Lock,
+  ShieldCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import {
   Badge,
   Card,
   Drawer,
   Field,
+  FilterChip,
+  Initial,
   PageHeader,
   PasswordInput,
+  SearchBox,
+  StatTile,
   Switch,
   inputClass,
   primaryButton,
@@ -21,6 +33,7 @@ import { ROLE_LABELS, type Account, type AccountPage } from '../../lib/adminType
 import { ApiError, api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { formatDateTime } from '../../lib/format'
+import { useCounts } from '../../lib/useCounts'
 
 const PAGE_SIZE = 20
 const KEY = ['admin', 'users']
@@ -31,7 +44,7 @@ const errorText = (err: unknown, fallback: string) =>
 export default function AccountsPage() {
   const { user: me } = useAuth()
   const queryClient = useQueryClient()
-  const [filters, setFilters] = useState({ tu_khoa: '', vai_tro: '' })
+  const [filters, setFilters] = useState({ tu_khoa: '', vai_tro: '', dang_hoat_dong: '' })
   const [page, setPage] = useState(1)
   const [creating, setCreating] = useState(false)
   const [resetting, setResetting] = useState<Account | null>(null)
@@ -47,6 +60,8 @@ export default function AccountsPage() {
       api<AccountPage>(`/api/admin/users${toQuery({ ...filters, page, page_size: PAGE_SIZE })}`),
     placeholderData: (prev) => prev,
   })
+  const roles = useCounts(KEY, '/api/admin/users', 'vai_tro', ['', 'sinh_vien', 'admin'])
+  const locked = useCounts(KEY, '/api/admin/users', 'dang_hoat_dong', ['false']).false
   const totalPages = accounts.data ? Math.max(1, Math.ceil(accounts.data.tong / PAGE_SIZE)) : 1
 
   const toggle = useMutation({
@@ -65,29 +80,38 @@ export default function AccountsPage() {
         </button>
       </PageHeader>
 
-      <Card className="mb-4 flex flex-wrap items-end gap-3 p-4">
-        <Field label="Tìm kiếm">
-          <input
-            value={filters.tu_khoa}
-            onChange={(e) => set('tu_khoa')(e.target.value)}
-            className={`${inputClass} w-72`}
-            placeholder="Email, họ tên hoặc mã sinh viên"
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile icon={<Users size={20} />} label="Tài khoản" value={roles['']} />
+        <StatTile icon={<GraduationCap size={20} />} label="Sinh viên" value={roles.sinh_vien} />
+        <StatTile icon={<ShieldCheck size={20} />} label="Quản trị" value={roles.admin} />
+        <StatTile
+          icon={<Lock size={20} />}
+          label="Đang bị khóa"
+          value={locked}
+          tone={locked ? 'err' : 'neutral'}
+        />
+      </div>
+
+      <Card className="mb-4 flex flex-wrap items-center gap-2 p-3">
+        <SearchBox
+          value={filters.tu_khoa}
+          onChange={set('tu_khoa')}
+          label="Tìm tài khoản"
+          placeholder="Email, họ tên hoặc mã sinh viên"
+        />
+        {['', ...Object.keys(ROLE_LABELS)].map((v) => (
+          <FilterChip
+            key={v}
+            label={v ? ROLE_LABELS[v] : 'Mọi vai trò'}
+            active={filters.vai_tro === v}
+            onClick={() => set('vai_tro')(v)}
           />
-        </Field>
-        <Field label="Vai trò">
-          <select
-            value={filters.vai_tro}
-            onChange={(e) => set('vai_tro')(e.target.value)}
-            className={inputClass}
-          >
-            <option value="">Tất cả</option>
-            {Object.entries(ROLE_LABELS).map(([v, label]) => (
-              <option key={v} value={v}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        ))}
+        <FilterChip
+          label="Đang bị khóa"
+          active={filters.dang_hoat_dong === 'false'}
+          onClick={() => set('dang_hoat_dong')(filters.dang_hoat_dong ? '' : 'false')}
+        />
       </Card>
 
       {(error || accounts.isError) && (
@@ -114,12 +138,17 @@ export default function AccountsPage() {
               return (
                 <tr key={a.id} className={a.dang_hoat_dong ? '' : 'bg-slate-50 text-slate-500'}>
                   <td className="px-4 py-3">
-                    <p className="font-medium">
-                      {a.ho_ten} {isMe && <span className="text-xs text-slate-500">(bạn)</span>}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      #{a.id} · {a.email}
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <Initial name={a.ho_ten} muted={!a.dang_hoat_dong} />
+                      <div>
+                        <p className="font-medium">
+                          {a.ho_ten} {isMe && <span className="text-xs text-slate-500">(bạn)</span>}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          #{a.id} · {a.email}
+                        </p>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     {a.ma_sv ? (
@@ -134,7 +163,9 @@ export default function AccountsPage() {
                   <td className="px-4 py-3">
                     <Badge
                       className={
-                        a.vai_tro === 'admin' ? 'bg-navy/10 text-navy' : 'bg-primary/10 text-primary'
+                        a.vai_tro === 'admin'
+                          ? 'bg-navy/10 text-navy'
+                          : 'bg-primary/10 text-primary'
                       }
                     >
                       {ROLE_LABELS[a.vai_tro] ?? a.vai_tro}

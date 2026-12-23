@@ -1,15 +1,15 @@
 @import 'tailwindcss';
 
-/* Bảng màu và font theo docs/08-giao-dien.md */
+/* Bảng màu và font theo docs/08-giao-dien.md — tông xanh lá/trắng theo nhận diện HUNRE (22/12/2026) */
 @theme {
   --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
-  --color-page: #f5f7fb;
-  --color-navy: #0f1f4b;
-  --color-navy-light: #1b2d63;
-  --color-primary: #1d4ed8;
-  --color-primary-dark: #1e40af;
+  --color-page: #f3f8f4;
+  --color-navy: #0b5e3a;
+  --color-navy-light: #127347;
+  --color-primary: #15803d;
+  --color-primary-dark: #166534;
   --color-accent: #f59e0b;
-  --color-line: #e3e8f0;
+  --color-line: #dce9e0;
   --color-ok: #065f46;
   --color-ok-bg: #ecfdf5;
   --color-warn: #9a3412;
@@ -70,7 +70,7 @@ body {
 .prose-chat code {
   @apply rounded bg-page px-1 text-[0.9em];
 }
-.prose-chat a:not(.cite) {
+.prose-chat a:not(.cite):not(.request-link) {
   @apply text-primary underline;
 }
 
@@ -129,11 +129,12 @@ body {
 @media screen {
   html.dark {
     color-scheme: dark;
-    --color-page: #0b1120;
-    --color-line: #273449;
-    --color-white: #141d2f;
-    --color-primary: #2563eb;
-    --color-primary-dark: #1d4ed8;
+    --color-page: #0a1410;
+    --color-line: #22382d;
+    --color-white: #12211a;
+    /* Nền nút, bong bóng chat: đủ đậm cho chữ trắng (5:1); chữ xanh có luật riêng .text-primary */
+    --color-primary: #15803d;
+    --color-primary-dark: #166534;
     --color-ok: #6ee7b7;
     --color-ok-bg: #062a20;
     --color-warn: #fdba74;
@@ -141,7 +142,7 @@ body {
     --color-err: #fca5a5;
     --color-err-bg: #3a1114;
     /* Chữ xám trên nền tối: sáng dần lên (500 ≈ 400 sáng, 800 ≈ 100 sáng) */
-    --color-slate-50: #1b2539;
+    --color-slate-50: #172a20;
     --color-slate-500: oklch(70.4% 0.04 256.788);
     --color-slate-600: oklch(86.9% 0.022 252.894);
     --color-slate-700: oklch(92.9% 0.013 255.508);
@@ -174,7 +175,7 @@ body {
   /* Xanh đậm (navy) vẫn là nền thanh bên; khi làm màu chữ tiêu đề thì đổi sang sáng */
   .dark .text-navy,
   .dark .hover\:text-navy:hover {
-    color: #dbe4f5;
+    color: #d3efdd;
   }
   .dark .bg-navy\/10 {
     background-color: rgb(255 255 255 / 0.08);
@@ -184,13 +185,24 @@ body {
   .dark .text-primary,
   .dark .hover\:text-primary:hover,
   .dark .group:hover .group-hover\:text-primary,
-  .dark .prose-chat a:not(.cite) {
-    color: #7cb0ff;
+  .dark .prose-chat a:not(.cite):not(.request-link) {
+    color: #6ee7a0;
+  }
+
+  /* Ô môn học ở thời khóa biểu: nền tối, giữ viền trái theo màu từng lớp */
+  .dark .class-cell {
+    background-color: #1f3a2d;
+    color: #e3f5ea;
+  }
+
+  /* Chữ vàng đậm trên nền vàng nhạt (nhãn tham số ẩn, đã tiêm ngữ cảnh) */
+  .dark .bg-accent\/20.text-amber-800 {
+    color: #fcd34d;
   }
 
   /* bg-slate-100 dùng cho nhãn trạng thái, thanh tiến độ (slate-100 giữ sáng vì chữ trên nền tối dùng nó) */
   .dark .bg-slate-100 {
-    background-color: #1f2a40;
+    background-color: #1b3026;
   }
 
   .dark .trace-fresh {
@@ -206,4 +218,48 @@ body {
   to {
     box-shadow: 0 0 0 0 rgb(245 158 11 / 0);
   }
+}
+
+/* Sơ đồ luồng (chế độ trình bày): cạnh đang chạy có nét đứt chạy; tắt khi giảm chuyển động */
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flow-active {
+    animation: flow-dash 0.6s linear infinite;
+  }
+}
+
+/* Nền trang đăng nhập: xanh lá nhạt + hai vầng sáng + lưới chấm mờ (22/12/2026) */
+.login-bg {
+  background-color: var(--color-page);
+  background-image:
+    radial-gradient(circle at 12% 18%, rgb(21 128 61 / 0.16), transparent 42%),
+    radial-gradient(circle at 88% 85%, rgb(245 158 11 / 0.12), transparent 40%),
+    radial-gradient(rgb(11 94 58 / 0.09) 1px, transparent 1px);
+  background-size:
+    auto,
+    auto,
+    22px 22px;
+}
+
+/* Cột giới thiệu trang đăng nhập: lưới chấm trắng mờ, nhạt dần xuống dưới */
+.login-dots {
+  background-image: radial-gradient(rgb(255 255 255 / 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(to bottom, black, transparent 75%);
+}
+
+/* Bảng trong trang quản trị (22/12/2026): tiêu đề cột đậm hơn, rê chuột sáng hàng */
+.admin-area thead th {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.admin-area tbody tr {
+  transition: background-color 120ms;
+}
+.admin-area tbody tr:hover {
+  background-color: var(--color-page);
 }

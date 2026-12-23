@@ -16,16 +16,24 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Card, PageHeader } from '../../components/admin/ui'
+import { Card } from '../../components/admin/ui'
 import { OVERDUE_DAYS, formatPercent } from '../../lib/admin'
 import {
   OPEN_REQUEST_STATUSES,
+  greeting,
   lastDaysRange,
+  longDate,
   overdueSummary,
   pendingGapCount,
   serverRows,
+  systemProblems,
+  taskTone,
   type ServerState,
+  type TaskTone,
 } from '../../lib/adminOverview'
+import { ADMIN_PAGES } from '../../lib/adminPages'
+import { useAuth } from '../../lib/auth'
+import { EMBLEM_SRC, SCHOOL_NAME } from '../../lib/branding'
 import type { Stats, StaffRequestPage } from '../../lib/adminTypes'
 import { api } from '../../lib/api'
 import type { AttentionList } from '../../lib/attention'
@@ -35,6 +43,21 @@ import { modelUsage } from '../../lib/safety'
 import type { MissingList } from '../../lib/sections'
 
 const DAYS = 7
+/** Trang hay dùng khi demo / vận hành hằng ngày. */
+const QUICK_LINKS = [
+  '/admin/tai-lieu',
+  '/admin/thu-truy-xuat',
+  '/admin/nhat-ky',
+  '/admin/thong-ke',
+  '/admin/tri-thuc',
+]
+
+const TONE_STYLE: Record<TaskTone, { stripe: string; chip: string; note?: string }> = {
+  calm: { stripe: 'bg-ok/60', chip: 'bg-ok-bg text-ok', note: 'Không có việc' },
+  todo: { stripe: 'bg-warn', chip: 'bg-warn-bg text-warn', note: 'Cần xử lý' },
+  urgent: { stripe: 'bg-err', chip: 'bg-err-bg text-err', note: 'Gấp' },
+  unknown: { stripe: 'bg-line', chip: 'bg-slate-100 text-slate-500' },
+}
 
 /** Trang đầu của quản trị viên: việc cần xử lý + tình trạng hệ thống + số liệu 7 ngày. */
 export default function OverviewPage() {
@@ -87,14 +110,76 @@ export default function OverviewPage() {
     retry: false,
   })
 
+  const { user } = useAuth()
   const s = stats.data
+  const llmOk = !!health.data && health.data.llm_da_cau_hinh && health.data.llm_co_khoa !== false
+  const problems = health.data ? systemProblems(serverRows(health.data.mcp_server), llmOk) : null
+  const gapCount = gaps.data ? pendingGapCount(gaps.data.muc) : undefined
+  const taskValues = [
+    requests.data?.tong,
+    overdue?.count,
+    attention.data?.tong,
+    missingSections.data?.tong,
+    gapCount,
+  ]
+  const totalTasks = taskValues.every((v) => v !== undefined)
+    ? taskValues.reduce<number>((a, b) => a + (b ?? 0), 0)
+    : null
   const usage = s
     ? modelUsage(s.an_toan.cau_tra_loi_theo_mo_hinh ?? {}, s.an_toan.mo_hinh_du_phong)
     : null
 
   return (
     <div>
-      <PageHeader title="Tổng quan" />
+      {/* Dải chào */}
+      <div className="relative mb-6 overflow-hidden rounded-2xl bg-gradient-to-br from-navy via-navy to-primary p-5 text-white shadow-md">
+        <img
+          src={EMBLEM_SRC}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-10 -top-10 h-52 w-52 opacity-10"
+        />
+        <div className="relative">
+          <p className="text-sm text-emerald-50/80">{longDate()}</p>
+          <h1 className="mt-0.5 text-2xl font-semibold">
+            {greeting()}
+            {user?.ho_ten ? `, ${user.ho_ten}` : ''}
+          </h1>
+          <p className="mt-1 text-sm text-emerald-50/85">
+            {SCHOOL_NAME} · Trang quản trị Trợ lý học vụ
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2 text-sm">
+            <span className="rounded-full bg-white/15 px-3 py-1">
+              {totalTasks === null ? (
+                'Đang đếm việc cần xử lý…'
+              ) : totalTasks === 0 ? (
+                'Không còn việc nào cần xử lý'
+              ) : (
+                <>
+                  <b className="tabular-nums">{totalTasks}</b> việc cần xử lý
+                </>
+              )}
+            </span>
+            {problems !== null && (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 ${
+                  problems === 0 ? 'bg-white/15' : 'bg-err text-[#fff]'
+                }`}
+              >
+                {problems === 0 ? <CircleCheck size={14} /> : <CircleAlert size={14} />}
+                {problems === 0
+                  ? 'Hệ thống hoạt động bình thường'
+                  : `${problems} thành phần đang gián đoạn`}
+              </span>
+            )}
+            {health.data === null && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-err px-3 py-1 text-[#fff]">
+                <CircleAlert size={14} /> Không gọi được máy chủ trợ lý
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
 
       <h2 className="mb-2 text-sm font-medium text-slate-500">Việc cần xử lý</h2>
       <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
@@ -103,6 +188,7 @@ export default function OverviewPage() {
           icon={<FileCheck size={20} />}
           label="Đơn mới chưa xử lý"
           value={requests.data?.tong}
+          tone={taskTone(requests.data?.tong)}
           failed={requests.isError}
           hint="Đơn sinh viên vừa gửi, chưa có cán bộ nhận"
         />
@@ -111,6 +197,7 @@ export default function OverviewPage() {
           icon={<Clock size={20} />}
           label={`Đơn chờ quá ${OVERDUE_DAYS} ngày`}
           value={overdue?.count}
+          tone={taskTone(overdue?.count, true)}
           atLeast={overdue?.partial}
           failed={open.isError}
           hint="Mới tạo, đang xử lý hoặc đã duyệt nhưng chưa hoàn tất"
@@ -120,6 +207,7 @@ export default function OverviewPage() {
           icon={<GraduationCap size={20} />}
           label="Sinh viên cần chú ý"
           value={attention.data?.tong}
+          tone={taskTone(attention.data?.tong)}
           failed={attention.isError}
           hint="Cảnh báo học vụ, nợ học phí, thiếu điều kiện tốt nghiệp"
         />
@@ -128,6 +216,7 @@ export default function OverviewPage() {
           icon={<CalendarDays size={20} />}
           label="Môn thiếu lớp"
           value={missingSections.data?.tong}
+          tone={taskTone(missingSections.data?.tong)}
           failed={missingSections.isError}
           hint={
             missingSections.data && !missingSections.data.hoc_ky
@@ -139,10 +228,29 @@ export default function OverviewPage() {
           to="/admin/tri-thuc"
           icon={<Lightbulb size={20} />}
           label="Lỗ hổng tri thức"
-          value={gaps.data ? pendingGapCount(gaps.data.muc) : undefined}
+          value={gapCount}
+          tone={taskTone(gapCount)}
           failed={gaps.isError}
           hint={`${DAYS} ngày qua: câu trả lời thiếu căn cứ, bị chê… chưa vào kho`}
         />
+      </div>
+
+      <h2 className="mb-2 text-sm font-medium text-slate-500">Lối tắt</h2>
+      <div className="mb-6 flex flex-wrap gap-2">
+        {QUICK_LINKS.map((to) => {
+          const page = ADMIN_PAGES.find((p) => p.to === to)!
+          const Icon = page.icon
+          return (
+            <Link
+              key={to}
+              to={to}
+              title={page.description}
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium text-slate-700 shadow-sm hover:border-primary hover:text-primary"
+            >
+              <Icon size={16} className="text-primary" /> {page.label}
+            </Link>
+          )
+        })}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[2fr_3fr]">
@@ -242,6 +350,7 @@ function TaskTile({
   icon,
   label,
   value,
+  tone,
   atLeast = false,
   failed,
   hint,
@@ -250,21 +359,35 @@ function TaskTile({
   icon: ReactNode
   label: string
   value: number | undefined
+  tone: TaskTone
   /** Chưa đếm hết (quá nhiều đơn) -> hiện "≥ N" */
   atLeast?: boolean
   failed: boolean
   hint: string
 }) {
   const shown = failed ? '—' : value === undefined ? '…' : `${atLeast ? '≥ ' : ''}${value}`
+  const style = TONE_STYLE[failed ? 'unknown' : tone]
   return (
     <Link
       to={to}
-      className="group flex items-start gap-3 rounded-2xl border border-line bg-white p-4 hover:border-primary"
+      className="group relative flex items-start gap-3 overflow-hidden rounded-2xl border border-line bg-white p-4 pl-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
     >
-      <span className="mt-0.5 text-primary">{icon}</span>
+      <span className={`absolute inset-y-0 left-0 w-1.5 ${style.stripe}`} aria-hidden="true" />
+      <span
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${style.chip}`}
+      >
+        {icon}
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm text-slate-500">{label}</span>
-        <span className="block text-2xl font-semibold tabular-nums text-navy">{shown}</span>
+        <span className="flex items-center gap-2">
+          <span className="text-2xl font-semibold tabular-nums text-navy">{shown}</span>
+          {!failed && style.note && (
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${style.chip}`}>
+              {style.note}
+            </span>
+          )}
+        </span>
         <span className="block text-xs text-slate-400">
           {failed ? 'Chưa tải được, thử tải lại trang' : hint}
         </span>
@@ -286,9 +409,11 @@ function Figure({
   hint: string
 }) {
   return (
-    <div className="rounded-xl border border-line p-3">
+    <div className="rounded-xl border border-line bg-page/50 p-3">
       <p className="flex items-center gap-2 text-sm text-slate-500">
-        <span className="text-primary">{icon}</span>
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ok-bg text-primary">
+          {icon}
+        </span>
         {label}
       </p>
       <p className="mt-1 text-xl font-semibold tabular-nums text-navy">{value}</p>

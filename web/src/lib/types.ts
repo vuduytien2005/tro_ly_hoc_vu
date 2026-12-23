@@ -91,7 +91,7 @@ export type AgentEvent =
   | { event: 'token'; data: { text: string } }
   /** Đoạn chữ vừa truyền là JSON (mô hình viết lời gọi công cụ thành chữ) -> xóa, chờ phần sau */
   | { event: 'reset_text'; data: Record<string, never> }
-  | { event: 'tool_start'; data: { ten: string; nhan: string } }
+  | { event: 'tool_start'; data: { ten: string; nhan: string; server?: string } }
   | { event: 'tool_end'; data: { ten: string; trang_thai: string } }
   | { event: 'citations'; data: Citation[] }
   | { event: 'verifying'; data: Record<string, never> }
@@ -147,10 +147,60 @@ export interface TraceStep {
   thoi_gian_ms: number | null
   /** search_regulations: câu hệ thống đã viết lại để tra cứu (null = tìm bằng câu LLM gửi). */
   cau_hoi_tra_cuu?: string | null
+  /** Claim token OAuth đã cấp cho lượt này (không có chuỗi token); null = server không được gọi. */
+  token?: TraceToken | null
+  /** search_regulations: các đoạn tìm được (chỉ tóm tắt); null = không phải tra cứu. */
+  doan?: TracePassage[] | null
+  /** Công cụ cần xác nhận: trạng thái thẻ + tin "Xác nhận:"/"Hủy:" (null = chưa bấm). Lượt này
+   *  có mặt ở CẢ câu gốc (chờ) và câu của tin đó (thực thi / hủy). */
+  xac_nhan?: { trang_thai: string; tin_nhan_id: number | null } | null
+}
+
+export interface TraceToken {
+  che_do: 'oauth' | 'token'
+  aud: string | null
+  scope: string | null
+  sub: string | null
+  song_giay: number | null
+}
+
+export interface TracePassage {
+  so: number | null
+  van_ban: string | null
+  phien_ban: string | null
+  loai: string | null
+  dieu: string | null
+  khoan: string | null
+  trang: number | null
+  boc_tai_lieu: boolean
+}
+
+export interface ToolsOffered {
+  dua: { ten: string; server: string; tham_so_an: string[] }[]
+  bi_loai: { ten: string; server: string; ly_do: 'tat' | 'khong_cung_cap' | string }[]
+}
+
+export interface TraceQuestion {
+  tin_nhan_id: number
+  noi_dung: string
+  thoi_diem: string
+  /** null = tin cũ (trước nâng cấp 17). */
+  cong_cu_dua_llm: ToolsOffered | null
+  luot_goi_ids: number[]
+  tra_loi: {
+    tin_nhan_id: number
+    thoi_gian_ms: number | null
+    so_token_vao: number | null
+    so_token_ra: number | null
+    mo_hinh: string | null
+    kiem_chung: Verification | null
+  } | null
 }
 
 export interface TraceResponse {
   luot_goi: TraceStep[]
+  /** Gom theo câu hỏi sinh viên (thiếu ở backend cũ). */
+  cau_hoi?: TraceQuestion[]
 }
 
 // ---- Nhắc việc (/api/my/reminders) ----

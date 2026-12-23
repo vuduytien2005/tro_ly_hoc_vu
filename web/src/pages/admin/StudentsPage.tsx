@@ -11,8 +11,11 @@ import {
   Card,
   Drawer,
   Field,
+  FilterChip,
+  Initial,
   PageHeader,
   PasswordInput,
+  SearchBox,
   inputClass,
   primaryButton,
   secondaryButton,
@@ -31,6 +34,7 @@ import {
 import { ApiError, api } from '../../lib/api'
 import { oldCohortWarning } from '../../lib/cohort'
 import { formatDate } from '../../lib/format'
+import { useCounts } from '../../lib/useCounts'
 
 const PAGE_SIZE = 20
 const KEY = ['admin', 'students']
@@ -56,6 +60,10 @@ export default function StudentsPage() {
       api<StudentPage>(`/api/admin/students${toQuery({ ...filters, page, page_size: PAGE_SIZE })}`),
     placeholderData: (prev) => prev,
   })
+  const counts = useCounts(KEY, '/api/admin/students', 'trang_thai', [
+    '',
+    ...Object.keys(STUDENT_STATUS),
+  ])
   const totalPages = students.data ? Math.max(1, Math.ceil(students.data.tong / PAGE_SIZE)) : 1
 
   return (
@@ -68,35 +76,28 @@ export default function StudentsPage() {
 
       <p className="mb-4 flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2 text-sm text-slate-600">
         <Info size={16} className="mt-0.5 shrink-0 text-primary" />
-        Trang này mô phỏng phần mềm của phòng đào tạo: dữ liệu ghi vào hệ thống QLSV (nguồn dữ
-        liệu gốc), không phải vào trợ lý. Sinh viên mới chưa có điểm và lịch học.
+        Trang này mô phỏng phần mềm của phòng đào tạo: dữ liệu ghi vào hệ thống QLSV (nguồn dữ liệu
+        gốc), không phải vào trợ lý. Sinh viên mới chưa có điểm và lịch học.
       </p>
 
       <AttentionPanel onPick={(maSv) => set('q')(maSv)} />
 
-      <Card className="mb-4 flex flex-wrap items-end gap-3 p-4">
-        <Field label="Tìm kiếm">
-          <input
-            value={filters.q}
-            onChange={(e) => set('q')(e.target.value)}
-            className={`${inputClass} w-72`}
-            placeholder="Mã SV, họ tên, email hoặc lớp"
+      <Card className="mb-4 flex flex-wrap items-center gap-2 p-3">
+        <SearchBox
+          value={filters.q}
+          onChange={set('q')}
+          label="Tìm sinh viên"
+          placeholder="Mã SV, họ tên, email hoặc lớp"
+        />
+        {['', ...Object.keys(STUDENT_STATUS)].map((v) => (
+          <FilterChip
+            key={v}
+            label={v ? STUDENT_STATUS[v].label : 'Tất cả'}
+            count={counts[v] ?? '…'}
+            active={filters.trang_thai === v}
+            onClick={() => set('trang_thai')(v)}
           />
-        </Field>
-        <Field label="Trạng thái">
-          <select
-            value={filters.trang_thai}
-            onChange={(e) => set('trang_thai')(e.target.value)}
-            className={inputClass}
-          >
-            <option value="">Tất cả</option>
-            {Object.entries(STUDENT_STATUS).map(([v, s]) => (
-              <option key={v} value={v}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        ))}
       </Card>
 
       {students.isError && (
@@ -121,10 +122,15 @@ export default function StudentsPage() {
             {students.data?.sinh_vien.map((s) => (
               <tr key={s.ma_sv}>
                 <td className="px-4 py-3">
-                  <p className="font-medium">{s.ho_ten}</p>
-                  <p className="text-xs text-slate-500">
-                    <span className="font-mono text-navy">{s.ma_sv}</span> · {s.email}
-                  </p>
+                  <div className="flex items-center gap-3">
+                    <Initial name={s.ho_ten} muted={s.trang_thai !== 'dang_hoc'} />
+                    <div>
+                      <p className="font-medium">{s.ho_ten}</p>
+                      <p className="text-xs text-slate-500">
+                        <span className="font-mono text-navy">{s.ma_sv}</span> · {s.email}
+                      </p>
+                    </div>
+                  </div>
                 </td>
                 <td className="px-4 py-3">
                   <p>{s.lop}</p>
@@ -237,7 +243,8 @@ function StudentDrawer({ editing, onClose }: { editing: Editing; onClose: () => 
   const [maSv, setMaSv] = useState('')
   const [grant, setGrant] = useState(true)
   const [password, setPassword] = useState('')
-  const set = (key: keyof StudentFields) => (value: string) => setForm((f) => ({ ...f, [key]: value }))
+  const set = (key: keyof StudentFields) => (value: string) =>
+    setForm((f) => ({ ...f, [key]: value }))
 
   const programs = useQuery({
     queryKey: ['admin', 'programs'],

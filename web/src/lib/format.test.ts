@@ -37,6 +37,12 @@ describe('linkCitations', () => {
     expect(linkCitations('Theo [1]', null)).toBe('Theo [1]')
   })
 
+  it('tách trích dẫn gộp [1, 2]', () => {
+    expect(linkCitations('Phải học lại [1, 2].', [cite(1), cite(2)])).toBe(
+      'Phải học lại [\\[1\\]](#cite-1)[\\[2\\]](#cite-2).',
+    )
+  })
+
   it('đọc lại số trích dẫn từ href', () => {
     expect(citationNumber('#cite-12')).toBe(12)
     expect(citationNumber('https://a.b')).toBeNull()

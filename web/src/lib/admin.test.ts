@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  blockedIdentity,
   parseCohort,
   rewrittenQuery,
   countBadge,
@@ -14,6 +15,7 @@ import {
   waitingAge,
   reviewBadge,
   toQuery,
+  requestSteps,
 } from './admin'
 
 describe('cohortRange', () => {
@@ -131,7 +133,9 @@ describe('replyTemplates / insertTemplate', () => {
 
 describe('rewrittenQuery', () => {
   it('lấy câu viết lại từ kết quả search_regulations', () => {
-    expect(rewrittenQuery({ doan: [], cau_hoi_tra_cuu: 'học phần không đạt' })).toBe('học phần không đạt')
+    expect(rewrittenQuery({ doan: [], cau_hoi_tra_cuu: 'học phần không đạt' })).toBe(
+      'học phần không đạt',
+    )
   })
   it('null khi không có, rỗng hoặc sai kiểu', () => {
     expect(rewrittenQuery({ doan: [] })).toBeNull()
@@ -152,5 +156,46 @@ describe('parseCohort', () => {
   it('sai định dạng -> undefined', () => {
     expect(parseCohort('abc')).toBeUndefined()
     expect(parseCohort('K222')).toBeUndefined()
+  })
+})
+
+describe('blockedIdentity', () => {
+  it('LLM tự gửi mã SV khác -> ghi nhận giá trị gửi và giá trị thực thi', () => {
+    expect(
+      blockedIdentity({ ma_sv: 'SV22002', hoc_ky: 'HK1' }, { ma_sv: 'SV22001', hoc_ky: 'HK1' }),
+    ).toEqual([{ key: 'ma_sv', llm: 'SV22002', actual: 'SV22001' }])
+  })
+
+  it('không gửi khóa định danh, hoặc không có tham_so_llm -> rỗng', () => {
+    expect(blockedIdentity({ hoc_ky: 'HK1' }, { ma_sv: 'SV22001', hoc_ky: 'HK1' })).toEqual([])
+    expect(blockedIdentity(null, { ma_sv: 'SV22001' })).toEqual([])
+    expect(blockedIdentity({ ma_sv: null }, { ma_sv: 'SV22001' })).toEqual([])
+  })
+
+  it('cả ma_khoa', () => {
+    expect(blockedIdentity({ ma_khoa: 'K20' }, { ma_khoa: 'K22' })).toEqual([
+      { key: 'ma_khoa', llm: 'K20', actual: 'K22' },
+    ])
+  })
+})
+
+describe('requestSteps', () => {
+  const show = (status: string, loai: string) =>
+    requestSteps(status, loai).map((s) => `${s.status}:${s.state}`)
+  it('đơn thường qua bước duyệt, câu hỏi thì không', () => {
+    expect(show('da_duyet', 'bao_luu')).toEqual([
+      'moi_tao:done',
+      'dang_xu_ly:done',
+      'da_duyet:current',
+      'hoan_tat:todo',
+    ])
+    expect(show('hoan_tat', 'hoi_dap')).toEqual([
+      'moi_tao:done',
+      'dang_xu_ly:done',
+      'hoan_tat:done',
+    ])
+  })
+  it('đơn bị từ chối dừng ở bước từ chối', () => {
+    expect(show('tu_choi', 'phuc_khao')).toEqual(['moi_tao:done', 'tu_choi:rejected'])
   })
 })

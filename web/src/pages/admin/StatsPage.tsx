@@ -14,11 +14,12 @@ import {
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
+  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -40,13 +41,57 @@ import {
   modelUsage,
 } from '../../lib/safety'
 
-const PRIMARY = '#1D4ED8'
-const ERROR = '#B91C1C'
-/** Màu lưới / chữ trục biểu đồ theo giao diện sáng / tối (Recharts nhận màu cụ thể). */
+/**
+ * Màu biểu đồ theo giao diện sáng / tối (Recharts nhận màu cụ thể). Cặp "số lượt" / "lỗi" xanh lá –
+ * cam đất đã chạy bộ kiểm tra bảng màu (dataviz validate_palette, 22/12/2026): đạt ở mức cảnh báo
+ * về mù màu (ΔE 7,0 sáng / 7,6 tối) -> bắt buộc có chú giải + số ghi trực tiếp trên cột lỗi.
+ * Cặp xanh – đỏ cũ không đạt (ΔE 4,2).
+ */
 const CHART = {
-  light: { grid: '#E3E8F0', tick: '#64748B' },
-  dark: { grid: '#273449', tick: '#94A3B8' },
+  light: {
+    grid: '#DCE9E0',
+    tick: '#586880',
+    primary: '#15803D',
+    error: '#C2410C',
+    surface: '#FFFFFF',
+    text: '#1E293B',
+  },
+  dark: {
+    grid: '#22382D',
+    tick: '#A3B8AD',
+    primary: '#22A34A',
+    error: '#EA6A1C',
+    surface: '#12211A',
+    text: '#E2F2E8',
+  },
 } as const
+
+type ChartColors = (typeof CHART)['light'] | (typeof CHART)['dark']
+
+/** Khung tooltip Recharts theo giao diện. */
+function tooltipStyle(c: ChartColors) {
+  return {
+    contentStyle: {
+      background: c.surface,
+      border: `1px solid ${c.grid}`,
+      borderRadius: 12,
+      boxShadow: '0 4px 12px rgb(0 0 0 / 0.08)',
+      fontSize: 13,
+      color: c.text,
+    },
+    labelStyle: { color: c.text, fontWeight: 600 },
+    cursor: { stroke: c.grid, fill: c.grid, fillOpacity: 0.4 },
+  }
+}
+
+function LegendItem({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} aria-hidden="true" />
+      {label}
+    </span>
+  )
+}
 
 export default function StatsPage() {
   const [range, setRange] = useState({ tu: '', den: '' })
@@ -125,10 +170,25 @@ export default function StatsPage() {
 
           <div className="grid gap-5 xl:grid-cols-2">
             <Card className="p-4">
-              <h2 className="mb-3 font-semibold text-navy">Câu hỏi theo ngày</h2>
+              <div className="mb-3 flex items-baseline gap-2">
+                <h2 className="flex-1 font-semibold text-navy">Câu hỏi theo ngày</h2>
+                <span className="text-xs text-slate-500">
+                  Cao nhất:{' '}
+                  <b className="tabular-nums text-navy">
+                    {Math.max(0, ...s.theo_ngay.map((d) => d.so_cau_hoi))}
+                  </b>{' '}
+                  câu/ngày
+                </span>
+              </div>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={s.theo_ngay} margin={{ left: -20, right: 8 }}>
+                  <AreaChart data={s.theo_ngay} margin={{ left: -20, right: 8, top: 8 }}>
+                    <defs>
+                      <linearGradient id="questions-fill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={chart.primary} stopOpacity={0.28} />
+                        <stop offset="100%" stopColor={chart.primary} stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
                     <CartesianGrid stroke={chart.grid} vertical={false} />
                     <XAxis
                       dataKey="ngay"
@@ -138,23 +198,34 @@ export default function StatsPage() {
                     />
                     <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: chart.tick }} />
                     <Tooltip
+                      {...tooltipStyle(chart)}
                       labelFormatter={(v) => formatDate(String(v))}
                       formatter={(v) => [v, 'Câu hỏi']}
                     />
-                    <Line
+                    <Area
                       type="monotone"
                       dataKey="so_cau_hoi"
-                      stroke={PRIMARY}
+                      stroke={chart.primary}
                       strokeWidth={2}
+                      fill="url(#questions-fill)"
                       dot={false}
+                      activeDot={{ r: 5, strokeWidth: 2, stroke: chart.surface }}
                     />
-                  </LineChart>
+                  </AreaChart>
                 </ResponsiveContainer>
               </div>
             </Card>
 
             <Card className="p-4">
-              <h2 className="mb-3 font-semibold text-navy">Công cụ dùng nhiều</h2>
+              <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <h2 className="flex-1 font-semibold text-navy">Công cụ dùng nhiều</h2>
+                {s.top_cong_cu.length > 0 && (
+                  <span className="flex gap-3 text-xs text-slate-600">
+                    <LegendItem color={chart.primary} label="Số lượt" />
+                    <LegendItem color={chart.error} label="Lỗi / từ chối" />
+                  </span>
+                )}
+              </div>
               {s.top_cong_cu.length === 0 ? (
                 <p className="text-sm text-slate-500">Chưa có lượt gọi công cụ trong khoảng này.</p>
               ) : (
@@ -163,7 +234,8 @@ export default function StatsPage() {
                     <BarChart
                       data={s.top_cong_cu}
                       layout="vertical"
-                      margin={{ left: 10, right: 16 }}
+                      margin={{ left: 10, right: 28 }}
+                      barGap={2}
                     >
                       <CartesianGrid stroke={chart.grid} horizontal={false} />
                       <XAxis
@@ -178,10 +250,38 @@ export default function StatsPage() {
                         tick={{ fontSize: 12, fill: chart.tick }}
                       />
                       <Tooltip
-                        formatter={(v, name) => [v, name === 'so_loi' ? 'Lỗi/từ chối' : 'Số lượt']}
+                        {...tooltipStyle(chart)}
+                        formatter={(v, name) => [
+                          v,
+                          name === 'so_loi' ? 'Lỗi / từ chối' : 'Số lượt',
+                        ]}
                       />
-                      <Bar dataKey="so_lan" fill={PRIMARY} radius={[0, 4, 4, 0]} />
-                      <Bar dataKey="so_loi" fill={ERROR} radius={[0, 4, 4, 0]} />
+                      <Bar
+                        dataKey="so_lan"
+                        fill={chart.primary}
+                        radius={[0, 4, 4, 0]}
+                        maxBarSize={14}
+                      >
+                        <LabelList
+                          dataKey="so_lan"
+                          position="right"
+                          style={{ fontSize: 11, fill: chart.tick }}
+                        />
+                      </Bar>
+                      <Bar
+                        dataKey="so_loi"
+                        fill={chart.error}
+                        radius={[0, 4, 4, 0]}
+                        maxBarSize={14}
+                      >
+                        {/* Số lỗi ghi trực tiếp (chỉ khi > 0): không chỉ dựa vào màu để phân biệt */}
+                        <LabelList
+                          dataKey="so_loi"
+                          position="right"
+                          formatter={(v) => (Number(v) > 0 ? String(v) : '')}
+                          style={{ fontSize: 11, fill: chart.error, fontWeight: 600 }}
+                        />
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -228,7 +328,7 @@ function Metric({
 }) {
   return (
     <Card className="flex items-center gap-4 p-4">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-navy to-primary text-[#fff] shadow-sm">
         {icon}
       </div>
       <div className="min-w-0">
@@ -433,9 +533,11 @@ function MiniStat({
   hint: string
 }) {
   return (
-    <div className="rounded-xl border border-line p-3">
+    <div className="rounded-xl border border-line bg-page/50 p-3">
       <p className="flex items-center gap-2 text-sm text-slate-500">
-        <span className="text-primary">{icon}</span>
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-ok-bg text-primary">
+          {icon}
+        </span>
         {label}
       </p>
       <p className="mt-1 text-xl font-semibold tabular-nums text-navy">{value}</p>

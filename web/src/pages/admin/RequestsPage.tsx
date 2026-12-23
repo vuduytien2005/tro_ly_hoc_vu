@@ -3,7 +3,7 @@
 // "Thủ tục của em" hoặc hỏi trợ lý.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookPlus, Bot, Clock, Info, LoaderCircle, User } from 'lucide-react'
+import { BookPlus, Bot, Check, Clock, Info, LoaderCircle, User, X } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import {
@@ -11,6 +11,8 @@ import {
   Card,
   Drawer,
   Field,
+  FilterChip,
+  Initial,
   PageHeader,
   inputClass,
   primaryButton,
@@ -21,6 +23,7 @@ import {
   insertTemplate,
   nextStatuses,
   replyTemplates,
+  requestSteps,
   reviewNoteProblem,
   toQuery,
   waitingAge,
@@ -32,7 +35,9 @@ import {
   type StaffRequest,
   type StaffRequestPage,
 } from '../../lib/adminTypes'
+import { OPEN_REQUEST_STATUSES } from '../../lib/adminOverview'
 import { ApiError, api } from '../../lib/api'
+import { useCounts } from '../../lib/useCounts'
 import { formatDateTime } from '../../lib/format'
 import { requestToDraft } from '../../lib/knowledge'
 
@@ -92,6 +97,34 @@ export default function RequestsPage() {
       ),
     placeholderData: (prev) => prev,
   })
+  const statusCounts = useCounts(
+    KEY,
+    '/api/admin/requests',
+    'trang_thai',
+    ['', ...Object.keys(REQUEST_STATUS)],
+    { loai_don: filters.loai_don },
+  )
+  // Cùng khóa với trang Tổng quan: 100 đơn mới nhất mỗi trạng thái còn mở
+  const openRequests = useQuery({
+    queryKey: [...KEY, 'open'],
+    queryFn: () =>
+      Promise.all(
+        OPEN_REQUEST_STATUSES.map((st) =>
+          api<StaffRequestPage>(`/api/admin/requests?trang_thai=${st}&page_size=100`),
+        ),
+      ),
+    refetchInterval: 60_000,
+    retry: false,
+  })
+  const overdue = (openRequests.data ?? [])
+    .flatMap((p) => p.don)
+    .filter((d) => waitingAge(d.created_at, d.trang_thai)?.overdue)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+  const partial = openRequests.data?.some((p) => p.tong > p.don.length) ?? false
+  const [onlyOverdue, setOnlyOverdue] = useState(false)
+  const overdueRows = overdue.filter((d) => !filters.loai_don || d.loai_don === filters.loai_don)
+  const rows = onlyOverdue ? overdueRows : requests.data?.don
+
   const totalPages = requests.data ? Math.max(1, Math.ceil(requests.data.tong / PAGE_SIZE)) : 1
 
   return (
@@ -104,35 +137,54 @@ export default function RequestsPage() {
         nộp. Kết quả và ghi chú hiện ngay ở trang "Thủ tục của em" của sinh viên.
       </p>
 
-      <Card className="mb-4 flex flex-wrap items-end gap-3 p-4">
-        <Field label="Trạng thái">
-          <select
-            value={filters.trang_thai}
-            onChange={(e) => set('trang_thai')(e.target.value)}
-            className={inputClass}
-          >
-            <option value="">Tất cả</option>
-            {Object.entries(REQUEST_STATUS).map(([v, s]) => (
-              <option key={v} value={v}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Loại đơn">
-          <select
-            value={filters.loai_don}
-            onChange={(e) => set('loai_don')(e.target.value)}
-            className={inputClass}
-          >
-            <option value="">Tất cả</option>
-            {Object.entries(REQUEST_KIND).map(([v, label]) => (
-              <option key={v} value={v}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
+      {overdue.length > 0 && !onlyOverdue && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-warn-bg px-4 py-3 text-sm text-warn">
+          <Clock size={18} className="shrink-0" />
+          <p className="flex-1">
+            <b>
+              {partial ? 'Ít nhất ' : ''}
+              {overdue.length} đơn
+            </b>{' '}
+            đã chờ quá {OVERDUE_DAYS} ngày, lâu nhất{' '}
+            {waitingAge(overdue[0].created_at, overdue[0].trang_thai)?.days} ngày.
+          </p>
+          <button className={secondaryButton} onClick={() => setOnlyOverdue(true)}>
+            Xem đơn chờ lâu
+          </button>
+        </div>
+      )}
+
+      <Card className="mb-4 space-y-3 p-4">
+        <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
+          {['', ...Object.keys(REQUEST_STATUS)].map((v) => (
+            <FilterChip
+              key={v}
+              label={v ? REQUEST_STATUS[v].label : 'Tất cả'}
+              count={statusCounts[v] ?? '…'}
+              active={!onlyOverdue && filters.trang_thai === v}
+              onClick={() => {
+                setOnlyOverdue(false)
+                set('trang_thai')(v)
+              }}
+            />
+          ))}
+          <FilterChip
+            label={`Chờ quá ${OVERDUE_DAYS} ngày`}
+            count={openRequests.data ? `${partial ? '≥ ' : ''}${overdueRows.length}` : '…'}
+            active={onlyOverdue}
+            onClick={() => setOnlyOverdue((v) => !v)}
+          />
+        </div>
+        <div role="group" aria-label="Lọc theo loại đơn" className="flex flex-wrap gap-2">
+          {['', ...Object.keys(REQUEST_KIND)].map((v) => (
+            <FilterChip
+              key={v}
+              label={v ? REQUEST_KIND[v] : 'Mọi loại đơn'}
+              active={filters.loai_don === v}
+              onClick={() => set('loai_don')(v)}
+            />
+          ))}
+        </div>
       </Card>
 
       {requests.isError && (
@@ -154,12 +206,24 @@ export default function RequestsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {requests.data?.don.map((d) => (
-              <tr key={d.ma_don}>
+            {rows?.map((d) => (
+              <tr
+                key={d.ma_don}
+                className={
+                  waitingAge(d.created_at, d.trang_thai)?.overdue
+                    ? 'shadow-[inset_4px_0_0_var(--color-warn)]'
+                    : ''
+                }
+              >
                 <td className="px-4 py-3 font-mono text-navy">{d.ma_don}</td>
                 <td className="px-4 py-3">
-                  <p className="font-medium">{d.ho_ten}</p>
-                  <p className="font-mono text-xs text-slate-500">{d.ma_sv}</p>
+                  <div className="flex items-center gap-3">
+                    <Initial name={d.ho_ten} />
+                    <div>
+                      <p className="font-medium">{d.ho_ten}</p>
+                      <p className="font-mono text-xs text-slate-500">{d.ma_sv}</p>
+                    </div>
+                  </div>
                 </td>
                 <td className="px-4 py-3">
                   <p>{REQUEST_KIND[d.loai_don] ?? d.loai_don}</p>
@@ -182,7 +246,7 @@ export default function RequestsPage() {
                 </td>
               </tr>
             ))}
-            {requests.data?.don.length === 0 && (
+            {rows?.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-6 text-slate-500">
                   Không có đơn nào khớp bộ lọc.
@@ -195,19 +259,23 @@ export default function RequestsPage() {
 
       <div className="mt-4 flex items-center justify-between text-sm">
         <span className="text-slate-500">
-          {requests.data ? `${requests.data.tong} đơn · trang ${page}/${totalPages}` : 'Đang tải…'}
+          {onlyOverdue
+            ? `${overdueRows.length} đơn, chờ lâu nhất ở trên`
+            : requests.data
+              ? `${requests.data.tong} đơn · trang ${page}/${totalPages}`
+              : 'Đang tải…'}
         </span>
         <div className="flex gap-2">
           <button
             className={secondaryButton}
-            disabled={page <= 1}
+            disabled={onlyOverdue || page <= 1}
             onClick={() => setPage((p) => p - 1)}
           >
             Trước
           </button>
           <button
             className={secondaryButton}
-            disabled={page >= totalPages}
+            disabled={onlyOverdue || page >= totalPages}
             onClick={() => setPage((p) => p + 1)}
           >
             Sau
@@ -251,6 +319,7 @@ function ReviewDrawer({ request, onClose }: { request: StaffRequest; onClose: ()
 
   return (
     <Drawer title={`Đơn ${current.ma_don}`} onClose={onClose}>
+      <Steps status={current.trang_thai} loai={current.loai_don} />
       <dl className="mb-4 grid grid-cols-[9rem_1fr] gap-x-3 gap-y-2 text-sm">
         <dt className="text-slate-500">Sinh viên</dt>
         <dd>
@@ -369,6 +438,49 @@ function ReviewDrawer({ request, onClose }: { request: StaffRequest; onClose: ()
         </div>
       )}
     </Drawer>
+  )
+}
+
+const STEP_CLASS = {
+  done: 'border-primary bg-primary text-white',
+  current: 'border-primary bg-white text-primary',
+  todo: 'border-line bg-white text-slate-500',
+  rejected: 'border-err bg-err-bg text-err',
+}
+
+/** Dải tiến trình của đơn: bước đã qua (dấu tích), bước hiện tại, bước còn lại. */
+function Steps({ status, loai }: { status: string; loai: string }) {
+  return (
+    <ol className="mb-5 flex items-start">
+      {requestSteps(status, loai).map((s, i) => (
+        <li
+          key={s.status}
+          aria-current={s.state === 'current' ? 'step' : undefined}
+          className="relative flex flex-1 flex-col items-center gap-1 text-center text-xs"
+        >
+          {i > 0 && (
+            <span
+              aria-hidden="true"
+              className={`absolute right-1/2 top-3.5 h-0.5 w-full ${s.state === 'todo' ? 'bg-line' : 'bg-primary'}`}
+            />
+          )}
+          <span
+            className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 font-semibold ${STEP_CLASS[s.state]}`}
+          >
+            {s.state === 'done' ? (
+              <Check size={14} />
+            ) : s.state === 'rejected' ? (
+              <X size={14} />
+            ) : (
+              i + 1
+            )}
+          </span>
+          <span className={s.state === 'todo' ? 'text-slate-500' : 'font-medium text-navy'}>
+            {REQUEST_STATUS[s.status]?.label ?? s.status}
+          </span>
+        </li>
+      ))}
+    </ol>
   )
 }
 

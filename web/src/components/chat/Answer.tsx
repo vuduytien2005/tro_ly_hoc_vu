@@ -1,6 +1,7 @@
 import {
   BookOpen,
   ExternalLink,
+  FileText,
   LoaderCircle,
   ScrollText,
   ShieldAlert,
@@ -10,8 +11,16 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
+import { Link } from 'react-router'
 import remarkGfm from 'remark-gfm'
 import { api } from '../../lib/api'
+import {
+  linkRequestCodes,
+  requestCodeFromHref,
+  requestDetailPath,
+  statusTone,
+  type StatusTone,
+} from '../../lib/chatLinks'
 import { articleNumber, openDocument } from '../../lib/documents'
 import { citationLocation, citationNumber, linkCitations } from '../../lib/format'
 import type { Citation, Verification } from '../../lib/types'
@@ -43,7 +52,11 @@ export function AnswerText({
               const claim = verification?.y[u]
               return (
                 <span
-                  title={claim?.ly_do ? `Chưa có căn cứ trong văn bản: ${claim.ly_do}` : 'Chưa có căn cứ trong văn bản'}
+                  title={
+                    claim?.ly_do
+                      ? `Chưa có căn cứ trong văn bản: ${claim.ly_do}`
+                      : 'Chưa có căn cứ trong văn bản'
+                  }
                   className="underline decoration-warn decoration-dotted decoration-2 underline-offset-4"
                 >
                   {children}
@@ -53,17 +66,56 @@ export function AnswerText({
             const n = citationNumber(href)
             const citation = n != null ? byNumber.get(n) : undefined
             if (citation) return <CitationButton citation={citation} />
+            const code = requestCodeFromHref(href)
+            if (code) return <RequestLink code={code} />
             return (
               <a href={href} target="_blank" rel="noreferrer">
                 {children}
               </a>
             )
           },
+          strong({ children }) {
+            // "Trạng thái: **Hoàn tất**" -> huy hiệu màu (chữ vẫn giữ nguyên)
+            const tone = typeof children === 'string' ? statusTone(children) : null
+            if (tone) return <StatusPill tone={tone}>{children}</StatusPill>
+            return <strong>{children}</strong>
+          },
         }}
       >
-        {linkCitations(markUnverified(text, verification), citations)}
+        {linkRequestCodes(linkCitations(markUnverified(text, verification), citations))}
       </Markdown>
     </div>
+  )
+}
+
+const PILL: Record<StatusTone, string> = {
+  ok: 'bg-ok-bg text-ok',
+  warn: 'bg-warn-bg text-warn',
+  err: 'bg-err-bg text-err',
+  neutral: 'bg-slate-100 text-slate-700',
+}
+
+function StatusPill({ tone, children }: { tone: StatusTone; children: React.ReactNode }) {
+  return (
+    <strong
+      className={`inline-block rounded-full px-2 py-px text-[0.9em] font-semibold ${PILL[tone]}`}
+    >
+      {children}
+    </strong>
+  )
+}
+
+/** Mã đơn trong câu trả lời: mở ngăn chi tiết đơn ở trang "Thủ tục của em". */
+function RequestLink({ code }: { code: string }) {
+  return (
+    <Link
+      to={requestDetailPath(code)}
+      title={`Xem chi tiết đơn ${code} ở trang Thủ tục của em`}
+      className="request-link inline-flex items-center gap-1 rounded-md border border-primary/30 bg-ok-bg px-1.5 font-mono text-[0.9em] font-semibold text-primary no-underline hover:border-primary hover:bg-primary hover:text-[#fff]"
+    >
+      <FileText size={13} className="shrink-0" aria-hidden="true" />
+      {code}
+    </Link>
   )
 }
 

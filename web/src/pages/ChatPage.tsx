@@ -3,31 +3,29 @@ import {
   ArrowDown,
   CircleAlert,
   CircleCheck,
-  GraduationCap,
   Info,
   Pencil,
-  Presentation,
-  Printer,
   RotateCcw,
   Sparkles,
   X,
   XCircle,
 } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { AnswerText, SourceList, VerificationBadge } from '../components/chat/Answer'
 import { COMPOSER_INPUT_ID, Composer, type Draft } from '../components/chat/Composer'
+import { ConversationBar } from '../components/chat/ConversationBar'
+import { LiveProgress } from '../components/chat/LiveProgress'
 import { Feedback } from '../components/chat/Feedback'
 import { PrintableConversation } from '../components/chat/PrintableConversation'
 import { PendingActionCard, type CardState } from '../components/chat/PendingActionCard'
-import { StatusBanner } from '../components/chat/StatusBanner'
-import { ToolChips, toolLabel, type ToolChip } from '../components/chat/ToolChips'
+import { toolLabel, type ToolChip } from '../components/chat/ToolChips'
 import { TracePanel } from '../components/chat/TracePanel'
 import { Tn7Bar } from '../components/chat/Tn7Bar'
-import { FontButtons } from '../components/FontButtons'
 import { ApiError, api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { EMBLEM_SRC, givenName, initials } from '../lib/branding'
 import { DEMO_PROMPTS } from '../lib/demoPrompts'
 import { draftKey } from '../lib/drafts'
 import { OFFLINE_SEND_HINT, useOnline } from '../lib/online'
@@ -44,7 +42,8 @@ import {
 } from '../lib/format'
 import { fetchHealth, isRetryable } from '../lib/health'
 import { readPrefill } from '../lib/reminders'
-import { traceKey, useFontScale, usePresentationMode, type FontScale } from '../lib/presentation'
+import { flowReducer, initialFlow } from '../lib/flow'
+import { traceKey, useFontScale, usePresentationMode } from '../lib/presentation'
 import { printTitle } from '../lib/printConversation'
 import { useShortcuts } from '../lib/shortcuts'
 import { notifyIfHidden } from '../lib/tabNotice'
@@ -98,6 +97,7 @@ export default function ChatPage() {
   const online = useOnline()
 
   const [live, setLive] = useState<LiveTurn | null>(null)
+  const [flow, dispatchFlow] = useReducer(flowReducer, initialFlow)
   const [error, setError] = useState<ChatError | null>(null)
   const lastTextRef = useRef<string | null>(null)
   const [liveCards, setLiveCards] = useState<PendingAction[]>([])
@@ -176,6 +176,7 @@ export default function ChatPage() {
     setError(null)
     setLiveCards([])
     setOverrides({})
+    dispatchFlow({ type: 'reset' })
   }, [conversationId])
 
   useEffect(() => () => abortRef.current?.abort(), [])
@@ -221,6 +222,7 @@ export default function ChatPage() {
 
   const onEvent = useCallback(
     (event: AgentEvent) => {
+      dispatchFlow(event) // sơ đồ luồng (chế độ trình bày)
       switch (event.event) {
         case 'token':
           setLive(
@@ -323,9 +325,11 @@ export default function ChatPage() {
         notice: null,
         finished: false,
       })
+      dispatchFlow({ type: 'start' })
       try {
         await postSse(path, body, onEvent, controller.signal)
       } catch (err) {
+        dispatchFlow({ type: 'reset' }) // bấm Dừng / đổi hội thoại / mất kết nối -> sơ đồ về nghỉ
         if (controller.signal.aborted) return
         throw err
       } finally {
@@ -488,6 +492,7 @@ export default function ChatPage() {
       await api(`/api/actions/${action.ma}/cancel`, { method: 'POST' })
       setOverrides((o) => ({ ...o, [action.ma]: { state: 'an' } }))
       setLiveCards((cards) => cards.filter((c) => c.ma !== action.ma))
+      dispatchFlow({ type: 'reset' }) // hủy không qua luồng SSE -> sơ đồ thôi "chờ xác nhận"
     } catch (err) {
       setOverrides((o) => ({
         ...o,
@@ -507,7 +512,9 @@ export default function ChatPage() {
   const cards = dedupe([...(messages.data?.hanh_dong_cho_xac_nhan ?? []), ...liveCards]).filter(
     (c) => overrides[c.ma]?.state !== 'an',
   )
-  const history = messages.data?.tin_nhan ?? []
+  // Câu đầu của hội thoại mới: trang chuyển sang /chat/<id> và tải tin nhắn khi server đã lưu câu
+  // hỏi -> bỏ câu đó khỏi danh sách trong lúc bong bóng đang trả lời còn hiện nó (khỏi hiện hai lần)
+  const history = withoutLiveQuestion(messages.data?.tin_nhan ?? [], live?.userText)
   const newDays = dayBreaks(history)
   const editableId = busy ? null : editableQuestionId(history, cards.length)
   const editingId = editing?.convId === conversationId ? editing.id : null
@@ -549,6 +556,8 @@ export default function ChatPage() {
     </div>
   )
 
+  // Câu trả lời cuối: luôn hiện nút sao chép / đánh giá (các câu cũ hiện khi rê chuột)
+  const lastAssistantId = history.findLast((m) => m.vai_tro === 'assistant')?.id
   const conversationTitle = queryClient
     .getQueryData<Conversation[]>(['conversations'])
     ?.find((c) => c.id === conversationId)?.tieu_de
@@ -556,16 +565,21 @@ export default function ChatPage() {
   return (
     <>
       <div className="flex h-full flex-col print:hidden">
-        <StatusBanner />
         {tn7On && <Tn7Bar state={tn7} update={updateTn7} />}
-        {presentationAllowed && (
-          <PresenterBar
-            on={presentationOn}
-            onToggle={setPresentationOn}
-            scale={fontScale}
-            onScale={setFontScale}
-          />
-        )}
+        <ConversationBar
+          conversationId={conversationId ?? undefined}
+          title={conversationTitle}
+          hasMessages={history.length > 0}
+          busy={busy}
+          onPrint={() => printConversation(conversationTitle, setPrintedAt)}
+          presentation={{
+            allowed: presentationAllowed,
+            on: presentationOn,
+            onToggle: setPresentationOn,
+            scale: fontScale,
+            onScale: setFontScale,
+          }}
+        />
         <div className="flex min-h-0 flex-1 max-lg:flex-col">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div
@@ -579,20 +593,6 @@ export default function ChatPage() {
               <div className="mx-auto max-w-3xl px-3 py-6 sm:px-6">
                 {empty && !live && <Welcome onPick={send} disabled={busy} />}
 
-                {history.length > 0 && (
-                  <div className="mb-3 flex justify-end">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => printConversation(conversationTitle, setPrintedAt)}
-                      title="In hoặc lưu hội thoại kèm nguồn trích dẫn thành tệp PDF"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-medium text-primary hover:border-primary disabled:opacity-50"
-                    >
-                      <Printer size={14} /> In / Lưu PDF
-                    </button>
-                  </div>
-                )}
-
                 {history.map((m) => (
                   <Fragment key={m.id}>
                     {newDays.has(m.id) && <DayDivider label={dayLabel(m.created_at)} />}
@@ -602,6 +602,7 @@ export default function ChatPage() {
                     >
                       <MessageView
                         message={m}
+                        last={m.id === lastAssistantId}
                         onAskStaff={askStaff}
                         editing={m.id === editingId}
                         onEdit={m.id === editableId ? () => startEdit(m) : undefined}
@@ -617,21 +618,23 @@ export default function ChatPage() {
                 {live && (
                   <>
                     <UserBubble text={live.userText} />
-                    <AssistantBubble>
+                    <AssistantBubble meta={live.finished ? 'vừa xong' : 'đang trả lời'}>
                       {live.notice && (
                         <p className="mb-2 flex items-center gap-1.5 text-xs text-slate-500">
                           <Info size={14} className="shrink-0" /> {live.notice}
                         </p>
                       )}
-                      <ToolChips chips={live.chips} />
-                      {live.text ? (
+                      <LiveProgress
+                        chips={live.chips}
+                        streaming={!!live.text}
+                        finished={live.finished}
+                      />
+                      {live.text && (
                         <AnswerText
                           text={live.text}
                           citations={live.citations}
                           verification={live.verification}
                         />
-                      ) : (
-                        !live.finished && <TypingDots />
                       )}
                       {live.stopped && (
                         <p className="mt-2 text-xs italic text-slate-500">Đã dừng câu trả lời.</p>
@@ -739,7 +742,7 @@ export default function ChatPage() {
               }
             />
           </div>
-          {presenting && <TracePanel conversationId={conversationId} />}
+          {presenting && <TracePanel conversationId={conversationId} flow={flow} />}
         </div>
       </div>
       <PrintableConversation
@@ -752,7 +755,6 @@ export default function ChatPage() {
   )
 }
 
-/** Công tắc chế độ trình bày + cỡ chữ (chỉ hiện khi backend bật CHE_DO_TRINH_BAY). */
 /** Đặt thời điểm in + tên tệp gợi ý (document.title) rồi mở hộp thoại in; in xong trả lại tiêu đề. */
 function printConversation(title: string | undefined, setPrintedAt: (d: Date) => void): void {
   const now = new Date()
@@ -765,31 +767,11 @@ function printConversation(title: string | undefined, setPrintedAt: (d: Date) =>
   window.print()
 }
 
-function PresenterBar({
-  on,
-  onToggle,
-  scale,
-  onScale,
-}: {
-  on: boolean
-  onToggle: (on: boolean) => void
-  scale: FontScale
-  onScale: (s: FontScale) => void
-}) {
-  return (
-    <div className="flex items-center justify-end gap-3 border-b border-line bg-white px-4 py-1.5 text-sm">
-      <label className="inline-flex cursor-pointer items-center gap-2 text-slate-600">
-        <input
-          type="checkbox"
-          checked={on}
-          onChange={(e) => onToggle(e.target.checked)}
-          className="h-4 w-4 accent-primary"
-        />
-        <Presentation size={16} /> Chế độ trình bày
-      </label>
-      {on && <FontButtons scale={scale} onScale={onScale} />}
-    </div>
-  )
+function withoutLiveQuestion(history: Message[], liveText: string | undefined): Message[] {
+  const last = history.at(-1)
+  return liveText != null && last?.vai_tro === 'user' && last.noi_dung === liveText
+    ? history.slice(0, -1)
+    : history
 }
 
 function dedupe(actions: PendingAction[]): PendingAction[] {
@@ -828,11 +810,13 @@ function DayDivider({ label }: { label: string }) {
 
 function MessageView({
   message,
+  last,
   onAskStaff,
   editing,
   onEdit,
 }: {
   message: Message
+  last?: boolean
   onAskStaff: () => void
   editing?: boolean
   onEdit?: () => void
@@ -841,8 +825,7 @@ function MessageView({
   if (message.vai_tro === 'user')
     return <UserBubble text={message.noi_dung} time={time} editing={editing} onEdit={onEdit} />
   return (
-    <AssistantBubble>
-      <p className="mb-1 text-[11px] text-slate-400">{time}</p>
+    <AssistantBubble meta={time}>
       <AnswerText
         text={message.noi_dung}
         citations={message.trich_dan}
@@ -850,11 +833,20 @@ function MessageView({
       />
       <SourceList citations={message.trich_dan} />
       <VerificationBadge verification={message.kiem_chung} onAskStaff={onAskStaff} />
-      <Feedback
-        messageId={message.id}
-        initial={message.danh_gia}
-        copyText={answerCopyText(message.noi_dung, message.trich_dan)}
-      />
+      {/* Câu cũ: nút sao chép / đánh giá hiện khi rê chuột hoặc Tab tới (màn hình cảm ứng luôn hiện) */}
+      <div
+        className={
+          last
+            ? ''
+            : 'transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 [@media(hover:none)]:opacity-100'
+        }
+      >
+        <Feedback
+          messageId={message.id}
+          initial={message.danh_gia}
+          copyText={answerCopyText(message.noi_dung, message.trich_dan)}
+        />
+      </div>
     </AssistantBubble>
   )
 }
@@ -895,57 +887,63 @@ function UserBubble({
     )
   }
   return (
-    <div className="my-3 flex flex-col items-end">
-      <div
-        className={`max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-white ${
-          editing ? 'opacity-60 ring-2 ring-primary ring-offset-2' : ''
-        }`}
-      >
-        {text}
+    <div className="my-3 flex items-start justify-end gap-3">
+      <div className="flex min-w-0 max-w-[85%] flex-col items-end">
+        <div
+          className={`whitespace-pre-wrap rounded-2xl rounded-tr-md bg-primary px-4 py-2.5 text-white shadow-sm ${
+            editing ? 'opacity-60 ring-2 ring-primary ring-offset-2' : ''
+          }`}
+        >
+          {text}
+        </div>
+        {(time || onEdit) && (
+          <span className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
+            {onEdit && !editing && (
+              <button
+                type="button"
+                onClick={onEdit}
+                title="Sửa câu hỏi rồi hỏi lại (câu trả lời cũ được thay)"
+                className="inline-flex items-center gap-1 rounded px-1 hover:text-primary"
+              >
+                <Pencil size={12} /> Sửa
+              </button>
+            )}
+            {time}
+          </span>
+        )}
       </div>
-      {(time || onEdit) && (
-        <span className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
-          {onEdit && !editing && (
-            <button
-              type="button"
-              onClick={onEdit}
-              title="Sửa câu hỏi rồi hỏi lại (câu trả lời cũ được thay)"
-              className="inline-flex items-center gap-1 rounded px-1 hover:text-primary"
-            >
-              <Pencil size={12} /> Sửa
-            </button>
-          )}
-          {time}
-        </span>
-      )}
+      <UserAvatar />
     </div>
   )
 }
 
-function AssistantBubble({ children }: { children: React.ReactNode }) {
+/** Avatar chữ cái đầu tên sinh viên cạnh tin của em. */
+function UserAvatar() {
+  const { user } = useAuth()
   return (
-    <div className="my-3 flex gap-3">
-      <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy text-accent">
+    <div
+      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ok-bg text-sm font-semibold text-primary ring-1 ring-primary/20 max-sm:hidden"
+      aria-hidden="true"
+    >
+      {initials(user?.ho_ten)}
+    </div>
+  )
+}
+
+function AssistantBubble({ children, meta }: { children: React.ReactNode; meta?: string }) {
+  return (
+    <div className="group my-3 flex gap-3">
+      <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-navy to-primary text-accent shadow-sm">
         <Sparkles size={16} />
       </div>
-      <div className="min-w-0 max-w-[85%] flex-1 rounded-2xl rounded-tl-md border border-line bg-white px-4 py-3">
+      <div className="min-w-0 max-w-[85%] flex-1 rounded-2xl rounded-tl-md border border-line bg-white px-4 py-3 shadow-sm">
+        <p className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+          <span className="font-semibold text-primary">Trợ lý học vụ</span>
+          {meta && <span>· {meta}</span>}
+        </p>
         {children}
       </div>
     </div>
-  )
-}
-
-function TypingDots() {
-  return (
-    <span className="inline-flex gap-1 py-1" aria-label="Trợ lý đang trả lời">
-      {[0, 150, 300].map((delay) => (
-        <span
-          key={delay}
-          className="h-2 w-2 animate-bounce rounded-full bg-slate-300"
-          style={{ animationDelay: `${delay}ms` }}
-        />
-      ))}
-    </span>
   )
 }
 
@@ -953,31 +951,49 @@ function Welcome({ onPick, disabled }: { onPick: (text: string) => void; disable
   // Cùng khóa cache với trang "Học tập của em"; lỗi / đang tải -> gợi ý mặc định
   const overview = useQuery({ ...OVERVIEW_QUERY, retry: false })
   const suggestions = suggestionsFor(overview.data)
+  const name = givenName(useAuth().user?.ho_ten)
   return (
     <div className="flex flex-col items-center py-10 text-center">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-navy text-accent">
-        <GraduationCap size={28} />
+      <div className="relative mb-5">
+        <div
+          className="absolute inset-0 -m-3 rounded-full bg-primary/10 blur-md"
+          aria-hidden="true"
+        />
+        <img
+          src={EMBLEM_SRC}
+          alt="Trường Đại học Tài nguyên và Môi trường Hà Nội"
+          className="relative h-20 w-20 rounded-full bg-[#fff] p-1 shadow-lg ring-4 ring-primary/15"
+        />
       </div>
-      <h1 className="mb-1 text-xl font-semibold text-navy">Chào em, mình có thể giúp gì?</h1>
-      <p className="mb-6 max-w-md text-sm text-slate-500">
+      <h1 className="mb-1 text-2xl font-semibold text-navy">
+        Chào {name ?? 'em'}, mình có thể giúp gì?
+      </h1>
+      <p className="mb-7 max-w-md text-sm text-slate-500">
         Hỏi về quy chế đào tạo, điểm, lịch thi, học phí hoặc nhờ mình làm thủ tục học vụ.
       </p>
-      <div className="grid w-full max-w-xl gap-2 sm:grid-cols-2">
+      <div className="grid w-full max-w-xl gap-2.5 sm:grid-cols-2">
         {suggestions.map((s) => (
           <button
             key={s.text}
             disabled={disabled}
             onClick={() => onPick(s.text)}
-            className={`min-h-11 rounded-[10px] border bg-white px-4 py-2 text-left text-sm hover:border-primary hover:text-primary disabled:opacity-50 ${
-              s.personal ? 'border-primary/40' : 'border-line'
+            className={`group flex min-h-12 items-start gap-2.5 rounded-xl border bg-white px-4 py-2.5 text-left text-sm shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:text-primary hover:shadow-md disabled:opacity-50 disabled:hover:translate-y-0 ${
+              s.personal ? 'border-primary/40 bg-gradient-to-br from-white to-ok-bg' : 'border-line'
             }`}
           >
-            {s.personal && (
-              <span className="mb-0.5 block text-[11px] font-medium uppercase tracking-wide text-primary">
-                Dành cho em
-              </span>
-            )}
-            {s.text}
+            <Sparkles
+              size={16}
+              className="mt-0.5 shrink-0 text-primary/60 group-hover:text-primary"
+              aria-hidden="true"
+            />
+            <span>
+              {s.personal && (
+                <span className="mb-0.5 block text-[11px] font-medium uppercase tracking-wide text-primary">
+                  Dành cho em
+                </span>
+              )}
+              {s.text}
+            </span>
           </button>
         ))}
       </div>

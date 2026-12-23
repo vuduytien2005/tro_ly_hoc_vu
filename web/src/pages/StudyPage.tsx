@@ -12,13 +12,16 @@ import {
   MessageCircle,
   Printer,
   Target,
+  TrendingUp,
   Wallet,
   XCircle,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useNavigate } from 'react-router'
+import { GpaChart } from '../components/study/GpaChart'
 import { ApiError } from '../lib/api'
+import { EMBLEM_SRC, initials } from '../lib/branding'
 import { GPA_CLASSES, classify, defaultNextCredits, gpaGoal } from '../lib/gpaGoal'
 import { downloadExamCalendar, examForm } from '../lib/examCalendar'
 import { formatDate, formatDateTime, formatDecimal } from '../lib/format'
@@ -35,12 +38,20 @@ import {
   groupBySemester,
   semesterLabel,
   type Alert,
+  type ExamSchedule,
   type Overview,
   type Schedule,
   type TranscriptRow,
   weekGrid,
 } from '../lib/overview'
 import type { ChatPrefillState } from '../lib/reminders'
+import {
+  countdownLabel,
+  daysUntil,
+  gradeDistribution,
+  semesterGpas,
+  todayLabel,
+} from '../lib/studyStats'
 
 function useAsk(): (question: string) => void {
   const navigate = useNavigate()
@@ -93,9 +104,11 @@ function Card({
   children: ReactNode
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-white p-4 sm:p-5">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="text-primary">{icon}</span>
+    <section className="rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5 print:shadow-none">
+      <div className="mb-3 flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ok-bg text-primary">
+          {icon}
+        </span>
         <h2 className="flex-1 font-semibold text-navy">{title}</h2>
         {action}
       </div>
@@ -145,11 +158,29 @@ function AlertBox({ alert }: { alert: Alert }) {
   )
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: ReactNode }) {
+function Stat({
+  icon,
+  label,
+  value,
+  badge,
+  sub,
+}: {
+  icon: ReactNode
+  label: string
+  value: string
+  badge?: ReactNode
+  sub?: ReactNode
+}) {
   return (
-    <div className="rounded-2xl border border-line bg-white p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-navy">{value}</p>
+    <div className="rounded-2xl border border-line bg-white p-4 shadow-sm print:shadow-none">
+      <div className="flex items-center gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ok-bg text-primary">
+          {icon}
+        </span>
+        <p className="flex-1 text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+        {badge}
+      </div>
+      <p className="mt-2 text-2xl font-semibold text-navy tabular-nums">{value}</p>
       {sub && <div className="mt-1 text-xs text-slate-500">{sub}</div>}
     </div>
   )
@@ -262,14 +293,34 @@ function OverviewBody({
   return (
     <>
       {p && (
-        <div className="rounded-2xl bg-navy p-5 text-white">
-          <p className="text-lg font-semibold">{p.ho_ten}</p>
-          <p className="text-sm text-slate-300">
-            Lớp {p.lop} · {p.nganh} · Khóa {p.khoa}
-          </p>
-          <span className="mt-2 inline-flex rounded-full bg-white/15 px-2.5 py-0.5 text-xs">
-            {STUDENT_STATUS[p.trang_thai] ?? p.trang_thai}
-          </span>
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy via-navy to-primary p-5 text-white shadow-md print:shadow-none">
+          <img
+            src={EMBLEM_SRC}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-8 -top-8 h-44 w-44 opacity-10 print:hidden"
+          />
+          <div className="relative flex items-center gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/15 text-2xl font-semibold ring-2 ring-white/30">
+              {initials(p.ho_ten)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-semibold">{p.ho_ten}</p>
+              <p className="text-sm text-emerald-50/85">
+                Lớp {p.lop} · {p.nganh} · Khóa {p.khoa}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                <span className="inline-flex rounded-full bg-white/15 px-2.5 py-0.5">
+                  {STUDENT_STATUS[p.trang_thai] ?? p.trang_thai}
+                </span>
+                {t && t.tin_chi_tich_luy > 0 && (
+                  <span className="inline-flex rounded-full bg-accent/90 px-2.5 py-0.5 font-medium text-[#3b2600]">
+                    Học lực: {classify(t.gpa_tich_luy)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -283,11 +334,20 @@ function OverviewBody({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat
+          icon={<TrendingUp size={16} />}
           label="GPA tích lũy"
           value={t ? formatDecimal(t.gpa_tich_luy, 2) : '—'}
+          badge={
+            t && t.tin_chi_tich_luy > 0 ? (
+              <span className="rounded-full bg-ok-bg px-2 py-0.5 text-xs font-medium text-ok">
+                {classify(t.gpa_tich_luy)}
+              </span>
+            ) : undefined
+          }
           sub={g ? `Tối thiểu để tốt nghiệp: ${formatDecimal(g.gpa_toi_thieu, 2)}` : 'Thang điểm 4'}
         />
         <Stat
+          icon={<GraduationCap size={16} />}
           label="Tín chỉ tích lũy"
           value={
             g
@@ -296,11 +356,18 @@ function OverviewBody({
                 ? `${t.tin_chi_tich_luy}`
                 : '—'
           }
+          badge={
+            g ? (
+              <span className="text-xs font-medium text-primary tabular-nums">
+                {creditPercent(g.tin_chi_tich_luy, g.tong_tin_chi_yeu_cau)}%
+              </span>
+            ) : undefined
+          }
           sub={
             g && (
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
                 <div
-                  className="h-full rounded-full bg-primary"
+                  className="h-full rounded-full bg-gradient-to-r from-primary to-[#22c55e]"
                   style={{
                     width: `${creditPercent(g.tin_chi_tich_luy, g.tong_tin_chi_yeu_cau)}%`,
                   }}
@@ -310,6 +377,7 @@ function OverviewBody({
           }
         />
         <Stat
+          icon={<Wallet size={16} />}
           label="Học phí"
           value={fee ? (fee.con_no > 0 ? formatVnd(fee.con_no) : 'Đã nộp đủ') : '—'}
           sub={
@@ -393,25 +461,23 @@ function OverviewBody({
           ) : (
             <ul className="divide-y divide-line">
               {data.lich_thi.lich_thi.map((e) => (
-                <li key={e.ma_lop} className="flex items-center gap-3 py-2">
-                  <div className="w-14 shrink-0 rounded-lg bg-page py-1 text-center">
-                    <p className="text-sm font-semibold text-navy">
-                      {formatDate(e.ngay_thi).slice(0, 5)}
-                    </p>
-                    <p className="text-[11px] text-slate-500">{e.gio}</p>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-medium text-navy">{e.ten_hp}</p>
-                    <p className="text-xs text-slate-500">
-                      Phòng {e.phong} · {examForm(e.hinh_thuc)}
-                    </p>
-                  </div>
-                </li>
+                <ExamItem key={e.ma_lop} exam={e} />
               ))}
             </ul>
           )}
         </Card>
       </div>
+
+      {t && semesterGpas(t.ket_qua).length > 0 && (
+        <Card icon={<TrendingUp size={18} />} title="Điểm trung bình theo học kỳ">
+          <GpaChart data={semesterGpas(t.ket_qua)} minimum={g?.gpa_toi_thieu} />
+          <GradeChips rows={t.ket_qua} />
+          <p className="mt-2 text-xs text-slate-400">
+            Thang 4, có trọng số tín chỉ, tính mọi học phần có điểm trong kỳ (kể cả điểm F và lần
+            học lại) — có thể khác điểm tích lũy chính thức.
+          </p>
+        </Card>
+      )}
 
       {t && t.tin_chi_tich_luy > 0 && (
         <GpaGoalCard
@@ -522,8 +588,59 @@ function OverviewBody({
   )
 }
 
+const COUNTDOWN_STYLE = {
+  soon: 'bg-warn-bg text-warn',
+  later: 'bg-ok-bg text-ok',
+  past: 'bg-slate-100 text-slate-500',
+} as const
+
+function ExamItem({ exam: e }: { exam: ExamSchedule['lich_thi'][number] }) {
+  const countdown = countdownLabel(daysUntil(e.ngay_thi))
+  return (
+    <li
+      className={`flex items-center gap-3 py-2.5 ${countdown.tone === 'past' ? 'opacity-60' : ''}`}
+    >
+      <div className="w-14 shrink-0 overflow-hidden rounded-lg border border-line text-center">
+        <p className="bg-primary py-0.5 text-[11px] font-medium text-[#fff]">{e.gio}</p>
+        <p className="py-1 text-sm font-semibold text-navy">{formatDate(e.ngay_thi).slice(0, 5)}</p>
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="font-medium text-navy">{e.ten_hp}</p>
+        <p className="text-xs text-slate-500">
+          Phòng {e.phong} · {examForm(e.hinh_thuc)}
+        </p>
+      </div>
+      <span
+        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${COUNTDOWN_STYLE[countdown.tone]}`}
+      >
+        {countdown.text}
+      </span>
+    </li>
+  )
+}
+
+/** Số học phần theo điểm chữ, dưới biểu đồ điểm (chữ + số, không chỉ dựa vào màu). */
+function GradeChips({ rows }: { rows: TranscriptRow[] }) {
+  const dist = gradeDistribution(rows)
+  if (dist.length === 0) return null
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="text-slate-500">Số học phần theo điểm chữ:</span>
+      {dist.map((d) => (
+        <span
+          key={d.grade}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${gradeClass(d.grade)}`}
+        >
+          {d.grade} <span className="font-normal opacity-80">×{d.count}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
 function Transcript({ data }: { data: TranscriptRow[] }) {
   const groups = groupBySemester(data)
+  const gpaOf = new Map(semesterGpas(data).map((s) => [s.hoc_ky, s.gpa]))
   const [open, setOpen] = useState<string | null>(groups[0]?.hoc_ky ?? null)
   const printing = usePrinting()
   return (
@@ -532,15 +649,30 @@ function Transcript({ data }: { data: TranscriptRow[] }) {
         <div key={grp.hoc_ky}>
           <button
             onClick={() => setOpen(open === grp.hoc_ky ? null : grp.hoc_ky)}
-            className="flex w-full items-center py-2 text-left text-sm"
+            aria-expanded={printing || open === grp.hoc_ky}
+            className="flex w-full items-center gap-2 rounded-lg py-2.5 text-left text-sm hover:bg-page"
           >
             <span className="flex-1 font-medium text-navy">{semesterLabel(grp.hoc_ky)}</span>
+            {gpaOf.has(grp.hoc_ky) && (
+              <span className="rounded-full bg-ok-bg px-2 py-0.5 text-xs font-medium text-ok tabular-nums">
+                TB {formatDecimal(gpaOf.get(grp.hoc_ky)!, 2)}
+              </span>
+            )}
             <span className="text-xs text-slate-500">
               {grp.rows.length} học phần · {grp.tin_chi} TC {open === grp.hoc_ky ? '▲' : '▼'}
             </span>
           </button>
           {(printing || open === grp.hoc_ky) && (
             <table className="mb-2 w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-slate-500">
+                  <th className="py-1 font-medium">Mã HP</th>
+                  <th className="py-1 font-medium">Học phần</th>
+                  <th className="py-1 text-center font-medium">TC</th>
+                  <th className="py-1 text-right font-medium">Điểm</th>
+                  <th className="py-1 text-right font-medium">Chữ</th>
+                </tr>
+              </thead>
               <tbody>
                 {grp.rows.map((r) => (
                   <tr key={`${r.ma_hp}-${r.lan_hoc}`} className="border-t border-line/60">
@@ -552,7 +684,9 @@ function Transcript({ data }: { data: TranscriptRow[] }) {
                       )}
                     </td>
                     <td className="w-10 text-center text-slate-500">{r.tin_chi}</td>
-                    <td className="w-12 text-right">{r.diem_tong_ket == null ? '—' : formatDecimal(r.diem_tong_ket, 1)}</td>
+                    <td className="w-12 text-right">
+                      {r.diem_tong_ket == null ? '—' : formatDecimal(r.diem_tong_ket, 1)}
+                    </td>
                     <td className="w-14 text-right">
                       <span
                         className={`inline-flex min-w-8 justify-center rounded-full px-2 py-0.5 text-xs font-semibold ${gradeClass(r.diem_chu)}`}
@@ -583,6 +717,7 @@ const CLASS_COLORS = [
 /** Lưới tuần (màn hình từ sm trở lên); điện thoại dùng danh sách bên dưới. */
 function WeekTimetable({ classes }: { classes: Schedule['lop'] }) {
   const grid = weekGrid(classes)
+  const today = todayLabel()
   const colorOf = new Map(classes.map((c, i) => [c.ma_lop, CLASS_COLORS[i % CLASS_COLORS.length]]))
   return (
     <div
@@ -594,8 +729,14 @@ function WeekTimetable({ classes }: { classes: Schedule['lop'] }) {
     >
       <div className="bg-page" />
       {grid.days.map((d) => (
-        <div key={d} className="bg-page py-1.5 text-center font-medium text-slate-600">
+        <div
+          key={d}
+          className={`py-1.5 text-center font-medium ${
+            d === today ? 'bg-primary text-[#fff]' : 'bg-page text-slate-600'
+          }`}
+        >
           {d}
+          {d === today && <span className="ml-1 font-normal opacity-90">· hôm nay</span>}
         </div>
       ))}
       {Array.from({ length: grid.periods }, (_, i) => (
@@ -610,7 +751,7 @@ function WeekTimetable({ classes }: { classes: Schedule['lop'] }) {
       {Array.from({ length: grid.periods * grid.days.length }, (_, i) => (
         <div
           key={`e${i}`}
-          className="bg-white"
+          className={grid.days[i % grid.days.length] === today ? 'bg-ok-bg' : 'bg-white'}
           style={{
             gridColumn: (i % grid.days.length) + 2,
             gridRow: Math.floor(i / grid.days.length) + 2,
@@ -620,7 +761,7 @@ function WeekTimetable({ classes }: { classes: Schedule['lop'] }) {
       {grid.cells.map((c) => (
         <div
           key={c.ma_lop}
-          className={`z-10 m-0.5 overflow-hidden rounded-md border-l-4 px-1.5 py-1 ${colorOf.get(c.ma_lop)}`}
+          className={`class-cell z-10 m-0.5 overflow-hidden rounded-md border-l-4 px-1.5 py-1 ${colorOf.get(c.ma_lop)}`}
           style={{ gridColumn: c.col + 2, gridRow: `${c.from + 1} / ${c.to + 2}` }}
           title={`${c.ten_hp} · tiết ${c.from}-${c.to} · phòng ${c.phong}`}
         >

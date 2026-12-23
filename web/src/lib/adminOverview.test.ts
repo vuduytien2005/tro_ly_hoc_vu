@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { lastDaysRange, overdueSummary, pendingGapCount, serverRows } from './adminOverview'
+import {
+  greeting,
+  lastDaysRange,
+  longDate,
+  overdueSummary,
+  pendingGapCount,
+  serverRows,
+  systemProblems,
+  taskTone,
+} from './adminOverview'
 import type { Gap } from './knowledge'
 
 describe('lastDaysRange', () => {
@@ -65,5 +74,34 @@ describe('overdueSummary', () => {
   it('trang chưa lấy hết đơn (tong > số đã lấy) -> số đếm là "ít nhất"', () => {
     const pages = [{ tong: 150, don: [req('2026-11-20T08:00:00+07:00')] }]
     expect(overdueSummary(pages, NOW)).toEqual({ count: 1, partial: true })
+  })
+})
+
+describe('dải chào tổng quan', () => {
+  it('lời chào theo giờ Việt Nam', () => {
+    expect(greeting(new Date('2026-12-22T01:00:00Z'))).toBe('Chào buổi sáng') // 08:00
+    expect(greeting(new Date('2026-12-22T05:00:00Z'))).toBe('Chào buổi trưa') // 12:00
+    expect(greeting(new Date('2026-12-22T09:30:00Z'))).toBe('Chào buổi chiều') // 16:30
+    expect(greeting(new Date('2026-12-22T14:00:00Z'))).toBe('Chào buổi tối') // 21:00
+    expect(greeting(new Date('2026-12-21T20:00:00Z'))).toBe('Chào buổi tối') // 03:00
+  })
+
+  it('ngày dài, viết hoa chữ đầu', () => {
+    const d = longDate(new Date('2026-12-22T03:00:00Z'))
+    expect(d).toMatch(/^Thứ Ba/)
+    expect(d).toContain('22/12/2026')
+  })
+
+  it('mức độ ô việc', () => {
+    expect(taskTone(undefined)).toBe('unknown')
+    expect(taskTone(0, true)).toBe('calm')
+    expect(taskTone(3)).toBe('todo')
+    expect(taskTone(3, true)).toBe('urgent')
+  })
+
+  it('đếm thành phần gián đoạn', () => {
+    const rows = serverRows({ a: 'ok', b: 'tắt', c: 'lỗi kết nối' })
+    expect(systemProblems(rows, true)).toBe(1)
+    expect(systemProblems(rows, false)).toBe(2)
   })
 })

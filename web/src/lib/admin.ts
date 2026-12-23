@@ -231,3 +231,56 @@ export function replyTemplates(loai: string, steps: string[]): ReplyTemplate[] {
 export function insertTemplate(current: string, template: string): string {
   return current.trim() ? `${current.replace(/\s+$/, '')}\n${template}` : template
 }
+
+/** Tham số định danh hệ thống luôn tự điền (quy tắc tiêm ngữ cảnh). */
+export const IDENTITY_KEYS = ['ma_sv', 'ma_khoa'] as const
+
+export interface BlockedIdentity {
+  key: string
+  /** Giá trị LLM tự gửi */
+  llm: string
+  /** Giá trị hệ thống thực thi (theo tài khoản đăng nhập) */
+  actual: string
+}
+
+/**
+ * Lượt gọi mà LLM tự gửi ma_sv / ma_khoa (bị ghi đè hoặc lặp lại đúng giá trị) — cùng định nghĩa với
+ * `so_lan_chan_ma_sv` ở trang Thống kê (tham_so_llm có khóa định danh khác null).
+ */
+export function blockedIdentity(
+  llm: Record<string, unknown> | null,
+  actual: Record<string, unknown>,
+): BlockedIdentity[] {
+  if (!llm) return []
+  return IDENTITY_KEYS.filter((k) => llm[k] != null).map((k) => ({
+    key: k,
+    llm: String(llm[k]),
+    actual: actual[k] == null ? '—' : String(actual[k]),
+  }))
+}
+
+// ----- Đơn từ: dải tiến trình (nâng cấp 23/12/2026) -----
+
+export interface RequestStep {
+  status: string
+  state: 'done' | 'current' | 'todo' | 'rejected'
+}
+
+/** Các bước của đơn để vẽ dải tiến trình; câu hỏi gửi cán bộ không có bước duyệt. */
+export function requestSteps(status: string, loai: string): RequestStep[] {
+  const path =
+    loai === 'hoi_dap'
+      ? ['moi_tao', 'dang_xu_ly', 'hoan_tat']
+      : ['moi_tao', 'dang_xu_ly', 'da_duyet', 'hoan_tat']
+  if (status === 'tu_choi')
+    // Không biết bị từ chối ở bước nào -> chỉ ghi điểm đầu và điểm cuối
+    return [
+      { status: 'moi_tao', state: 'done' },
+      { status: 'tu_choi', state: 'rejected' },
+    ]
+  const at = path.indexOf(status)
+  return path.map((s, i) => ({
+    status: s,
+    state: i < at || (i === at && status === 'hoan_tat') ? 'done' : i === at ? 'current' : 'todo',
+  }))
+}

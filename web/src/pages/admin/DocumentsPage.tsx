@@ -8,8 +8,16 @@ import {
   Trash2,
   TriangleAlert,
   Upload,
+  X,
 } from 'lucide-react'
-import { useRef, useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  ChunkBar,
+  CohortTimeline,
+  FileKindIcon,
+  LibraryFilters,
+  LibraryTiles,
+} from '../../components/admin/documents'
 import {
   Badge,
   Card,
@@ -30,13 +38,16 @@ import {
   type DocumentVersionCheck,
 } from '../../lib/adminTypes'
 import { ApiError, api } from '../../lib/api'
+import {
+  DOC_STATUS,
+  acceptedFile,
+  filterDocs,
+  typeLabel,
+  type DocFilter,
+} from '../../lib/documentLibrary'
 import { formatDateTime } from '../../lib/format'
 
-const STATUS: Record<string, { label: string; className: string }> = {
-  dang_xu_ly: { label: 'Đang xử lý', className: 'bg-warn-bg text-warn' },
-  da_lap_chi_muc: { label: 'Đã lập chỉ mục', className: 'bg-ok-bg text-ok' },
-  loi: { label: 'Lỗi', className: 'bg-err-bg text-err' },
-}
+const NO_FILTER: DocFilter = { q: '', type: '', status: '' }
 
 const ACCEPT = '.pdf,.docx,.txt'
 
@@ -48,6 +59,9 @@ export default function DocumentsPage() {
   const queryClient = useQueryClient()
   const [viewing, setViewing] = useState<DocumentItem | null>(null)
   const [editing, setEditing] = useState<DocumentItem | null>(null)
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [uploaded, setUploaded] = useState<string | null>(null)
+  const [filter, setFilter] = useState<DocFilter>(NO_FILTER)
   const docs = useQuery({
     queryKey: ['admin', 'documents'],
     queryFn: () => api<DocumentItem[]>('/api/admin/documents'),
@@ -66,11 +80,42 @@ export default function DocumentsPage() {
     onSettled: refresh,
   })
   const actionError = reindex.error ?? remove.error
+  const all = docs.data ?? []
+  const rows = filterDocs(all, filter)
+  const maxChunks = Math.max(0, ...all.map((d) => d.so_doan))
 
   return (
     <>
-      <PageHeader title="Tài liệu" />
-      <UploadForm onUploaded={refresh} />
+      <PageHeader title="Tài liệu">
+        <button
+          type="button"
+          aria-expanded={uploadOpen}
+          onClick={() => setUploadOpen((v) => !v)}
+          className={primaryButton}
+        >
+          <Upload size={16} /> Tải văn bản lên
+        </button>
+      </PageHeader>
+      <UploadForm
+        open={uploadOpen}
+        dropDisabled={!!viewing || !!editing}
+        onOpen={() => {
+          setUploadOpen(true)
+          setUploaded(null)
+        }}
+        onClose={() => setUploadOpen(false)}
+        onUploaded={(name) => {
+          setUploadOpen(false)
+          setUploaded(name)
+        }}
+        onSettled={refresh}
+      />
+      {uploaded && (
+        <p role="status" className="mb-3 rounded-xl bg-ok-bg px-4 py-2 text-sm text-ok">
+          Đã tải lên "{uploaded}". Trạng thái sẽ tự cập nhật khi lập chỉ mục xong.
+        </p>
+      )}
+      <LibraryTiles docs={docs.data} />
       <ConflictsPanel
         enabled={docs.isSuccess}
         version={docs.dataUpdatedAt}
@@ -84,111 +129,145 @@ export default function DocumentsPage() {
         </p>
       )}
 
-      <Card className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead className="border-b border-line bg-page text-left text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-4 py-3 font-medium">Văn bản</th>
-              <th className="px-4 py-3 font-medium">Áp dụng</th>
-              <th className="px-4 py-3 font-medium">Trạng thái</th>
-              <th className="px-4 py-3 text-right font-medium">Số đoạn</th>
-              <th className="px-4 py-3 font-medium">Cập nhật</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {docs.isPending && (
+      <CohortTimeline docs={all} onEdit={setEditing} />
+
+      <Card className="overflow-hidden">
+        {all.length > 0 && <LibraryFilters docs={all} value={filter} onChange={setFilter} />}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead className="border-b border-line bg-page text-left text-xs uppercase text-slate-500">
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-slate-500">
-                  Đang tải…
-                </td>
+                <th className="px-4 py-3 font-medium">Văn bản</th>
+                <th className="px-4 py-3 font-medium">Áp dụng</th>
+                <th className="px-4 py-3 font-medium">Trạng thái</th>
+                <th className="px-4 py-3 text-right font-medium">Số đoạn</th>
+                <th className="px-4 py-3 font-medium">Cập nhật</th>
+                <th className="px-4 py-3" />
               </tr>
-            )}
-            {docs.isError && (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-err">
-                  {errorText(docs.error)}
-                </td>
-              </tr>
-            )}
-            {docs.data?.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-slate-500">
-                  Chưa có văn bản nào. Tải tệp quy chế lên ở khung phía trên.
-                </td>
-              </tr>
-            )}
-            {docs.data?.map((d) => (
-              <tr key={d.id} className="align-top">
-                <td className="px-4 py-3">
-                  <p className="font-medium text-navy">{d.ten}</p>
-                  <p className="text-xs text-slate-500">
-                    {d.loai === 'hoi_dap'
-                      ? 'Hỏi đáp cán bộ · không có tệp, quản lý ở trang Tri thức'
-                      : `${DOC_TYPES[d.loai] ?? d.loai} · phiên bản ${d.phien_ban} · ${d.ten_tep}`}
-                  </p>
-                  {d.loi && <p className="mt-1 text-xs text-err">{d.loi}</p>}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3">
-                  {cohortRange(d.ap_dung_tu_khoa, d.ap_dung_den_khoa)}
-                </td>
-                <td className="px-4 py-3">
-                  <Badge className={STATUS[d.trang_thai]?.className ?? ''}>
-                    {d.trang_thai === 'dang_xu_ly' && (
-                      <LoaderCircle size={12} className="mr-1 animate-spin" />
-                    )}
-                    {STATUS[d.trang_thai]?.label ?? d.trang_thai}
-                  </Badge>
-                </td>
-                <td className="px-4 py-3 text-right tabular-nums">{d.so_doan}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-slate-500">
-                  {formatDateTime(d.updated_at)}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex justify-end gap-1">
-                    <IconButton
-                      label="Xem các đoạn"
-                      disabled={d.so_doan === 0}
-                      onClick={() => setViewing(d)}
+            </thead>
+            <tbody className="divide-y divide-line">
+              {docs.isPending && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-slate-500">
+                    Đang tải…
+                  </td>
+                </tr>
+              )}
+              {docs.isError && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-err">
+                    {errorText(docs.error)}
+                  </td>
+                </tr>
+              )}
+              {docs.data?.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-slate-500">
+                    Chưa có văn bản nào. Bấm "Tải văn bản lên" hoặc kéo thả tệp quy chế vào trang.
+                  </td>
+                </tr>
+              )}
+              {all.length > 0 && rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-slate-500">
+                    Không có văn bản nào khớp bộ lọc.{' '}
+                    <button
+                      type="button"
+                      onClick={() => setFilter(NO_FILTER)}
+                      className="font-medium text-primary underline"
                     >
-                      <Layers size={16} />
-                    </IconButton>
-                    <IconButton
-                      label={
-                        d.loai === 'hoi_dap'
-                          ? 'Kho hỏi đáp áp dụng cho mọi khóa'
-                          : 'Sửa phạm vi áp dụng (khóa, ngày hiệu lực)'
-                      }
-                      disabled={d.loai === 'hoi_dap' || d.trang_thai === 'dang_xu_ly'}
-                      onClick={() => setEditing(d)}
-                    >
-                      <CalendarRange size={16} />
-                    </IconButton>
-                    <IconButton
-                      label="Lập chỉ mục lại"
-                      disabled={d.trang_thai === 'dang_xu_ly' || reindex.isPending}
-                      onClick={() => reindex.mutate(d.id)}
-                    >
-                      <RefreshCw size={16} />
-                    </IconButton>
-                    <IconButton
-                      label={d.loai === 'hoi_dap' ? 'Gỡ từng mục ở trang Tri thức' : 'Xóa'}
-                      disabled={
-                        d.loai === 'hoi_dap' || d.trang_thai === 'dang_xu_ly' || remove.isPending
-                      }
-                      onClick={() => {
-                        if (window.confirm(`Xóa "${d.ten}" (${d.phien_ban}) và toàn bộ vector?`))
-                          remove.mutate(d.id)
-                      }}
-                    >
-                      <Trash2 size={16} />
-                    </IconButton>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                      Bỏ lọc
+                    </button>
+                  </td>
+                </tr>
+              )}
+              {rows.map((d) => (
+                <tr key={d.id} className="align-top">
+                  <td className="px-4 py-3">
+                    <div className="flex gap-3">
+                      <FileKindIcon doc={d} />
+                      <div className="min-w-0">
+                        <p className="font-medium text-navy">{d.ten}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                          <Badge className="bg-slate-100 text-slate-700">{typeLabel(d.loai)}</Badge>
+                          <span>
+                            {d.loai === 'hoi_dap'
+                              ? 'Không có tệp, quản lý ở trang Tri thức'
+                              : `Phiên bản ${d.phien_ban}`}
+                          </span>
+                        </div>
+                        {d.loai !== 'hoi_dap' && (
+                          <p className="mt-1 break-all text-xs text-slate-500">{d.ten_tep}</p>
+                        )}
+                        {d.loi && <p className="mt-1 text-xs text-err">{d.loi}</p>}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <Badge className="border border-line bg-page text-slate-700">
+                      {cohortRange(d.ap_dung_tu_khoa, d.ap_dung_den_khoa)}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge className={DOC_STATUS[d.trang_thai]?.className ?? ''}>
+                      {d.trang_thai === 'dang_xu_ly' && (
+                        <LoaderCircle size={12} className="mr-1 animate-spin" />
+                      )}
+                      {DOC_STATUS[d.trang_thai]?.label ?? d.trang_thai}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3 ">
+                    <ChunkBar value={d.so_doan} max={maxChunks} />
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-slate-500">
+                    {formatDateTime(d.updated_at)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-1">
+                      <IconButton
+                        label="Xem các đoạn"
+                        disabled={d.so_doan === 0}
+                        onClick={() => setViewing(d)}
+                      >
+                        <Layers size={16} />
+                      </IconButton>
+                      <IconButton
+                        label={
+                          d.loai === 'hoi_dap'
+                            ? 'Kho hỏi đáp áp dụng cho mọi khóa'
+                            : 'Sửa phạm vi áp dụng (khóa, ngày hiệu lực)'
+                        }
+                        disabled={d.loai === 'hoi_dap' || d.trang_thai === 'dang_xu_ly'}
+                        onClick={() => setEditing(d)}
+                      >
+                        <CalendarRange size={16} />
+                      </IconButton>
+                      <IconButton
+                        label="Lập chỉ mục lại"
+                        disabled={d.trang_thai === 'dang_xu_ly' || reindex.isPending}
+                        onClick={() => reindex.mutate(d.id)}
+                      >
+                        <RefreshCw size={16} />
+                      </IconButton>
+                      <IconButton
+                        label={d.loai === 'hoi_dap' ? 'Gỡ từng mục ở trang Tri thức' : 'Xóa'}
+                        disabled={
+                          d.loai === 'hoi_dap' || d.trang_thai === 'dang_xu_ly' || remove.isPending
+                        }
+                        onClick={() => {
+                          if (window.confirm(`Xóa "${d.ten}" (${d.phien_ban}) và toàn bộ vector?`))
+                            remove.mutate(d.id)
+                        }}
+                      >
+                        <Trash2 size={16} />
+                      </IconButton>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       {viewing && <ChunksDrawer doc={viewing} onClose={() => setViewing(null)} />}
@@ -218,22 +297,49 @@ function IconButton({
   children: React.ReactNode
 }) {
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-page disabled:opacity-30"
-    >
-      {children}
-    </button>
+    // Nhãn nằm phía trên nút để không bị khung cuộn của bảng cắt mất ở dòng cuối
+    <span className="group relative">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={label}
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-page hover:text-primary disabled:opacity-30"
+      >
+        {children}
+      </button>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-full right-0 z-10 hidden whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs text-[#fff] group-hover:block group-has-[:focus-visible]:block"
+      >
+        {label}
+      </span>
+    </span>
   )
 }
 
-function UploadForm({ onUploaded }: { onUploaded: () => void }) {
+/** Form tải lên. Luôn được dựng (chỉ ẩn khi đóng) để giữ thông tin đang nhập và nhận tệp thả vào bất
+ *  cứ đâu trên trang. */
+function UploadForm({
+  open,
+  dropDisabled,
+  onOpen,
+  onClose,
+  onUploaded,
+  onSettled,
+}: {
+  open: boolean
+  /** Đang mở ngăn chi tiết -> bỏ qua tệp thả vào */
+  dropDisabled: boolean
+  onOpen: () => void
+  onClose: () => void
+  onUploaded: (name: string) => void
+  onSettled: () => void
+}) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [dropError, setDropError] = useState<string | null>(null)
   const [form, setForm] = useState({
     ten: '',
     loai: 'quy_che',
@@ -294,168 +400,210 @@ function UploadForm({ onUploaded }: { onUploaded: () => void }) {
       }
       return created
     },
-    onSuccess: () => {
+    onSuccess: (created) => {
       setFile(null)
       setForm((f) => ({ ...f, ten: '', phien_ban: '', ngay_hieu_luc: '' }))
       setReview(null)
       if (inputRef.current) inputRef.current.value = ''
+      onUploaded(created.ten)
     },
-    onSettled: onUploaded,
+    onSettled,
   })
   const busy = check.isPending || upload.isPending
 
   function pick(f: File | undefined) {
     if (!f) return
     setFile(f)
+    setDropError(null)
     // Gợi ý tên văn bản từ tên tệp nếu chưa nhập
     if (!form.ten) set('ten')(f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '))
   }
 
-  function onDrop(e: DragEvent) {
-    e.preventDefault()
-    setDragging(false)
-    pick(e.dataTransfer.files[0])
-  }
+  // Không có mảng phụ thuộc: gắn lại sau mỗi lần vẽ để hàm xử lý luôn thấy state mới nhất
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+    const over = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault() // không chặn thì trình duyệt mở tệp, rời khỏi trang
+      if (!dropDisabled && !busy) setDragging(true)
+    }
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDragging(false) // ra khỏi cửa sổ
+    }
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      setDragging(false)
+      if (dropDisabled || busy) return
+      const dropped = e.dataTransfer?.files[0]
+      if (!dropped) return
+      onOpen()
+      if (acceptedFile(dropped.name)) pick(dropped)
+      else setDropError(`Không nhận tệp "${dropped.name}". Chỉ nhận PDF, DOCX, TXT.`)
+    }
+    window.addEventListener('dragover', over)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', drop)
+    }
+  })
 
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!file) return
-    if (review) upload.mutate() // đã xem cảnh báo và bấm "Vẫn tải lên"
+    if (review)
+      upload.mutate() // đã xem cảnh báo và bấm "Vẫn tải lên"
     else check.mutate()
   }
 
   return (
-    <Card className="mb-5 p-4">
-      <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[280px_1fr]">
-        <div
-          onDragOver={(e) => {
-            e.preventDefault()
-            setDragging(true)
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-          onClick={() => inputRef.current?.click()}
-          className={`flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-4 text-center text-sm ${
-            dragging ? 'border-primary bg-primary/5' : 'border-line hover:border-primary'
-          }`}
-        >
-          <FileUp className="text-primary" />
-          {file ? (
-            <>
-              <span className="break-all font-medium text-navy">{file.name}</span>
-              <span className="text-xs text-slate-500">{(file.size / 1024).toFixed(0)} KB</span>
-            </>
-          ) : (
-            <>
-              <span className="font-medium">Kéo thả tệp vào đây hoặc bấm để chọn</span>
-              <span className="text-xs text-slate-500">PDF, DOCX, TXT — tối đa 20 MB</span>
-            </>
-          )}
-          <input
-            ref={inputRef}
-            type="file"
-            accept={ACCEPT}
-            className="hidden"
-            onChange={(e) => pick(e.target.files?.[0])}
-          />
+    <>
+      {dragging && (
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-navy/30 p-6">
+          <p className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-primary bg-white px-8 py-6 text-lg font-semibold text-navy shadow-lg">
+            <FileUp className="text-primary" /> Thả tệp để tải văn bản lên
+          </p>
         </div>
+      )}
+      <Card className={`mb-5 p-4 ${open ? '' : 'hidden'}`}>
+        <div className="mb-3 flex items-center">
+          <h2 className="flex-1 font-semibold text-navy">Tải văn bản lên</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng khung tải lên"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-page"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[280px_1fr]">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line p-4 text-center text-sm hover:border-primary"
+          >
+            <FileUp className="text-primary" />
+            {file ? (
+              <>
+                <span className="break-all font-medium text-navy">{file.name}</span>
+                <span className="text-xs text-slate-500">{(file.size / 1024).toFixed(0)} KB</span>
+              </>
+            ) : (
+              <>
+                <span className="font-medium">Kéo thả tệp vào đây hoặc bấm để chọn</span>
+                <span className="text-xs text-slate-500">PDF, DOCX, TXT — tối đa 20 MB</span>
+              </>
+            )}
+          </button>
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <Field label="Tên văn bản" className="sm:col-span-2 xl:col-span-2">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <input
-              required
-              value={form.ten}
-              onChange={(e) => set('ten')(e.target.value)}
-              className={`${inputClass} w-full`}
-              placeholder="Quy chế đào tạo trình độ đại học"
+              ref={inputRef}
+              type="file"
+              accept={ACCEPT}
+              className="hidden"
+              onChange={(e) => pick(e.target.files?.[0])}
             />
-          </Field>
-          <Field label="Loại">
-            <select
-              value={form.loai}
-              onChange={(e) => set('loai')(e.target.value)}
-              className={`${inputClass} w-full`}
-            >
-              {Object.entries(DOC_TYPES).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Phiên bản">
-            <input
-              required
-              value={form.phien_ban}
-              onChange={(e) => set('phien_ban')(e.target.value)}
-              className={`${inputClass} w-full`}
-              placeholder="2023"
-            />
-          </Field>
-          <Field label="Áp dụng từ khóa">
-            <input
-              value={form.ap_dung_tu_khoa}
-              onChange={(e) => set('ap_dung_tu_khoa')(e.target.value)}
-              className={`${inputClass} w-full`}
-              placeholder="K22 (trống = không giới hạn)"
-            />
-          </Field>
-          <Field label="Áp dụng đến khóa">
-            <input
-              value={form.ap_dung_den_khoa}
-              onChange={(e) => set('ap_dung_den_khoa')(e.target.value)}
-              className={`${inputClass} w-full`}
-              placeholder="trống = không giới hạn"
-            />
-          </Field>
-          <Field label="Ngày hiệu lực">
-            <input
-              type="date"
-              value={form.ngay_hieu_luc}
-              onChange={(e) => set('ngay_hieu_luc')(e.target.value)}
-              className={`${inputClass} w-full`}
-            />
-          </Field>
-          <Field label="Cách chia đoạn">
-            <select
-              value={form.chien_luoc_chunk}
-              onChange={(e) => set('chien_luoc_chunk')(e.target.value)}
-              className={`${inputClass} w-full`}
-            >
-              {Object.entries(CHUNK_STRATEGIES).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <div className="flex items-end">
-            <button type="submit" disabled={!file || busy} className={primaryButton}>
-              {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Upload size={16} />}
-              {review ? 'Vẫn tải lên' : 'Tải lên & lập chỉ mục'}
-            </button>
+            <Field label="Tên văn bản" className="sm:col-span-2 xl:col-span-2">
+              <input
+                required
+                value={form.ten}
+                onChange={(e) => set('ten')(e.target.value)}
+                className={`${inputClass} w-full`}
+                placeholder="Quy chế đào tạo trình độ đại học"
+              />
+            </Field>
+            <Field label="Loại">
+              <select
+                value={form.loai}
+                onChange={(e) => set('loai')(e.target.value)}
+                className={`${inputClass} w-full`}
+              >
+                {Object.entries(DOC_TYPES).map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Phiên bản">
+              <input
+                required
+                value={form.phien_ban}
+                onChange={(e) => set('phien_ban')(e.target.value)}
+                className={`${inputClass} w-full`}
+                placeholder="2023"
+              />
+            </Field>
+            <Field label="Áp dụng từ khóa">
+              <input
+                value={form.ap_dung_tu_khoa}
+                onChange={(e) => set('ap_dung_tu_khoa')(e.target.value)}
+                className={`${inputClass} w-full`}
+                placeholder="K22 (trống = không giới hạn)"
+              />
+            </Field>
+            <Field label="Áp dụng đến khóa">
+              <input
+                value={form.ap_dung_den_khoa}
+                onChange={(e) => set('ap_dung_den_khoa')(e.target.value)}
+                className={`${inputClass} w-full`}
+                placeholder="trống = không giới hạn"
+              />
+            </Field>
+            <Field label="Ngày hiệu lực">
+              <input
+                type="date"
+                value={form.ngay_hieu_luc}
+                onChange={(e) => set('ngay_hieu_luc')(e.target.value)}
+                className={`${inputClass} w-full`}
+              />
+            </Field>
+            <Field label="Cách chia đoạn">
+              <select
+                value={form.chien_luoc_chunk}
+                onChange={(e) => set('chien_luoc_chunk')(e.target.value)}
+                className={`${inputClass} w-full`}
+              >
+                {Object.entries(CHUNK_STRATEGIES).map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="flex items-end">
+              <button type="submit" disabled={!file || busy} className={primaryButton}>
+                {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Upload size={16} />}
+                {review ? 'Vẫn tải lên' : 'Tải lên & lập chỉ mục'}
+              </button>
+            </div>
+            {review && (
+              <VersionWarning
+                review={review}
+                applyFix={applyFix}
+                onToggle={(id, on) => setApplyFix((a) => ({ ...a, [id]: on }))}
+                onCancel={() => setReview(null)}
+              />
+            )}
+            {(check.isError || upload.isError) && (
+              <p role="alert" className="text-sm text-err sm:col-span-2 xl:col-span-3">
+                {errorText(check.error ?? upload.error)}
+              </p>
+            )}
+            {dropError && (
+              <p role="alert" className="text-sm text-err sm:col-span-2 xl:col-span-3">
+                {dropError}
+              </p>
+            )}
           </div>
-          {review && (
-            <VersionWarning
-              review={review}
-              applyFix={applyFix}
-              onToggle={(id, on) => setApplyFix((a) => ({ ...a, [id]: on }))}
-              onCancel={() => setReview(null)}
-            />
-          )}
-          {(check.isError || upload.isError) && (
-            <p role="alert" className="text-sm text-err sm:col-span-2 xl:col-span-3">
-              {errorText(check.error ?? upload.error)}
-            </p>
-          )}
-          {upload.isSuccess && (
-            <p className="text-sm text-ok sm:col-span-2 xl:col-span-3">
-              Đã tải lên. Trạng thái sẽ tự cập nhật khi lập chỉ mục xong.
-            </p>
-          )}
-        </div>
-      </form>
-    </Card>
+        </form>
+      </Card>
+    </>
   )
 }
 
@@ -564,8 +712,8 @@ function VersionWarning({
       {review.thay_the && (
         <p className="text-slate-700">
           Đã có <b>{review.thay_the.ten}</b> phiên bản <b>{review.thay_the.phien_ban}</b> (
-          {cohortRange(review.thay_the.ap_dung_tu_khoa, review.thay_the.ap_dung_den_khoa)}). Tải
-          lên sẽ <b>thay thế</b> tệp và các đoạn của bản này.
+          {cohortRange(review.thay_the.ap_dung_tu_khoa, review.thay_the.ap_dung_den_khoa)}). Tải lên
+          sẽ <b>thay thế</b> tệp và các đoạn của bản này.
         </p>
       )}
       {review.chong_lan.map((o) => (

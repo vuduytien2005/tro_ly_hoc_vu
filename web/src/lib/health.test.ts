@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  HEALTH_POLL_MS,
+  HEALTH_RECONNECT_POLL_MS,
   OFFLINE_NOTICE,
+  adminConnectionNotice,
   healthNotice,
+  healthPollMs,
+  justReconnected,
   isRetryable,
   serverLabel,
   type HealthResponse,
@@ -31,6 +36,30 @@ describe('healthNotice', () => {
       level: 'error',
       title: 'Mất kết nối máy chủ trợ lý',
     })
+  })
+
+  it('mất kết nối -> đọc /health dày hơn (5 giây), bình thường 30 giây', () => {
+    expect(healthPollMs(null)).toBe(HEALTH_RECONNECT_POLL_MS)
+    expect(healthPollMs(ok)).toBe(HEALTH_POLL_MS)
+    expect(healthPollMs(undefined)).toBe(HEALTH_POLL_MS) // chưa đọc lần nào
+  })
+
+  it('chỉ coi là "vừa nối lại" khi lần trước mất kết nối và lần này có dữ liệu', () => {
+    expect(justReconnected(null, ok)).toBe(true)
+    expect(justReconnected(undefined, ok)).toBe(false) // lần đọc đầu tiên
+    expect(justReconnected(ok, ok)).toBe(false)
+    expect(justReconnected(null, null)).toBe(false)
+    expect(justReconnected(ok, null)).toBe(false)
+  })
+
+  it('trang quản trị: chỉ báo mất mạng / mất kết nối, không xưng "em"', () => {
+    expect(adminConnectionNotice(ok)).toBeNull()
+    // Server gián đoạn / thiếu khóa: trang Tổng quan đã hiện chi tiết -> không lặp lại ở banner
+    expect(adminConnectionNotice({ ...ok, gian_doan: ['quy_che'] })).toBeNull()
+    expect(adminConnectionNotice({ ...ok, llm_co_khoa: false })).toBeNull()
+    expect(adminConnectionNotice(null)?.title).toBe('Mất kết nối máy chủ trợ lý')
+    expect(adminConnectionNotice(ok, false)?.title).toBe('Thiết bị đang mất mạng')
+    expect(adminConnectionNotice(null)?.detail).not.toMatch(/\bem\b/)
   })
 
   it('thiếu mô hình hoặc khóa API -> trợ lý chưa sẵn sàng', () => {

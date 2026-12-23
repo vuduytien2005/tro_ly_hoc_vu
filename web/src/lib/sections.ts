@@ -193,6 +193,18 @@ export function occupancy(
   return s.da_dang_ky >= s.si_so_toi_da * 0.9 ? 'gan_day' : 'con'
 }
 
+/** Số liệu các lớp cho ô số liệu và nút lọc theo mức đầy (nâng cấp 23/12/2026). */
+export function sectionStats(list: Pick<Section, 'da_dang_ky' | 'si_so_toi_da'>[]) {
+  const by = { day: 0, gan_day: 0, con: 0 }
+  for (const s of list) by[occupancy(s)]++
+  return {
+    total: list.length,
+    registered: list.reduce((sum, s) => sum + s.da_dang_ky, 0),
+    seats: list.reduce((sum, s) => sum + s.si_so_toi_da, 0),
+    by,
+  }
+}
+
 // ----- Danh sách sinh viên của lớp / gợi ý lịch trống (bổ sung 30/11/2026) ----
 export interface SectionStudent {
   ma_sv: string

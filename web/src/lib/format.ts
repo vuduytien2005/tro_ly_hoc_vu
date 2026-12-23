@@ -3,6 +3,8 @@
 import type { Citation, Message } from './types'
 
 const CITATION_RE = /\[(\d{1,3})\](?!\()/g
+/** LLM hay gộp "[1, 2]"; backend tách khi lưu, còn chữ đang phát trực tiếp thì tách ở đây. */
+const CITATION_GROUP_RE = /\[\s*\d{1,3}(?:\s*[,;]\s*\d{1,3})+\s*\](?!\()/g
 
 /**
  * Biến "[n]" trong câu trả lời thành liên kết markdown "#cite-n" (component Markdown hiển thị
@@ -11,7 +13,10 @@ const CITATION_RE = /\[(\d{1,3})\](?!\()/g
 export function linkCitations(text: string, citations: Citation[] | null | undefined): string {
   if (!citations?.length) return text
   const known = new Set(citations.map((c) => c.so))
-  return text.replace(CITATION_RE, (match, n: string) =>
+  const single = text.replace(CITATION_GROUP_RE, (g) =>
+    (g.match(/\d+/g) ?? []).map((n) => `[${n}]`).join(''),
+  )
+  return single.replace(CITATION_RE, (match, n: string) =>
     known.has(Number(n)) ? `[\\[${n}\\]](#cite-${n})` : match,
   )
 }

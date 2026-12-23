@@ -105,6 +105,8 @@ export interface Tool {
   title: string | null
   mo_ta_day_du: string | null
   tham_so: Record<string, unknown> | null
+  /** Tham số bị giấu khỏi LLM, hệ thống tự điền (không có ở backend trước 23/12/2026) */
+  tham_so_an?: string[]
   chi_doc_theo_server: boolean | null
   duyet: 'da_duyet' | 'moi' | 'thay_doi'
 }
@@ -329,6 +331,8 @@ export interface StaffRequest {
   updated_at: string
   ma_sv: string
   ho_ten: string
+  /** Câu hỏi cán bộ: nội dung đã bỏ họ tên, mã SV để đưa vào kho hỏi đáp. */
+  ban_nhap_kho?: { cau_hoi: string; tra_loi: string }
 }
 
 export interface StaffRequestPage {

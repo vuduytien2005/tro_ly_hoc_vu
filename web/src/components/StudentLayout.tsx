@@ -6,7 +6,6 @@ import {
   GraduationCap,
   KeyRound,
   LogOut,
-  Menu,
   MessageSquare,
   Pencil,
   Plus,
@@ -17,8 +16,9 @@ import {
 import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { api } from '../lib/api'
-import { conversationText, exportFileName, groupConversations } from '../lib/conversations'
+import { groupConversations } from '../lib/conversations'
 import { useAuth } from '../lib/auth'
+import { EMBLEM_SRC, SCHOOL_NAME, SCHOOL_SHORT, pageTitle } from '../lib/branding'
 import { countBadge } from '../lib/admin'
 import { useRequestUpdates } from '../lib/requestUpdates'
 import { useShortcuts } from '../lib/shortcuts'
@@ -28,10 +28,15 @@ import { PageLoading } from './PageLoading'
 import { RemindersBell } from './RemindersBell'
 import { MessageSearchResults } from './MessageSearchResults'
 import { ShortcutsDialog } from './ShortcutsDialog'
+import { StatusBanner } from './chat/StatusBanner'
+import { downloadConversation } from './chat/conversationActions'
 import { ThemeButton } from './ThemeButton'
-import type { Conversation, MessagesResponse } from '../lib/types'
+import { TopBar } from './TopBar'
+import type { Conversation } from '../lib/types'
 
 const SEARCH_INPUT_ID = 'sidebar-search'
+/** Mục đang chọn ở thanh bên: nền sáng hơn + vạch vàng bên trái. */
+const ACTIVE_ITEM = 'bg-white/15 font-medium text-white shadow-[inset_3px_0_0_var(--color-accent)]'
 
 export default function StudentLayout() {
   // Menu trượt (màn hình nhỏ) gắn với trang đang mở -> chuyển trang là tự đóng
@@ -40,6 +45,14 @@ export default function StudentLayout() {
   const open = openOn === location.pathname
   const setOpen = (value: boolean) => setOpenOn(value ? location.pathname : null)
   const navigate = useNavigate()
+  const { user } = useAuth()
+  // Tiêu đề cuộc trò chuyện đang mở: đọc từ danh sách ở thanh bên (cùng khóa cache)
+  const conversations = useQuery({
+    queryKey: ['conversations'],
+    queryFn: () => api<Conversation[]>('/api/conversations'),
+  })
+  const openId = /^\/chat\/(\d+)/.exec(location.pathname)?.[1]
+  const openTitle = conversations.data?.find((c) => String(c.id) === openId)?.tieu_de
   const [showShortcuts, setShowShortcuts] = useState(false)
   // Phím tắt chung (Esc và "/" do trang chat xử lý); xem lib/shortcuts.ts
   useShortcuts({
@@ -70,16 +83,15 @@ export default function StudentLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center gap-3 border-b border-line bg-white px-3 md:hidden print:hidden">
-          <button
-            onClick={() => setOpen(true)}
-            aria-label="Mở menu"
-            className="flex h-11 w-11 items-center justify-center rounded-[10px] hover:bg-page"
-          >
-            <Menu size={22} />
-          </button>
-          <span className="font-semibold text-navy">Trợ lý học vụ</span>
-        </header>
+        <TopBar
+          title={pageTitle(location.pathname, openTitle)}
+          userName={user?.ho_ten}
+          userDetail={user?.ma_sv ? `${user.ma_sv} · Khóa ${user.ma_khoa ?? '–'}` : undefined}
+          onOpenMenu={() => setOpen(true)}
+        />
+        <div className="print:hidden">
+          <StatusBanner />
+        </div>
         <main className="min-h-0 flex-1 print:overflow-visible">
           <ErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<PageLoading />}>
@@ -104,12 +116,19 @@ function Sidebar({ onClose }: { onClose: () => void }) {
   const groups = groupConversations(conversations.data ?? [], search)
 
   return (
-    <div className="flex h-full flex-col bg-navy text-slate-200">
-      <div className="flex h-16 items-center gap-3 px-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-accent">
-          <GraduationCap size={20} />
+    <div className="flex h-full flex-col bg-gradient-to-b from-navy to-[#063d26] text-slate-200">
+      <div className="flex h-16 items-center gap-3 border-b border-white/10 px-4">
+        <img
+          src={EMBLEM_SRC}
+          alt="Trường Đại học Tài nguyên và Môi trường Hà Nội"
+          className="h-10 w-10 shrink-0 rounded-full bg-[#fff] p-0.5 shadow-md ring-2 ring-white/30"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="whitespace-nowrap font-semibold leading-tight text-white">Trợ lý học vụ</p>
+          <p className="truncate text-[11px] leading-tight text-emerald-100/80" title={SCHOOL_NAME}>
+            {SCHOOL_SHORT}
+          </p>
         </div>
-        <span className="flex-1 whitespace-nowrap font-semibold text-white">Trợ lý học vụ</span>
         {/* Hai nút sát nhau (không cách gap-3) để tiêu đề không bị xuống dòng */}
         <div className="-mr-2 flex">
           <ThemeButton />
@@ -124,10 +143,10 @@ function Sidebar({ onClose }: { onClose: () => void }) {
         </button>
       </div>
 
-      <div className="px-3">
+      <div className="px-3 pt-3">
         <Link
           to="/chat"
-          className="flex h-11 items-center justify-center gap-2 rounded-[10px] bg-primary font-medium text-white hover:bg-primary-dark"
+          className="flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#fff] font-semibold text-[#0b5e3a] shadow-md hover:bg-[#ecfdf3]"
         >
           <Plus size={18} /> Cuộc trò chuyện mới
         </Link>
@@ -181,7 +200,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
           to="/hoc-tap"
           className={({ isActive }) =>
             `flex h-11 items-center gap-3 rounded-[10px] px-3 hover:bg-white/10 ${
-              isActive ? 'bg-white/10 text-white' : ''
+              isActive ? ACTIVE_ITEM : ''
             }`
           }
         >
@@ -191,7 +210,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
           to="/thu-tuc"
           className={({ isActive }) =>
             `flex h-11 items-center gap-3 rounded-[10px] px-3 hover:bg-white/10 ${
-              isActive ? 'bg-white/10 text-white' : ''
+              isActive ? ACTIVE_ITEM : ''
             }`
           }
         >
@@ -263,21 +282,7 @@ function ConversationItem({ conversation }: { conversation: Conversation }) {
     },
   })
 
-  /** Tải cuộc trò chuyện về máy dạng .txt (kèm nguồn trích dẫn). */
-  async function download() {
-    try {
-      const data = await api<MessagesResponse>(`/api/conversations/${conversation.id}/messages`)
-      const text = conversationText(conversation.tieu_de, data.tin_nhan)
-      const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = exportFileName(conversation.tieu_de)
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch {
-      window.alert('Không tải được cuộc trò chuyện, vui lòng thử lại.')
-    }
-  }
+  const download = () => downloadConversation(conversation.id, conversation.tieu_de)
 
   if (editing) {
     return (
@@ -312,7 +317,7 @@ function ConversationItem({ conversation }: { conversation: Conversation }) {
 
   return (
     <li
-      className={`group flex items-center rounded-[10px] ${active ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}
+      className={`group flex items-center rounded-[10px] ${active ? ACTIVE_ITEM : 'hover:bg-white/10'}`}
     >
       <Link
         to={`/chat/${conversation.id}`}

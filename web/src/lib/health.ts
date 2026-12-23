@@ -49,7 +49,8 @@ export function healthNotice(
     return {
       level: 'error',
       title: 'Mất kết nối máy chủ trợ lý',
-      detail: 'Trợ lý tạm thời không phản hồi. Em kiểm tra mạng hoặc thử lại sau ít phút nhé.',
+      detail:
+        'Đang tự kết nối lại… Câu em đang gõ vẫn được giữ lại; kết nối được là trang tự cập nhật, không cần tải lại.',
     }
   }
   if (!health.llm_da_cau_hinh || health.llm_co_khoa === false) {
@@ -68,6 +69,51 @@ export function healthNotice(
     }
   }
   return null
+}
+
+/**
+ * Banner ở trang quản trị: chỉ báo mất mạng / mất kết nối máy chủ (chi tiết từng MCP server đã có
+ * ở trang Tổng quan). Lời lẽ trung tính, không xưng "em" như phía sinh viên.
+ */
+export function adminConnectionNotice(
+  health: HealthResponse | null,
+  online: boolean = true,
+): HealthNotice | null {
+  if (!online) {
+    return {
+      level: 'error',
+      title: 'Thiết bị đang mất mạng',
+      detail: 'Dữ liệu trên trang có thể chưa cập nhật; có mạng lại trang sẽ tự tải lại.',
+    }
+  }
+  if (health == null) {
+    return {
+      level: 'error',
+      title: 'Mất kết nối máy chủ trợ lý',
+      detail:
+        'Đang tự kết nối lại… Kết nối được là trang tự cập nhật. Nếu kéo dài, kiểm tra cửa sổ run_all.ps1 -Watch hoặc chạy lại run_all.ps1.',
+    }
+  }
+  return null
+}
+
+/** Chu kỳ đọc /health: bình thường 30 giây; mất kết nối thì 5 giây để sống lại nhanh. */
+export const HEALTH_POLL_MS = 30_000
+export const HEALTH_RECONNECT_POLL_MS = 5_000
+
+export function healthPollMs(health: HealthResponse | null | undefined): number {
+  return health === null ? HEALTH_RECONNECT_POLL_MS : HEALTH_POLL_MS
+}
+
+/**
+ * Vừa nối lại được máy chủ (lần trước null, lần này có dữ liệu) -> trang nên tải lại dữ liệu.
+ * `previous` = undefined (chưa đọc lần nào) không tính là "vừa nối lại".
+ */
+export function justReconnected(
+  previous: HealthResponse | null | undefined,
+  current: HealthResponse | null | undefined,
+): boolean {
+  return previous === null && current != null
 }
 
 export async function fetchHealth(): Promise<HealthResponse | null> {

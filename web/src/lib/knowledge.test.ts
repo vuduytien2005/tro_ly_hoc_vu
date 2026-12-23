@@ -31,6 +31,7 @@ const gap = (over: Partial<Gap>): Gap => ({
 describe('personalInfoProblem (khớp backend knowledge.personal_info_problem)', () => {
   it.each([
     ['Mã SV22001 hỏi về học bổng', 'mã sinh viên'],
+    ['Sinh viên (MSV: 2611100105) hỏi học bổng', 'mã sinh viên'],
     ['liên hệ an.nguyen@truong.example', 'địa chỉ email'],
     ['gọi 0912 345 678', 'số điện thoại'],
     ['+84 912345678', 'số điện thoại'],
@@ -38,12 +39,14 @@ describe('personalInfoProblem (khớp backend knowledge.personal_info_problem)',
     expect(personalInfoProblem(text)).toBe(label)
   })
 
-  it.each(['Lệ phí là 50.000 đồng, nộp trước 15/12/2026', 'Điều 12 khoản 3 quy chế 2023'])(
-    'không báo nhầm: %s',
-    (text) => {
-      expect(personalInfoProblem(text)).toBeNull()
-    },
-  )
+  it.each([
+    'Lệ phí là 50.000 đồng, nộp trước 15/12/2026',
+    'Điều 12 khoản 3 quy chế 2023',
+    'Số tài khoản nộp học phí: 4511000123',
+    'Kinh phí 2.611.100.105 đồng, mã hồ sơ 26111001051',
+  ])('không báo nhầm: %s', (text) => {
+    expect(personalInfoProblem(text)).toBeNull()
+  })
 })
 
 describe('draftProblem', () => {
@@ -112,6 +115,18 @@ it('requestToDraft lấy câu hỏi, trả lời của cán bộ, phòng ban, m�
     ma_don: 'HD-2026-0007',
     tin_nhan_id: null,
   })
+})
+
+it('requestToDraft ưu tiên bản nháp đã bỏ họ tên của backend', () => {
+  const req = {
+    ma_don: 'DT-1',
+    noi_dung: { cau_hoi: 'Lê Minh Cường hỏi học bổng', phong_ban: 'ctsv' },
+    ghi_chu_xu_ly: 'Chào Lê Minh Cường, theo học kỳ.',
+    ban_nhap_kho: { cau_hoi: 'Sinh viên hỏi học bổng', tra_loi: 'Chào, theo học kỳ.' },
+  } as unknown as StaffRequest
+  const draft = requestToDraft(req)
+  expect(draft.cau_hoi).toBe('Sinh viên hỏi học bổng')
+  expect(draft.tra_loi).toBe('Chào, theo học kỳ.')
 })
 
 it('isKnowledgeCitation', () => {
