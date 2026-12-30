@@ -43,6 +43,7 @@ describe('printTitle', () => {
   it('bỏ ký tự cấm trong tên tệp, ghi ngày theo giờ Việt Nam', () => {
     const at = new Date('2026-12-07T18:30:00Z') // 01:30 ngày 08/12 giờ VN
     expect(printTitle('Học lại: môn F?', at)).toBe('Hoi-thoai_Học lại môn F_2026-12-08')
+    expect(printTitle('Điểm A\\B/C', at)).toBe('Hoi-thoai_Điểm A B C_2026-12-08')
     expect(printTitle(undefined, at)).toBe('Hoi-thoai_tro-ly-hoc-vu_2026-12-08')
   })
 })
