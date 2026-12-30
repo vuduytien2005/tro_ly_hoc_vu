@@ -5,7 +5,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, LoaderCircle, XCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Drawer, inputClass, primaryButton, secondaryButton } from '../../components/admin/ui'
 import { toQuery } from '../../lib/admin'
 import { ApiError, api } from '../../lib/api'
@@ -52,9 +52,9 @@ export function BulkOpenDrawer({
   const [teacher, setTeacher] = useState('')
   const [running, setRunning] = useState(false)
 
-  useEffect(() => {
-    if (suggestions.data && rows === null) setRows(bulkRows(courses, suggestions.data))
-  }, [suggestions.data, rows, courses])
+  // Khởi tạo đúng một lần, ngay khi render (không qua effect để khỏi vẽ thừa một lượt trống).
+  // Sau đó giữ nguyên rows: admin đang sửa trên đó, dữ liệu tải lại không được ghi đè.
+  if (suggestions.data && rows === null) setRows(bulkRows(courses, suggestions.data))
 
   const setForm = (i: number, patch: Partial<SectionForm> | ((f: SectionForm) => SectionForm)) =>
     setRows((rs) =>
