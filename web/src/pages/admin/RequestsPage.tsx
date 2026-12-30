@@ -18,7 +18,8 @@ import {
   primaryButton,
   secondaryButton,
 } from '../../components/admin/ui'
-import { ClassRequestPanel, useClassRequest } from '../../components/admin/ClassRequestPanel'
+import { ClassRequestPanel } from '../../components/admin/ClassRequestPanel'
+import { useClassRequest } from '../../lib/useClassRequest'
 import {
   SectionDrawer,
   type SavedSection,

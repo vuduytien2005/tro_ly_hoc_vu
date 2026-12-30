@@ -1,32 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
 import { CalendarPlus, UserPlus } from 'lucide-react'
-import { api } from '../../lib/api'
-import type { StaffRequest } from '../../lib/adminTypes'
-import { courseSeats, formForCourse, requestedCourses, type CourseSeats } from '../../lib/classRequests'
-import type { Course, SectionList } from '../../lib/sections'
+import { formForCourse, type CourseSeats } from '../../lib/classRequests'
+import type { useClassRequest } from '../../lib/useClassRequest'
 import type { SectionEditing } from './SectionDrawer'
 import { secondaryButton } from './ui'
-
-/** Môn được xin trong đơn + số chỗ hiện có. Chỉ gọi API khi đơn là câu hỏi gửi Phòng Đào tạo. */
-export function useClassRequest(request: StaffRequest) {
-  const enabled = request.loai_don === 'hoi_dap' && request.noi_dung.phong_ban === 'dao_tao'
-  const courses = useQuery({
-    queryKey: ['admin', 'sections', 'courses'],
-    queryFn: () => api<Course[]>('/api/admin/sections/courses'),
-    staleTime: Infinity,
-    enabled,
-  })
-  const wanted = requestedCourses(request, courses.data ?? [])
-  const list = useQuery({
-    queryKey: ['admin', 'sections', 'list', ''],
-    queryFn: () => api<SectionList>('/api/admin/sections'),
-    enabled: wanted.length > 0,
-    staleTime: 0, // sinh viên có thể vừa đăng ký hết chỗ
-  })
-  const semester = list.data?.hoc_ky ?? null
-  const seats = semester ? wanted.map((c) => courseSeats(c, list.data?.lop ?? [])) : []
-  return { wanted, semester, seats, loaded: list.isSuccess, failed: list.isError }
-}
 
 export function ClassRequestPanel({
   info,

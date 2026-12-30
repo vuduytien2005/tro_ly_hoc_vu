@@ -1,7 +1,8 @@
 import { Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import StudentLayout from './components/StudentLayout'
-import { RequireRole, homeFor, useAuth } from './lib/auth'
+import { homeFor, useAuth } from './lib/auth'
+import { RequireRole } from './lib/AuthProvider'
 import { lazyPage, preloadWhenIdle } from './lib/lazyPage'
 import LoginPage from './pages/LoginPage'
 

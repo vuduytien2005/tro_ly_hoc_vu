@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { AuthProvider, useAuth } from './auth'
+import { useAuth } from './auth'
+import { AuthProvider } from './AuthProvider'
 
 function LogoutButton() {
   const { logout } = useAuth()

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import App from './App'
 import { ApiError } from './lib/api'
-import { AuthProvider } from './lib/auth'
+import { AuthProvider } from './lib/AuthProvider'
 import { reloadForNewBuild } from './lib/lazyPage'
 import './index.css'
 

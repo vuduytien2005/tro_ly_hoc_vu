@@ -34,7 +34,7 @@ export function printTitle(title: string | undefined, printedAt: Date): string {
     timeZone: 'Asia/Ho_Chi_Minh',
   })
   const clean = (title ?? '')
-    .replace(/[\/:*?"<>|]+/g, ' ')
+    .replace(/[/:*?"<>|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
   return `Hoi-thoai_${clean || 'tro-ly-hoc-vu'}_${day}`

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AuthProvider } from '../lib/auth'
+import { AuthProvider } from '../lib/AuthProvider'
 import type { Message, MessagesResponse, PendingAction } from '../lib/types'
 import ChatPage from './ChatPage'
 

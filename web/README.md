@@ -10,6 +10,6 @@ npm run build   # kiểm tra kiểu + đóng gói vào dist/
 ```
 
 Cấu trúc `src/`:
-- `lib/` — `api.ts` (fetch + JWT + lỗi `{detail, code}`), `sse.ts` (đọc SSE từ POST), `auth.tsx`, `format.ts`, `types.ts`
+- `lib/` — `api.ts` (fetch + JWT + lỗi `{detail, code}`), `sse.ts` (đọc SSE từ POST), `auth.ts` (`useAuth`) + `AuthProvider.tsx`, `format.ts`, `types.ts`
 - `components/` — `StudentLayout` (sidebar), `chat/*` (câu trả lời + trích dẫn, chip công cụ, thẻ xác nhận, đánh giá, ô nhập)
 - `pages/` — `LoginPage`, `ChatPage`, `ProceduresPage` ("Thủ tục của em"), `AdminPlaceholder` (GĐ8)

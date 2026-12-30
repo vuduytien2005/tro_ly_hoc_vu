@@ -193,7 +193,7 @@ export function PasswordInput({
 
 export type Tone = 'ok' | 'warn' | 'err' | 'neutral'
 
-export const TONE_CLASS: Record<Tone, string> = {
+const TONE_CLASS: Record<Tone, string> = {
   ok: 'bg-ok-bg text-ok',
   warn: 'bg-warn-bg text-warn',
   err: 'bg-err-bg text-err',

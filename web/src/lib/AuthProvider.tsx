@@ -3,20 +3,12 @@
 // web bị XSS) — đã chuyển sang cookie HttpOnly + chống CSRF.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { ApiError, api, hasSession } from './api'
+import { AuthContext, homeFor, useAuth, type AuthState } from './auth'
 import { clearDrafts } from './drafts'
 import type { LoginResponse, Role, User } from './types'
-
-interface AuthState {
-  user: User | null
-  loading: boolean
-  login: (email: string, password: string) => Promise<User>
-  logout: () => void
-}
-
-const AuthContext = createContext<AuthState | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
@@ -72,16 +64,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [me.data, me.isPending, login, logout],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuth(): AuthState {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth phải nằm trong AuthProvider')
-  return ctx
-}
-
-export function homeFor(role: Role): string {
-  return role === 'admin' ? '/admin' : '/chat'
 }
 
 /** Chặn route: chưa đăng nhập -> /login; sai vai trò -> trang chủ của vai trò đó. */

@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, LoaderCircle, PenLine } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { elapsedLabel } from '../../lib/chatLinks'
-import type { ToolChip } from './ToolChips'
+import type { ToolChip } from '../../lib/toolChips'
 
 /**
  * Trợ lý đang làm việc (nâng cấp 22/12/2026, thay ba chấm nhảy): các bước thành dòng thời gian
